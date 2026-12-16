@@ -1,0 +1,495 @@
+"""Tests for day_core: the data model behind the widget (no display needed)."""
+import datetime as dt
+import json
+import os
+import sys
+
+import pytest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from day_core import Store, nice_day, parse_task, MAX_TITLE  # noqa: E402
+
+D = dt.date
+
+
+class Clock:
+    """A clock the test can move forward."""
+
+    def __init__(self, day):
+        self.day = day
+
+    def __call__(self):
+        return self.day
+
+
+@pytest.fixture
+def path(tmp_path):
+    return str(tmp_path / "data" / "data.json")
+
+
+@pytest.fixture
+def clock():
+    return Clock(D(2026, 12, 16))
+
+
+def store(path, clock):
+    s = Store(path, clock=clock)
+    s.ensure_today()
+    return s
+
+
+def write(path, content):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(content if isinstance(content, str) else json.dumps(content))
+
+
+# ───────────────────────── parse_task ─────────────────────────
+
+@pytest.mark.parametrize("typed, expected", [
+    ("call mum", ("call mum", 2)),
+    ("!!! call mum", ("call mum", 1)),
+    ("call mum !!!", ("call mum", 1)),
+    ("!! call mum", ("call mum", 2)),
+    ("! call mum", ("call mum", 3)),
+    ("call mum !", ("call mum", 3)),
+    ("   lots   of    space   ", ("lots of space", 2)),
+    ("!!!call mum", ("!!!call mum", 2)),        # no space: it's part of the title
+    ("wow!!!", ("wow!!!", 2)),
+    ("!!! !! nested", ("!! nested", 1)),        # only the first mark counts
+    ("!!! ", (None, 1)),
+    ("!!!", (None, 1)),
+    ("!", (None, 3)),
+    ("", (None, 2)),
+    ("   ", (None, 2)),
+    (None, (None, 2)),
+    ("réviser la cardio 🫀", ("réviser la cardio 🫀", 2)),
+])
+def test_parse_task(typed, expected):
+    assert parse_task(typed) == expected
+
+
+def test_parse_task_uses_and_validates_default():
+    assert parse_task("x", default_prio=1) == ("x", 1)
+    assert parse_task("x", default_prio=3) == ("x", 3)
+    assert parse_task("x", default_prio=9) == ("x", 2)
+    assert parse_task("!!! x", default_prio=3) == ("x", 1)
+
+
+def test_parse_task_truncates_huge_titles():
+    title, _ = parse_task("a" * 10_000)
+    assert len(title) == MAX_TITLE
+
+
+# ───────────────────────── nice_day ─────────────────────────
+
+def test_nice_day():
+    ref = D(2026, 12, 16)
+    assert nice_day("2026-12-16", ref) == "Today"
+    assert nice_day("2026-12-15", ref) == "Yesterday"
+    assert nice_day("2026-12-14", ref) == "Mon 14 Dec"
+    assert nice_day("2025-12-14", ref) == "Sun 14 Dec 2025"
+    assert nice_day("2025-12-14", ref, short=True) == "Sun 14 Dec"
+
+
+def test_nice_day_across_new_year():
+    assert nice_day("2026-12-31", D(2027, 1, 1)) == "Yesterday"
+    assert nice_day("2026-12-30", D(2027, 1, 1)) == "Wed 30 Dec 2026"
+
+
+# ───────────────────────── loading & saving ─────────────────────────
+
+def test_missing_file_starts_empty_and_creates_folders(path, clock):
+    s = store(path, clock)
+    assert s.tasks == []
+    assert os.path.exists(path)          # parent folders were created
+
+
+def test_round_trip(path, clock):
+    s = store(path, clock)
+    s.add("Réviser 🫀", 1)
+    again = Store(path, clock=clock)
+    assert [(t["title"], t["prio"]) for t in again.tasks] == [("Réviser 🫀", 1)]
+
+
+def test_saved_file_is_utf8_even_with_c_locale(path, clock, monkeypatch):
+    monkeypatch.setenv("LC_ALL", "C")
+    s = store(path, clock)
+    s.add("café ☕", 2)
+    with open(path, "rb") as f:
+        assert "café ☕".encode("utf-8") in f.read()
+
+
+def test_save_leaves_no_tmp_file(path, clock):
+    s = store(path, clock)
+    s.add("x")
+    assert not os.path.exists(path + ".tmp")
+
+
+@pytest.mark.parametrize("content", [
+    "{not json",
+    "",
+    "[1, 2, 3]",
+    '"just a string"',
+    '{"days": [1, 2]}',
+    b"\xff\xfe\x00garbage".decode("latin-1"),
+])
+def test_broken_file_is_backed_up_not_overwritten(path, clock, content):
+    write(path, content)
+    s = Store(path, clock=clock)
+    assert s.data["days"] == {}
+    assert s.recovered_from and os.path.exists(s.recovered_from)
+    with open(s.recovered_from, encoding="utf-8", errors="replace") as f:
+        assert f.read() == content.encode("utf-8").decode("utf-8", errors="replace")
+    s.ensure_today()                      # saving now must not touch the backup
+    assert os.path.exists(s.recovered_from)
+
+
+def test_bad_entries_are_cleaned_up(path, clock):
+    write(path, {
+        "days": {
+            "2026-12-15": [
+                {"id": "a", "title": "ok", "prio": 1, "done": True},
+                {"id": "b", "title": "   ", "prio": 1},           # empty title → dropped
+                {"id": "c", "prio": 1},                           # no title → dropped
+                "not a task",                                     # → dropped
+                {"id": "d", "title": "bad prio", "prio": 7},      # → medium
+                {"id": "a", "title": "duplicate id", "prio": 3},  # → new id
+                {"title": "no id"},                               # → gets an id
+            ],
+            "not-a-date": [{"id": "z", "title": "x"}],            # → dropped
+            "2026-12-14": "not a list",                           # → dropped
+        },
+        "pos": ["a", "b"],                                        # → None
+    })
+    s = Store(path, clock=clock)
+    tasks = s.data["days"]["2026-12-15"]
+    assert [t["title"] for t in tasks] == ["ok", "bad prio", "duplicate id", "no id"]
+    assert tasks[1]["prio"] == 2
+    ids = [t["id"] for t in tasks]
+    assert len(set(ids)) == len(ids) and all(ids)
+    assert set(s.data["days"]) == {"2026-12-15"}
+    assert s.data["pos"] is None
+    assert s.recovered_from is None
+
+
+@pytest.mark.parametrize("pos, expected", [
+    ([100, 200], [100, 200]),
+    ([-50, 0], [-50, 0]),          # negative is valid on multi-monitor setups
+    ([1, 2, 3], None),
+    ([True, False], None),
+    ("10,20", None),
+    (None, None),
+])
+def test_window_position(path, clock, pos, expected):
+    write(path, {"days": {}, "pos": pos})
+    assert Store(path, clock=clock).data["pos"] == expected
+
+
+# ───────────────────────── carry-over ─────────────────────────
+
+def test_unfinished_tasks_carry_over_to_next_day(path, clock):
+    s = store(path, clock)
+    s.add("done one", 1)
+    s.add("open one", 2)
+    s.toggle(s.tasks[0]["id"])
+    clock.day = D(2026, 12, 17)
+    assert s.ensure_today() is True
+    assert [(t["title"], t["from"]) for t in s.tasks] == [("open one", "2026-12-16")]
+    yesterday = s.data["days"]["2026-12-16"]
+    assert yesterday[1]["moved"] is True and not yesterday[1]["done"]
+    assert "moved" not in yesterday[0]
+
+
+def test_carry_over_after_days_away_keeps_original_date(path, clock):
+    s = store(path, clock)
+    s.add("thesis")
+    clock.day = D(2026, 12, 17)
+    s.ensure_today()
+    clock.day = D(2026, 12, 25)            # away for a week, nothing opened in between
+    s.ensure_today()
+    assert [(t["title"], t["from"]) for t in s.tasks] == [("thesis", "2026-12-16")]
+    assert "2026-12-20" not in s.data["days"]
+
+
+def test_carry_over_happens_once(path, clock):
+    s = store(path, clock)
+    s.add("x")
+    clock.day = D(2026, 12, 17)
+    s.ensure_today()
+    assert s.ensure_today() is False       # second call the same day: nothing new
+    assert len(s.tasks) == 1
+    # reopening the app the same day doesn't duplicate either
+    assert len(Store(path, clock=clock).tasks) == 1
+
+
+def test_deleting_carried_task_today_does_not_bring_it_back(path, clock):
+    s = store(path, clock)
+    s.add("x")
+    clock.day = D(2026, 12, 17)
+    s.ensure_today()
+    s.delete(s.tasks[0]["id"])
+    clock.day = D(2026, 12, 18)
+    s.ensure_today()
+    assert s.tasks == []
+
+
+def test_clock_going_backwards_does_not_carry_from_the_future(path, clock):
+    s = store(path, clock)
+    s.add("future task")
+    clock.day = D(2026, 12, 10)            # system clock set back
+    assert s.ensure_today() is True
+    assert s.tasks == []
+
+
+def test_new_year(path):
+    clock = Clock(D(2026, 12, 31))
+    s = store(path, clock)
+    s.add("x")
+    clock.day = D(2027, 1, 1)
+    s.ensure_today()
+    assert s.tasks[0]["from"] == "2026-12-31"
+
+
+def test_first_day_ever_has_nothing_to_carry(path, clock):
+    s = Store(path, clock=clock)
+    assert s.ensure_today() is True
+    assert s.tasks == []
+
+
+# ───────────────────────── edits ─────────────────────────
+
+def test_add_rejects_empty_and_fixes_priority(path, clock):
+    s = store(path, clock)
+    assert s.add("") is None
+    assert s.add("   ") is None
+    assert s.add(None) is None
+    assert s.add("x", prio=42)["prio"] == 2
+    assert len(s.tasks) == 1
+
+
+def test_operations_on_unknown_ids_do_nothing(path, clock):
+    s = store(path, clock)
+    s.add("x")
+    before = json.dumps(s.data)
+    assert s.toggle("nope") is None
+    assert s.rename("nope", "y") is None
+    assert s.cycle_prio("nope") is None
+    assert s.delete("nope") is None
+    assert s.move("nope", s.tasks[0]["id"]) is False
+    assert json.dumps(s.data) == before
+
+
+def test_rename_ignores_blank(path, clock):
+    s = store(path, clock)
+    t = s.add("keep me")
+    s.rename(t["id"], "   ")
+    assert t["title"] == "keep me"
+    s.rename(t["id"], "  new name ")
+    assert t["title"] == "new name"
+
+
+def test_cycle_priority_wraps(path, clock):
+    s = store(path, clock)
+    t = s.add("x", 1)
+    assert [s.cycle_prio(t["id"])["prio"] for _ in range(4)] == [2, 3, 1, 2]
+
+
+def test_toggle_twice_is_undo(path, clock):
+    s = store(path, clock)
+    t = s.add("x")
+    s.toggle(t["id"])
+    s.toggle(t["id"])
+    assert t["done"] is False
+
+
+def test_order_open_first_then_priority_then_manual(path, clock):
+    s = store(path, clock)
+    low = s.add("low", 3)
+    high_a = s.add("high a", 1)
+    med = s.add("med", 2)
+    high_b = s.add("high b", 1)
+    s.toggle(high_a["id"])
+    assert [t["title"] for t in s.ordered()] == ["high b", "med", "low", "high a"]
+
+
+def test_drag_drop_moves_and_adopts_priority(path, clock):
+    s = store(path, clock)
+    a = s.add("a", 1)
+    b = s.add("b", 1)
+    c = s.add("c", 3)
+    assert s.move(c["id"], a["id"], before=True)
+    assert c["prio"] == 1
+    assert [t["title"] for t in s.ordered()] == ["c", "a", "b"]
+    assert s.move(c["id"], b["id"], before=False)
+    assert [t["title"] for t in s.ordered()] == ["a", "b", "c"]
+
+
+def test_drag_drop_refuses_done_tasks_and_self(path, clock):
+    s = store(path, clock)
+    a = s.add("a")
+    b = s.add("b")
+    s.toggle(b["id"])
+    assert s.move(a["id"], a["id"]) is False
+    assert s.move(a["id"], b["id"]) is False
+    assert s.move(b["id"], a["id"]) is False
+
+
+# ───────────────────────── streak & progress ─────────────────────────
+
+def plan(s, clock, day, *done_flags):
+    clock.day = day
+    s.ensure_today()
+    for t in list(s.tasks):
+        s.delete(t["id"])                 # ignore carried tasks for these scenarios
+    for i, done in enumerate(done_flags):
+        t = s.add(f"t{i}")
+        if done:
+            s.toggle(t["id"])
+
+
+def test_streak_counts_finished_days(path, clock):
+    s = Store(path, clock=clock)
+    plan(s, clock, D(2026, 12, 13), True)
+    plan(s, clock, D(2026, 12, 14), True, True)
+    plan(s, clock, D(2026, 12, 15), True)
+    plan(s, clock, D(2026, 12, 16), False)
+    assert s.streak() == 3                 # unfinished today doesn't break it
+    s.toggle(s.tasks[0]["id"])
+    assert s.streak() == 4                 # finished today counts
+
+
+def test_streak_broken_by_unfinished_day(path, clock):
+    s = Store(path, clock=clock)
+    plan(s, clock, D(2026, 12, 14), True)
+    plan(s, clock, D(2026, 12, 15), True, False)
+    plan(s, clock, D(2026, 12, 16), True)
+    assert s.streak() == 1
+
+
+def test_streak_broken_by_empty_or_missing_day(path, clock):
+    s = Store(path, clock=clock)
+    plan(s, clock, D(2026, 12, 13), True)
+    plan(s, clock, D(2026, 12, 14))        # opened, planned nothing
+    plan(s, clock, D(2026, 12, 15), True)
+    plan(s, clock, D(2026, 12, 16), True)
+    assert s.streak() == 2
+
+
+def test_streak_zero_cases(path, clock):
+    s = store(path, clock)
+    assert s.streak() == 0                 # nothing at all
+    s.add("x")
+    assert s.streak() == 0                 # today open, no past
+
+
+def test_streak_across_new_year(path):
+    clock = Clock(D(2026, 12, 31))
+    s = Store(path, clock=clock)
+    plan(s, clock, D(2026, 12, 31), True)
+    plan(s, clock, D(2027, 1, 1), True)
+    assert s.streak() == 2
+
+
+def test_progress(path, clock):
+    s = store(path, clock)
+    assert s.progress() == (0, 0)
+    a = s.add("a")
+    s.add("b")
+    s.toggle(a["id"])
+    assert s.progress() == (1, 2)
+
+
+def test_history_newest_first_and_skips_empty_days(path, clock):
+    s = Store(path, clock=clock)
+    plan(s, clock, D(2026, 12, 14), True)
+    plan(s, clock, D(2026, 12, 15))
+    plan(s, clock, D(2026, 12, 16), False)
+    assert [k for k, _ in s.history()] == ["2026-12-16", "2026-12-14"]
+
+
+# ───────────────────────── settings ─────────────────────────
+
+from day_core import DEFAULT_SETTINGS, clean_settings, zone  # noqa: E402
+
+
+def test_default_settings(path):
+    assert Store(path).settings == DEFAULT_SETTINGS
+
+
+@pytest.mark.parametrize("key, good, bad", [
+    ("theme", "desert", 42),
+    ("size", "l", "xl"),
+    ("anim", False, "no"),
+    ("anim", True, 1),             # 1 is not a boolean
+    ("pixel", 4, 5),
+    ("pixel", 2, True),            # True == 1 in Python; must still be refused
+    ("tz", "Asia/Tokyo", "Mars/Olympus_Mons"),
+    ("tz", "", None),
+])
+def test_set_validates(path, key, good, bad):
+    s = Store(path)
+    assert s.set(key, good) is True
+    assert s.settings[key] == good
+    assert s.set(key, bad) is False
+    assert s.settings[key] == good            # unchanged after a bad value
+    assert Store(path).settings[key] == good  # and it was saved
+
+
+def test_unknown_setting_refused(path):
+    assert Store(path).set("volume", 11) is False
+
+
+def test_settings_survive_garbage(path):
+    write(path, {"days": {}, "settings": {"size": "huge", "pixel": "3", "anim": "yes",
+                                          "tz": 5, "theme": "", "extra": 1}})
+    assert Store(path).settings == DEFAULT_SETTINGS
+
+
+def test_settings_not_a_dict(path):
+    write(path, {"days": {}, "settings": [1, 2]})
+    assert Store(path).settings == DEFAULT_SETTINGS
+
+
+def test_old_top_level_theme_is_migrated(path):
+    write(path, {"days": {}, "theme": "midnight"})
+    assert Store(path).settings["theme"] == "midnight"
+
+
+def test_clean_settings_keeps_valid_values():
+    assert clean_settings({"theme": "desert", "size": "s", "anim": False, "pixel": 2,
+                           "tz": "Europe/Paris"}) == {
+        "theme": "desert", "size": "s", "anim": False, "pixel": 2, "tz": "Europe/Paris"}
+
+
+def test_zone():
+    assert zone("") is None
+    assert zone("Not/AZone") is None
+    assert zone("../../etc/passwd") is None
+    assert zone("UTC") is not None
+
+
+def test_time_zone_decides_what_today_is(path, monkeypatch):
+    # 23:30 in London on 31 Dec is already 1 Jan in Tokyo and still 31 Dec in New York.
+    real = dt.datetime
+
+    class Frozen(dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            moment = real(2026, 12, 31, 23, 30, tzinfo=zone("UTC"))
+            return moment.astimezone(tz) if tz else moment.replace(tzinfo=None)
+    monkeypatch.setattr(dt, "datetime", Frozen)
+    s = Store(path)
+    s.set("tz", "Asia/Tokyo")
+    assert s.key == "2027-01-01"
+    s.set("tz", "America/New_York")
+    assert s.key == "2026-12-31"
+
+
+def test_switching_time_zone_forward_creates_the_new_day(path, monkeypatch):
+    s = Store(path, clock=Clock(D(2026, 12, 31)))
+    s.ensure_today()
+    s.add("x")
+    s._clock = Clock(D(2027, 1, 1))          # what a zone change ahead of midnight does
+    assert s.ensure_today() is True
+    assert [t["title"] for t in s.tasks] == ["x"]  # carried over, not lost

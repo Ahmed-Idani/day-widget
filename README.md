@@ -1,0 +1,92 @@
+# Day
+
+A small, good-looking widget for your Ubuntu desktop that shows **what you have to do today**, most important first.
+
+<p align="center">
+  <img src="docs/frosted.png" width="31%" alt="Frosted theme">
+  <img src="docs/midnight.png" width="31%" alt="Midnight theme">
+  <img src="docs/desert.png" width="31%" alt="Deep Desert theme">
+</p>
+
+- **Today's tasks, stacked by priority.** `!!!` high, `!!` medium, `!` low.
+- **Nothing gets lost.** Whatever you don't finish moves to tomorrow, marked *carried from yesterday*.
+- **Progress ring + streak.** The ring fills as you tick tasks; finish every task several days in a row to build a streak.
+- **History.** Every past day, with what you did and what moved on.
+- **Three themes.** Frosted (light), Midnight (dark) and **Deep Desert**, an animated pixel-art theme: dunes drift, stars twinkle, and a sandworm breaches every time you finish a task.
+- **Lives on the desktop.** It stays behind your windows, remembers where you put it and starts when you log in.
+- No account, no cloud, no tracking. Your tasks are one JSON file on your computer.
+
+## Install (one command)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash
+```
+
+It installs the few system packages it needs (Python GTK 3 bindings, asks for your password once), copies Day to `~/.local/share/day-widget`, adds it to your apps and to startup, and launches it. Nothing is installed system-wide besides those packages.
+
+Works on **Ubuntu 22.04 / 24.04** and other GNOME desktops (Debian, Fedora, Arch: the installer uses `apt`, `dnf` or `pacman`). Tested on a fresh Ubuntu 24.04.
+
+## Use it
+
+| To… | Do this |
+|---|---|
+| See it | Minimise your windows (<kbd>Super</kbd>+<kbd>D</kbd>). It sits on the desktop, behind your apps. |
+| Move it | Drag it by any empty spot. It remembers the position. |
+| Add a task | Type in **New task**, press <kbd>Enter</kbd>. Start or end with `!!!`, `!!` or `!` to set the priority (`!!! call the bank`). The `!!` next to the field sets the default. |
+| Finish a task | Click its box. |
+| Change priority | Click the `!` marks on a task. |
+| Reorder | Drag a task onto another one (it takes that task's priority). |
+| Rename | Double-click it. <kbd>Esc</kbd> cancels. |
+| Delete | Hover, click **×**. |
+| Look back | **History**. Click a day to open it. |
+| Change the look | **Settings**. |
+
+### Settings
+
+<p align="center">
+  <img src="docs/settings.png" width="40%" alt="Settings">
+  <img src="docs/desert-settings.png" width="40%" alt="Settings in Deep Desert">
+</p>
+
+| Setting | Choices | Default |
+|---|---|---|
+| Theme | Frosted · Midnight · Desert | Frosted |
+| Size | S · M · L | M |
+| Animations | On · Off (also stops the desert scene, for a quieter desktop) | On |
+| Pixels | 2 · 3 · 4 (how chunky Deep Desert is) | 3 |
+| Time zone | System, or one of the common zones. It decides when "today" starts. | System |
+
+### Deep Desert
+
+<p align="center">
+  <img src="docs/desert-worm.png" width="40%" alt="A sandworm breaching when a task is done">
+  <img src="docs/desert-done.png" width="40%" alt="Spice burst when the day is complete">
+</p>
+
+Finish a task and a worm breaches the dunes. Finish the whole day and a giant one crosses the sky in a burst of spice. Deep Desert is an original pixel-art theme; it is not affiliated with any film or book.
+
+## Uninstall
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash -s -- --uninstall
+```
+
+Your tasks stay in `~/.local/share/day-widget/data.json`. Use `--purge` instead to delete them too.
+
+## FAQ
+
+**I can't see it.** It is behind your windows on purpose. Press <kbd>Super</kbd>+<kbd>D</kbd>, or launch **Day** from the app grid to bring it back.
+
+**It covers my desktop icons.** Drag it somewhere empty; it will open there from now on.
+
+**Why does it use XWayland?** GNOME on Wayland doesn't let an app choose where its window goes. Day runs through XWayland (included in Ubuntu) so it can remember its position and stay behind your other windows.
+
+**Where is my data?** `~/.local/share/day-widget/data.json`. Back it up, sync it, edit it. If the file is ever unreadable, Day keeps a copy (`data.json.broken-…`) instead of overwriting it.
+
+## Contributing
+
+Ideas, bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Good first issues: new themes (a theme is ~20 lines in `themes.py`), keyboard shortcuts, recurring tasks, translations.
+
+## License
+
+[MIT](LICENSE)

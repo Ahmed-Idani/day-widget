@@ -1,0 +1,349 @@
+"""Day — data model, no GTK.
+
+Everything here is plain Python so it can be tested without a display.
+The file format is a single JSON document:
+
+    {
+      "days": {"2026-12-16": [{"id": "a1b2c3d4", "title": "…", "prio": 1,
+                               "done": false, "from": "2026-12-15", "moved": false}]},
+      "pos": [x, y],
+      "settings": {"theme": "frosted", "tz": "", "anim": true, "size": "m", "pixel": 3}
+    }
+
+prio: 1 = high, 2 = medium, 3 = low.
+from:  the day an unfinished task was first planned (set on carried copies).
+moved: set on a past task once it has been carried over to a later day.
+"""
+import datetime as dt
+import json
+import os
+import time
+import uuid
+
+# Settings: few, with sensible defaults. "" time zone = follow the system.
+DEFAULT_SETTINGS = {"theme": "frosted", "tz": "", "anim": True, "size": "m", "pixel": 3}
+SIZES = ("s", "m", "l")
+PIXELS = (2, 3, 4)
+TIMEZONES = (
+    "", "UTC", "Africa/Tunis", "Africa/Cairo", "Africa/Lagos", "Europe/London",
+    "Europe/Paris", "Europe/Berlin", "Europe/Istanbul", "Asia/Dubai", "Asia/Kolkata",
+    "Asia/Shanghai", "Asia/Tokyo", "Australia/Sydney", "America/Sao_Paulo",
+    "America/New_York", "America/Chicago", "America/Los_Angeles",
+)
+
+
+def zone(name):
+    """A tzinfo for an IANA name, or None (system time) if unknown/unavailable."""
+    if not name:
+        return None
+    try:
+        from zoneinfo import ZoneInfo
+        return ZoneInfo(name)
+    except Exception:          # bad name, or no tz database on this system
+        return None
+
+
+def clean_settings(raw):
+    """Valid settings from whatever was saved; anything odd falls back to the default."""
+    raw = raw if isinstance(raw, dict) else {}
+    out = dict(DEFAULT_SETTINGS)
+    if isinstance(raw.get("theme"), str) and raw["theme"]:
+        out["theme"] = raw["theme"]          # checked against the theme list by the UI
+    if isinstance(raw.get("tz"), str) and (raw["tz"] == "" or zone(raw["tz"])):
+        out["tz"] = raw["tz"]
+    if isinstance(raw.get("anim"), bool):
+        out["anim"] = raw["anim"]
+    if raw.get("size") in SIZES:
+        out["size"] = raw["size"]
+    if raw.get("pixel") in PIXELS and not isinstance(raw.get("pixel"), bool):
+        out["pixel"] = raw["pixel"]
+    return out
+
+
+PRIORITIES = (1, 2, 3)
+DEFAULT_PRIO = 2
+MAX_TITLE = 500
+
+
+def new_id():
+    return uuid.uuid4().hex[:8]
+
+
+def parse_task(text, default_prio=DEFAULT_PRIO):
+    """Turn what the user typed into (title, prio).
+
+    "!!! call mum" / "call mum !!!" → high, "!!" → medium, "!" → low.
+    Returns (None, prio) when nothing is left to add.
+    """
+    text = " ".join((text or "").split())          # trim + collapse whitespace
+    prio = default_prio if default_prio in PRIORITIES else DEFAULT_PRIO
+    for mark, p in (("!!!", 1), ("!!", 2), ("!", 3)):
+        if text == mark:
+            return None, p
+        if text.startswith(mark + " "):
+            prio, text = p, text[len(mark) + 1:]
+            break
+        if text.endswith(" " + mark):
+            prio, text = p, text[: -len(mark) - 1]
+            break
+    text = text.strip()[:MAX_TITLE]
+    return (text or None), prio
+
+
+def nice_day(iso, ref=None, short=False):
+    """'Today', 'Yesterday', 'Mon 14 Dec', or 'Mon 14 Dec 2025' for other years."""
+    ref = ref or dt.date.today()
+    d = dt.date.fromisoformat(iso)
+    delta = (ref - d).days
+    if delta == 0:
+        return "Today"
+    if delta == 1:
+        return "Yesterday"
+    day = f"{d:%a} {d.day} {d:%b}"
+    return day if short or d.year == ref.year else f"{day} {d.year}"
+
+
+def _clean_task(t):
+    """Return a valid task dict, or None if it is beyond repair."""
+    if not isinstance(t, dict):
+        return None
+    title = t.get("title")
+    if not isinstance(title, str) or not title.strip():
+        return None
+    prio = t.get("prio")
+    out = {
+        "id": t["id"] if isinstance(t.get("id"), str) and t["id"] else new_id(),
+        "title": title.strip()[:MAX_TITLE],
+        "prio": prio if prio in PRIORITIES else DEFAULT_PRIO,
+        "done": bool(t.get("done", False)),
+    }
+    if isinstance(t.get("from"), str):
+        out["from"] = t["from"]
+    if t.get("moved"):
+        out["moved"] = True
+    return out
+
+
+def _valid_day(key):
+    try:
+        dt.date.fromisoformat(key)
+        return True
+    except (TypeError, ValueError):
+        return False
+
+
+class Store:
+    """Tasks per day, saved atomically to one JSON file.
+
+    `clock` returns today's date; tests pass their own.
+    """
+
+    def __init__(self, path, clock=None):
+        self.path = path
+        self._clock = clock
+        self.data = {"days": {}, "pos": None, "settings": dict(DEFAULT_SETTINGS)}
+        self.recovered_from = None       # path of a backup made from an unreadable file
+        self._load()
+
+    # ── file ──
+    def _load(self):
+        try:
+            with open(self.path, encoding="utf-8") as f:
+                raw = json.load(f)
+        except FileNotFoundError:
+            return
+        except (OSError, ValueError, UnicodeDecodeError):
+            self._backup_broken()
+            return
+        if not isinstance(raw, dict) or not isinstance(raw.get("days", {}), dict):
+            self._backup_broken()
+            return
+        days = {}
+        seen = set()
+        for key, tasks in raw.get("days", {}).items():
+            if not _valid_day(key) or not isinstance(tasks, list):
+                continue
+            clean = []
+            for t in tasks:
+                c = _clean_task(t)
+                if c:
+                    while c["id"] in seen:          # ids must be unique within the file
+                        c["id"] = new_id()
+                    seen.add(c["id"])
+                    clean.append(c)
+            days[key] = clean
+        pos = raw.get("pos")
+        if not (isinstance(pos, list) and len(pos) == 2
+                and all(isinstance(v, int) and not isinstance(v, bool) for v in pos)):
+            pos = None
+        settings = raw.get("settings")
+        if not isinstance(settings, dict) and isinstance(raw.get("theme"), str):
+            settings = {"theme": raw["theme"]}       # files from v0.2 kept the theme on top
+        self.data = {"days": days, "pos": pos, "settings": clean_settings(settings)}
+
+    def _backup_broken(self):
+        """Never silently overwrite a file we could not read: keep a copy."""
+        backup = f"{self.path}.broken-{time.strftime('%Y%m%d-%H%M%S')}"
+        try:
+            os.replace(self.path, backup)
+            self.recovered_from = backup
+        except OSError:
+            pass
+
+    def save(self):
+        folder = os.path.dirname(os.path.abspath(self.path))
+        os.makedirs(folder, exist_ok=True)
+        tmp = self.path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(self.data, f, indent=1, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, self.path)
+
+    # ── settings ──
+    @property
+    def settings(self):
+        return self.data["settings"]
+
+    def set(self, key, value):
+        """Change one setting; returns False (and changes nothing) if the value is invalid."""
+        if key not in DEFAULT_SETTINGS:
+            return False
+        new = clean_settings({**self.settings, key: value})
+        if new[key] != value or type(new[key]) is not type(value):
+            return False
+        self.data["settings"] = new
+        self.save()
+        return True
+
+    def clock(self):
+        """Today's date, in the chosen time zone."""
+        if self._clock:
+            return self._clock()
+        tz = zone(self.settings.get("tz"))
+        return dt.datetime.now(tz).date() if tz else dt.date.today()
+
+    # ── days ──
+    @property
+    def key(self):
+        return self.clock().isoformat()
+
+    def ensure_today(self):
+        """Create today's list, carrying over the last day's unfinished tasks.
+
+        Returns True if today's list was just created.
+        """
+        days = self.data["days"]
+        if self.key in days:
+            return False
+        earlier = sorted(d for d in days if d < self.key)
+        carried = []
+        if earlier:
+            last = earlier[-1]
+            for t in days[last]:
+                if not t["done"] and not t.get("moved"):
+                    t["moved"] = True
+                    carried.append({"id": new_id(), "title": t["title"],
+                                    "prio": t["prio"], "done": False,
+                                    "from": t.get("from", last)})
+        days[self.key] = carried
+        self.save()
+        return True
+
+    @property
+    def tasks(self):
+        return self.data["days"].setdefault(self.key, [])
+
+    def ordered(self):
+        """Today's tasks as shown: open first, then by priority, keeping manual order."""
+        return sorted(self.tasks, key=lambda t: (t["done"], t["prio"]))
+
+    def find(self, tid):
+        return next((t for t in self.tasks if t["id"] == tid), None)
+
+    # ── edits (each saves) ──
+    def add(self, title, prio=DEFAULT_PRIO):
+        title = (title or "").strip()[:MAX_TITLE]
+        if not title:
+            return None
+        t = {"id": new_id(), "title": title,
+             "prio": prio if prio in PRIORITIES else DEFAULT_PRIO, "done": False}
+        self.tasks.append(t)
+        self.save()
+        return t
+
+    def toggle(self, tid):
+        t = self.find(tid)
+        if t:
+            t["done"] = not t["done"]
+            self.save()
+        return t
+
+    def rename(self, tid, title):
+        t = self.find(tid)
+        title = (title or "").strip()[:MAX_TITLE]
+        if t and title:
+            t["title"] = title
+            self.save()
+        return t
+
+    def cycle_prio(self, tid):
+        t = self.find(tid)
+        if t:
+            t["prio"] = t["prio"] % 3 + 1
+            self.save()
+        return t
+
+    def delete(self, tid):
+        t = self.find(tid)
+        if t:
+            self.tasks.remove(t)
+            self.save()
+        return t
+
+    def move(self, src_id, dst_id, before=True):
+        """Drop task src onto dst: it lands next to dst and takes dst's priority.
+
+        Done tasks stay where they are. Returns True if anything changed.
+        """
+        if src_id == dst_id:
+            return False
+        src, dst = self.find(src_id), self.find(dst_id)
+        if not src or not dst or src["done"] or dst["done"]:
+            return False
+        tasks = self.tasks
+        tasks.remove(src)
+        src["prio"] = dst["prio"]
+        i = tasks.index(dst)
+        tasks.insert(i if before else i + 1, src)
+        self.save()
+        return True
+
+    # ── stats ──
+    def day_complete(self, day):
+        ts = self.data["days"].get(day.isoformat())
+        return bool(ts) and all(t["done"] for t in ts)
+
+    def streak(self):
+        """Days in a row with every task done.
+
+        Today counts once it is complete; an unfinished today does not break
+        a streak that ran until yesterday. A day with no tasks ends it.
+        """
+        today = self.clock()
+        n = 1 if self.day_complete(today) else 0
+        d = today - dt.timedelta(days=1)
+        while self.day_complete(d):
+            n += 1
+            d -= dt.timedelta(days=1)
+        return n
+
+    def progress(self):
+        """(done, total) for today."""
+        ts = self.tasks
+        return sum(t["done"] for t in ts), len(ts)
+
+    def history(self):
+        """[(day, tasks)] for days that had tasks, newest first."""
+        days = self.data["days"]
+        return [(k, days[k]) for k in sorted(days, reverse=True) if days[k]]

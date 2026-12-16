@@ -1,0 +1,58 @@
+# Contributing to Day
+
+Thanks for helping! Day is small on purpose: plain Python, GTK 3, no build step.
+
+## Get it running
+
+```bash
+git clone https://github.com/Ahmed-Idani/day-widget.git
+cd day-widget
+sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-pytest xvfb
+python3 day_widget.py                      # runs from the clone, using your real tasks
+DAY_WIDGET_DATA=/tmp/try.json python3 day_widget.py   # or with a throwaway file
+```
+
+Only one copy runs at a time. If the installed widget is open, quit it first (`pkill -f day_widget.py`).
+
+## Where things are
+
+| File | What it does |
+|---|---|
+| `day_core.py` | Data model: days, tasks, carry-over, streak, settings, saving. No GTK. |
+| `themes.py` | Colour themes and the CSS built from them. |
+| `pixel.py` | Pixel-art helpers for Deep Desert: 5×7 font, shapes, dunes, worm path. Cairo only. |
+| `day_widget.py` | The GTK 3 widget: window, today / history / settings pages, the desert scene. |
+| `install.sh` | One-command installer / uninstaller. |
+| `tests/` | `test_core.py` and `test_pixel_and_themes.py` need no screen; `test_ui_smoke.py` starts the real widget. |
+| `scripts/screenshots.sh` | Regenerates the images in `docs/`. |
+
+## Tests
+
+```bash
+xvfb-run -a python3 -m pytest -q          # everything, on a virtual screen
+python3 -m pytest -q tests/test_core.py   # just the data model, instantly
+```
+
+Please add a test for any bug you fix or edge case you handle. CI runs the whole suite on Ubuntu 24.04 for every pull request.
+
+## Preview without touching your desktop
+
+```bash
+DAY_WIDGET_DATA=/tmp/x.json DAY_WIDGET_THEME=desert DAY_WIDGET_EVENT=worm \
+  xvfb-run -a python3 day_widget.py --snapshot /tmp/x.png today
+```
+
+Views: `today`, `history`, `settings`. Also `DAY_WIDGET_SIZE=s|m|l` and `DAY_WIDGET_PIXEL=2|3|4`. If you change how something looks, run `./scripts/screenshots.sh` and include the updated images.
+
+## Adding a theme
+
+1. Copy an entry in `THEMES` in `themes.py`, give it a new key, change the colours.
+2. Add the key to `ORDER`.
+3. `tests/test_pixel_and_themes.py` checks it has every colour it needs.
+
+## Ground rules
+
+- Keep it simple and opinionated: a new setting needs a good reason.
+- The data file must stay backward compatible: old files must still open (add a test).
+- Original art only. Don't add copyrighted names, logos or assets from films, games or books.
+- Be kind in issues and reviews.

@@ -1,0 +1,164 @@
+"""Pixel-art helpers for the Deep Desert theme (cairo only, no GTK).
+
+A 5×7 bitmap font, stepped "pixel" shapes, dune silhouettes and the
+sandworm's flight path. Everything snaps to a grid of `s`-sized pixels.
+"""
+import math
+import unicodedata
+
+# 5×7 glyphs, '#' = lit pixel.
+_GLYPHS = """
+A .###. #...# #...# ##### #...# #...# #...#
+B ####. #...# #...# ####. #...# #...# ####.
+C .###. #...# #.... #.... #.... #...# .###.
+D ####. #...# #...# #...# #...# #...# ####.
+E ##### #.... #.... ####. #.... #.... #####
+F ##### #.... #.... ####. #.... #.... #....
+G .###. #...# #.... #.### #...# #...# .####
+H #...# #...# #...# ##### #...# #...# #...#
+I .###. ..#.. ..#.. ..#.. ..#.. ..#.. .###.
+J ..### ...#. ...#. ...#. ...#. #..#. .##..
+K #...# #..#. #.#.. ##... #.#.. #..#. #...#
+L #.... #.... #.... #.... #.... #.... #####
+M #...# ##.## #.#.# #.#.# #...# #...# #...#
+N #...# #...# ##..# #.#.# #..## #...# #...#
+O .###. #...# #...# #...# #...# #...# .###.
+P ####. #...# #...# ####. #.... #.... #....
+Q .###. #...# #...# #...# #.#.# #..#. .##.#
+R ####. #...# #...# ####. #.#.. #..#. #...#
+S .#### #.... #.... .###. ....# ....# ####.
+T ##### ..#.. ..#.. ..#.. ..#.. ..#.. ..#..
+U #...# #...# #...# #...# #...# #...# .###.
+V #...# #...# #...# #...# #...# .#.#. ..#..
+W #...# #...# #...# #.#.# #.#.# #.#.# .#.#.
+X #...# #...# .#.#. ..#.. .#.#. #...# #...#
+Y #...# #...# .#.#. ..#.. ..#.. ..#.. ..#..
+Z ##### ....# ...#. ..#.. .#... #.... #####
+0 .###. #...# #..## #.#.# ##..# #...# .###.
+1 ..#.. .##.. ..#.. ..#.. ..#.. ..#.. .###.
+2 .###. #...# ....# ...#. ..#.. .#... #####
+3 ####. ....# ....# .###. ....# ....# ####.
+4 ...#. ..##. .#.#. #..#. ##### ...#. ...#.
+5 ##### #.... ####. ....# ....# #...# .###.
+6 ..##. .#... #.... ####. #...# #...# .###.
+7 ##### ....# ...#. ..#.. .#... .#... .#...
+8 .###. #...# #...# .###. #...# #...# .###.
+9 .###. #...# #...# .#### ....# ...#. .##..
+/ ....# ....# ...#. ..#.. .#... #.... #....
+- ..... ..... ..... .###. ..... ..... .....
+: ..... ..#.. ..#.. ..... ..#.. ..#.. .....
+! ..#.. ..#.. ..#.. ..#.. ..#.. ..... ..#..
+. ..... ..... ..... ..... ..... ..... ..#..
+? .###. #...# ....# ...#. ..#.. ..... ..#..
+< ...#. ..#.. .#... #.... .#... ..#.. ...#.
+> .#... ..#.. ...#. ....# ...#. ..#.. .#...
++ ..... ..#.. ..#.. ##### ..#.. ..#.. .....
+"""
+
+FONT = {" ": ["....."] * 7}
+for _line in _GLYPHS.strip().splitlines():
+    _ch, *_rows = _line.split()
+    FONT[_ch] = _rows
+
+GLYPH_W, GLYPH_H, ADVANCE = 5, 7, 6
+
+
+def normalize(text):
+    """Upper-case and strip accents so any locale's day names can be drawn."""
+    text = unicodedata.normalize("NFKD", text or "")
+    text = "".join(c for c in text if not unicodedata.combining(c)).upper()
+    return "".join(c if c in FONT else "?" for c in text)
+
+
+def text_size(text, s):
+    n = len(normalize(text))
+    return (max(0, n * ADVANCE - 1) * s, GLYPH_H * s)
+
+
+def text_cells(text):
+    """[(col, row)] of lit pixels, in font units."""
+    cells = []
+    for i, ch in enumerate(normalize(text)):
+        for r, row in enumerate(FONT[ch]):
+            for c, bit in enumerate(row):
+                if bit == "#":
+                    cells.append((i * ADVANCE + c, r))
+    return cells
+
+
+def draw_text(cr, text, x, y, s, rgba, shadow=None):
+    if shadow:
+        cr.set_source_rgba(*shadow)
+        for c, r in text_cells(text):
+            cr.rectangle(x + c * s + s, y + r * s + s, s, s)
+        cr.fill()
+    cr.set_source_rgba(*rgba)
+    for c, r in text_cells(text):
+        cr.rectangle(x + c * s, y + r * s, s, s)
+    cr.fill()
+
+
+def snap(v, s):
+    return math.floor(v / s) * s
+
+
+def disc_cells(cx, cy, r, s):
+    """Grid cells (top-left corners) covering a filled circle."""
+    cells = []
+    x0, x1 = snap(cx - r, s), snap(cx + r, s)
+    y0, y1 = snap(cy - r, s), snap(cy + r, s)
+    y = y0
+    while y <= y1:
+        x = x0
+        while x <= x1:
+            if (x + s / 2 - cx) ** 2 + (y + s / 2 - cy) ** 2 <= r * r:
+                cells.append((x, y))
+            x += s
+        y += s
+    return cells
+
+
+def disc(cr, cx, cy, r, s):
+    for x, y in disc_cells(cx, cy, r, s):
+        cr.rectangle(x, y, s, s)
+
+
+def stepped_rect(cr, x, y, w, h, s, steps=3):
+    """A rectangle whose corners are cut into a pixel staircase."""
+    cr.rectangle(x, y + steps * s, w, h - 2 * steps * s)
+    for i in range(steps):
+        inset = (steps - i) * s
+        cr.rectangle(x + inset, y + i * s, w - 2 * inset, s)
+        cr.rectangle(x + inset, y + h - (i + 1) * s, w - 2 * inset, s)
+
+
+def dune_y(x, t, base, amp, seed=0.0):
+    """Height of a rolling dune line at x (pixels), drifting slowly with time t."""
+    u = x / 52.0 + t * 0.05 + seed
+    return base - amp * (0.55 * math.sin(u) + 0.30 * math.sin(u * 2.3 + 1.7 + seed)
+                         + 0.15 * math.sin(u * 5.1 + 0.4))
+
+
+def worm_segments(u_head, x0, x1, base, height, radius, n=16, spacing=0.034):
+    """Body of a breaching sandworm as [(x, y, r)], tail first.
+
+    u_head runs 0 → 1 + n*spacing: the head leaves the sand at x0, arcs up
+    `height` pixels and dives back at x1; the tail follows the same arc.
+    Segments still under the sand (outside 0..1) are left out.
+    """
+    segs = []
+    for i in range(n - 1, -1, -1):
+        u = u_head - i * spacing
+        if not 0.0 <= u <= 1.0:
+            continue
+        x = x0 + (x1 - x0) * u
+        y = base - height * 4 * u * (1 - u)
+        r = radius * (1.0 - 0.55 * i / max(1, n - 1))
+        segs.append((x, y, r))
+    return segs
+
+
+def ring_blocks(cx, cy, r, count):
+    """Centres of `count` blocks spaced round a circle, starting at 12 o'clock."""
+    return [(cx + r * math.sin(2 * math.pi * i / count),
+             cy - r * math.cos(2 * math.pi * i / count)) for i in range(count)]
