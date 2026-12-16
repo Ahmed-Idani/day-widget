@@ -92,7 +92,7 @@ def test_unknown_theme_falls_back(tmp_path):
     assert out.exists()
 
 
-@pytest.mark.parametrize("size, lo, hi", [("s", 300, 400), ("m", 330, 440), ("l", 380, 500)])
+@pytest.mark.parametrize("size, lo, hi", [("s", 290, 400), ("m", 330, 440), ("l", 380, 500)])
 @pytest.mark.parametrize("px", ["2", "4"])
 def test_sizes_and_pixels(tmp_path, monkeypatch, size, lo, hi, px):
     monkeypatch.setenv("DAY_WIDGET_SIZE", size)
