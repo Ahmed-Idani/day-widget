@@ -1292,7 +1292,17 @@ class DayApp(Gtk.Application):
             self.win.show_all()
             self.win.apply_settings()
             self.win.refresh(animate=True)
-        self.win.present()
+        # A real timestamp: present() alone sends 0, which GNOME logs as a buggy client.
+        gdk_win = self.win.get_window()
+        stamp = Gtk.get_current_event_time()
+        if not stamp and gdk_win is not None:
+            try:
+                gi.require_version("GdkX11", "3.0")
+                from gi.repository import GdkX11
+                stamp = GdkX11.x11_get_server_time(gdk_win)
+            except (ValueError, ImportError, TypeError):
+                stamp = 0
+        self.win.present_with_time(stamp)
 
 
 def snapshot(path, view="today", theme=None, event=None, delay=900):
