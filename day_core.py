@@ -252,7 +252,10 @@ class Store:
 
     @property
     def tasks(self):
-        return self.data["days"].setdefault(self.key, [])
+        # Not setdefault(): an empty list made here would look like a day that has
+        # already started, and ensure_today() would never carry anything into it.
+        self.ensure_today()
+        return self.data["days"][self.key]
 
     def ordered(self):
         """Today's tasks as shown: open first, then by priority, keeping manual order."""

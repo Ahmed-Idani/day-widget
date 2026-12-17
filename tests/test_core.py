@@ -223,6 +223,25 @@ def test_carry_over_happens_once(path, clock):
     assert len(Store(path, clock=clock).tasks) == 1
 
 
+def test_adding_a_task_first_thing_on_a_new_day_still_carries_over(path, clock):
+    s = store(path, clock)
+    s.add("open one")
+    clock.day = D(2026, 12, 17)            # new day, but the widget has not checked yet
+    s.add("new one")
+    s.ensure_today()
+    assert [t["title"] for t in s.tasks] == ["open one", "new one"]
+    assert s.data["days"]["2026-12-16"][0]["moved"] is True
+
+
+def test_clicking_yesterdays_row_on_a_new_day_still_carries_over(path, clock):
+    s = store(path, clock)
+    t = s.add("open one")
+    clock.day = D(2026, 12, 17)            # the list on screen is still yesterday's
+    assert s.toggle(t["id"]) is None
+    s.ensure_today()
+    assert [(t["title"], t["done"]) for t in s.tasks] == [("open one", False)]
+
+
 def test_deleting_carried_task_today_does_not_bring_it_back(path, clock):
     s = store(path, clock)
     s.add("x")
