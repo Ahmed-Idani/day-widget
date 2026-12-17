@@ -1,5 +1,7 @@
 # Contributing to Day
 
+**Using an AI agent?** Point it at [AGENTS.md](AGENTS.md) first (Claude Code reads it automatically through `CLAUDE.md`). AI-written PRs are welcome when they follow those rules.
+
 Thanks for helping! Day is small on purpose: plain Python, GTK 3, no build step.
 
 ## Get it running
