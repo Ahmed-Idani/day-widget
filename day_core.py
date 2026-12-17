@@ -7,7 +7,7 @@ The file format is a single JSON document:
       "days": {"2026-12-16": [{"id": "a1b2c3d4", "title": "…", "prio": 1,
                                "done": false, "from": "2026-12-15", "moved": false}]},
       "pos": [x, y],
-      "settings": {"theme": "frosted", "tz": "", "anim": true, "size": "m", "pixel": 3}
+      "settings": {"theme": "desert", "tz": "", "anim": true, "size": "m", "pixel": 3}
     }
 
 prio: 1 = high, 2 = medium, 3 = low.
@@ -21,7 +21,7 @@ import time
 import uuid
 
 # Settings: few, with sensible defaults. "" time zone = follow the system.
-DEFAULT_SETTINGS = {"theme": "frosted", "tz": "", "anim": True, "size": "m", "pixel": 3}
+DEFAULT_SETTINGS = {"theme": "desert", "tz": "", "anim": True, "size": "m", "pixel": 3}
 SIZES = ("s", "m", "l")
 PIXELS = (2, 3, 4)
 TIMEZONES = (

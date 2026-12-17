@@ -3,16 +3,16 @@
 A small, good-looking widget for your Ubuntu desktop that shows **what you have to do today**, most important first.
 
 <p align="center">
+  <img src="docs/desert.png" width="31%" alt="Deep Desert theme (default)">
   <img src="docs/frosted.png" width="31%" alt="Frosted theme">
   <img src="docs/midnight.png" width="31%" alt="Midnight theme">
-  <img src="docs/desert.png" width="31%" alt="Deep Desert theme">
 </p>
 
 - **Today's tasks, stacked by priority.** `!!!` high, `!!` medium, `!` low.
 - **Nothing gets lost, nothing rots.** Whatever you don't finish moves to tomorrow and shows how long it's been rolling (*↪ 3rd day*). After 3 days it turns orange with a one-click **let go**: do it or drop it (it stays in History).
 - **Progress ring + streak.** The ring fills as you tick tasks; finish every task several days in a row to build a streak.
 - **History.** Every past day, with what you did and what moved on.
-- **Three themes.** Frosted (light), Midnight (dark) and **Deep Desert**, an animated pixel-art theme: dunes drift, stars twinkle, and a sandworm breaches every time you finish a task.
+- **Three themes.** **Deep Desert** (the default), an animated pixel-art theme where dunes drift, stars twinkle and a sandworm breaches every time you finish a task; plus Frosted (light) and Midnight (dark) for a calmer desktop.
 - **Lives on the desktop.** It stays behind your windows, remembers where you put it and starts when you log in.
 - No account, no cloud, no tracking. Your tasks are one JSON file on your computer.
 
@@ -50,7 +50,7 @@ Works on **Ubuntu 22.04 / 24.04** and other GNOME desktops (Debian, Fedora, Arch
 
 | Setting | Choices | Default |
 |---|---|---|
-| Theme | Frosted · Midnight · Desert | Frosted |
+| Theme | Desert · Frosted · Midnight | Desert |
 | Size | S · M · L | M |
 | Animations | On · Off (also stops the desert scene, for a quieter desktop) | On |
 | Pixels | 2 · 3 · 4 (how chunky Deep Desert is) | 3 |

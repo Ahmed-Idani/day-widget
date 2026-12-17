@@ -74,8 +74,8 @@ THEMES = {
     },
 }
 
-ORDER = ["frosted", "midnight", "desert"]
-DEFAULT = "frosted"
+ORDER = ["desert", "frosted", "midnight"]
+DEFAULT = "desert"
 
 
 def get(key):
