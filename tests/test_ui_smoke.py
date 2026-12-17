@@ -4,6 +4,7 @@ Needs a display (use `xvfb-run` on CI) and the system GTK bindings;
 skipped otherwise.
 """
 import json
+import shutil
 import os
 import struct
 import subprocess
@@ -107,3 +108,16 @@ def test_settings_file_from_the_future_still_opens(tmp_path):
                                      "pixel": 9, "tz": "Moon/Base"}}
     out = snapshot(tmp_path, data, "settings", "neon")
     assert out.exists()
+
+
+@pytest.mark.skipif(not shutil.which("xdotool") or not os.environ.get("DISPLAY"),
+                    reason="needs xdotool and an X display")
+@pytest.mark.parametrize("theme", ["frosted", "desert"])
+def test_no_hover_flicker_anywhere_on_a_row(tmp_path, theme):
+    """Resting the mouse on any part of a task must not loop enter/leave events
+    (that made the cursor twitch: the × appeared/disappeared under it)."""
+    probe = os.path.join(os.path.dirname(__file__), "hover_probe.py")
+    out = subprocess.run([sys.executable, probe, str(tmp_path / "d.json"), theme],
+                         check=True, timeout=60, capture_output=True, text=True,
+                         env=dict(os.environ, DAY_WIDGET_DATA=str(tmp_path / "d.json")))
+    assert int(out.stdout.strip().splitlines()[-1]) <= 2

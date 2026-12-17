@@ -1093,11 +1093,15 @@ class DayWindow(Gtk.ApplicationWindow):
                 texts.pack_start(label(f"↪ carried from {when}", "task-sub"), False, False, 0)
         box.pack_start(texts, True, True, 0)
 
+        # The × is always there and only fades in on hover. Showing and hiding it
+        # under the pointer made X11 send leave/enter events in a loop, which
+        # made the cursor twitch over the widget.
+        hovered = [False]
         dele = label("×", "del", xalign=0.5)
         dele.set_size_request(16, -1)
-        del_box = clickable(dele, lambda: self._delete(t["id"]))
+        dele.set_opacity(0.0)
+        del_box = clickable(dele, lambda: hovered[0] and self._delete(t["id"]))
         del_box.set_tooltip_text("Delete")
-        del_box.set_no_show_all(True)
         box.pack_end(del_box, False, False, 0)
 
         if not t["done"]:
@@ -1113,12 +1117,16 @@ class DayWindow(Gtk.ApplicationWindow):
         ev.add(box)
         ev.add_events(Gdk.EventMask.ENTER_NOTIFY_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK)
 
-        def hover(_w, e, on):
-            if e.detail == Gdk.NotifyType.INFERIOR:
-                return False
-            del_box.set_visible(on)
-            if on:
-                dele.show()
+        def hover(w, e, on):
+            if not on:
+                # Moving onto the ×, the ! marks or the checkbox also reports a
+                # "leave": only count it if the pointer really left the row.
+                a = w.get_allocation()
+                if 0 <= e.x < a.width and 0 <= e.y < a.height:
+                    return False
+            if hovered[0] != on:
+                hovered[0] = on
+                dele.set_opacity(1.0 if on else 0.0)
             return False
         ev.connect("enter-notify-event", hover, True)
         ev.connect("leave-notify-event", hover, False)
