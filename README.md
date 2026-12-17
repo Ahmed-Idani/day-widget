@@ -12,7 +12,7 @@ A small, good-looking widget for your Ubuntu desktop that shows **what you have 
 - **Nothing gets lost, nothing rots.** Whatever you don't finish moves to tomorrow and shows how long it's been rolling (*↪ 3rd day*). After 3 days it turns orange with a one-click **let go**: do it or drop it (it stays in History).
 - **Progress ring + streak.** The ring fills as you tick tasks; finish every task several days in a row to build a streak.
 - **History.** Every past day, with what you did and what moved on.
-- **Three themes.** **Deep Desert** (the default), an animated pixel-art theme where dunes drift, stars twinkle and a sandworm breaches every time you finish a task; plus Frosted (light) and Midnight (dark) for a calmer desktop.
+- **A Dune-inspired desert.** The default theme, **Deep Desert**, is pixel art straight out of the dune sea: two moons, drifting sand, and a sandworm that breaches every time you finish a task. Frosted (light) and Midnight (dark) are there for a calmer desktop.
 - **Lives on the desktop.** It stays behind your windows, remembers where you put it and starts when you log in.
 - No account, no cloud, no tracking. Your tasks are one JSON file on your computer.
 
@@ -56,14 +56,16 @@ Works on **Ubuntu 22.04 / 24.04** and other GNOME desktops (Debian, Fedora, Arch
 | Pixels | 2 · 3 · 4 (how chunky Deep Desert is) | 3 |
 | Time zone | System, or one of the common zones. It decides when "today" starts. | System |
 
-### Deep Desert
+### Deep Desert, a Dune-inspired theme
 
 <p align="center">
   <img src="docs/desert-worm.png" width="40%" alt="A sandworm breaching when a task is done">
   <img src="docs/desert-done.png" width="40%" alt="Spice burst when the day is complete">
 </p>
 
-Finish a task and a worm breaches the dunes. Finish the whole day and a giant one crosses the sky in a burst of spice. Deep Desert is an original pixel-art theme; it is not affiliated with any film or book.
+We chose a Dune-inspired look on purpose: a to-do list is a desert crossing, one task at a time. Finish a task and a worm breaches the dunes. Finish the whole day and a giant one crosses the sky in a burst of spice.
+
+All the art is original and drawn in code. Day is a fan-made project, not affiliated with or endorsed by the Dune franchise or its owners.
 
 ## Uninstall
 
