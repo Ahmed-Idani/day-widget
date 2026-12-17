@@ -13,6 +13,7 @@ The file format is a single JSON document:
 prio: 1 = high, 2 = medium, 3 = low.
 from:  the day an unfinished task was first planned (set on carried copies).
 moved: set on a past task once it has been carried over to a later day.
+was:   the id of the task a carried copy was made from.
 """
 import datetime as dt
 import json
@@ -120,6 +121,8 @@ def _clean_task(t):
     }
     if isinstance(t.get("from"), str):
         out["from"] = t["from"]
+    if isinstance(t.get("was"), str):
+        out["was"] = t["was"]
     if t.get("moved"):
         out["moved"] = True
     return out
@@ -230,25 +233,55 @@ class Store:
         return self.clock().isoformat()
 
     def ensure_today(self):
-        """Create today's list, carrying over the last day's unfinished tasks.
+        """Create today's list, carrying over the unfinished tasks of the days before.
 
-        Returns True if today's list was just created.
+        Returns True if today's list was created or tasks came into it.
         """
-        days = self.data["days"]
-        if self.key in days:
-            return False
-        earlier = sorted(d for d in days if d < self.key)
+        days, key = self.data["days"], self.key
+        changed = self._take_back() or key not in days
         carried = []
-        if earlier:
-            last = earlier[-1]
-            for t in days[last]:
+        # Two days, not one: the last may have been started too early (see _take_back)
+        # and never reached again, with open tasks still on the day before it.
+        for day in sorted(d for d in days if d < key)[-2:]:
+            for t in days[day]:
                 if not t["done"] and not t.get("moved"):
                     t["moved"] = True
                     carried.append({"id": new_id(), "title": t["title"],
                                     "prio": t["prio"], "done": False,
-                                    "from": t.get("from", last)})
-        days[self.key] = carried
+                                    "from": t.get("from", day), "was": t["id"]})
+        if not changed and not carried:
+            return False
+        days[key] = carried + days.get(key, [])
         self.save()
+        return True
+
+    def _take_back(self):
+        """Undo a carry-over that came too early. Returns True if anything changed.
+
+        Switching to a time zone where it is already tomorrow starts the next day.
+        After switching back, its copies of today's tasks return to the originals,
+        so that each task is in one place again and moves on when the day really ends.
+        """
+        days, key = self.data["days"], self.key
+        later = [d for d in days if d > key]
+        last = max((d for d in days if d <= key), default=None)
+        if len(later) != 1 or last is None:      # more than one: the clock is wrong, not the list
+            return False
+        originals = {t["id"]: t for t in days[last] if t.get("moved")}
+        kept = []
+        for copy in days[later[0]]:
+            t = originals.get(copy.get("was"))
+            if t is None or (copy["done"] and last != key):     # not done on that earlier day
+                kept.append(copy)
+                continue
+            t.update(title=copy["title"], prio=copy["prio"], done=copy["done"])
+            del t["moved"]
+        if kept and len(kept) == len(days[later[0]]):
+            return False
+        if kept:
+            days[later[0]] = kept
+        else:
+            del days[later[0]]
         return True
 
     @property

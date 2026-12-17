@@ -253,6 +253,129 @@ def test_deleting_carried_task_today_does_not_bring_it_back(path, clock):
     assert s.tasks == []
 
 
+# Switching to a time zone where it is already tomorrow starts the next day early;
+# switching back returns to a day whose tasks have already moved on.
+
+def days(s):
+    return {k: [(t["title"], t["done"]) for t in ts] for k, ts in s.data["days"].items()}
+
+
+def there_and_back(s, clock, ahead=D(2026, 12, 17), meanwhile=lambda: None):
+    today = clock.day
+    clock.day = ahead
+    s.ensure_today()
+    meanwhile()
+    clock.day = today
+    s.ensure_today()
+
+
+def test_day_goes_back_then_changes_still_reach_the_next_day(path, clock):
+    s = store(path, clock)
+    a, b = s.add("finished later"), s.add("dropped later")
+    s.add("renamed later")
+    there_and_back(s, clock)
+    s.toggle(a["id"])
+    s.delete(b["id"])
+    s.rename(s.tasks[1]["id"], "new name")
+    s.add("added later")
+    clock.day = D(2026, 12, 17)
+    s.ensure_today()
+    assert days(s) == {
+        "2026-12-16": [("finished later", True), ("new name", False), ("added later", False)],
+        "2026-12-17": [("new name", False), ("added later", False)]}
+    assert s.day_stats(s.data["days"]["2026-12-16"]) == (1, 1, 2)
+    assert all(t["from"] == "2026-12-16" for t in s.tasks)
+
+
+def test_day_goes_back_and_forth_changes_nothing(path, clock):
+    s = store(path, clock)
+    s.add("x")
+    before = json.dumps(s.data)
+    for _ in range(3):
+        there_and_back(s, clock)
+        s = Store(path, clock=clock)       # also when the app restarts in between
+        assert json.dumps(s.data) == before
+
+
+def test_day_goes_back_keeps_what_was_done_while_ahead(path, clock):
+    s = store(path, clock)
+    for title in ("tick", "let go", "rename"):
+        s.add(title)
+
+    def meanwhile():
+        tick, let_go, rename = s.tasks
+        s.toggle(tick["id"])
+        s.delete(let_go["id"])
+        s.rename(rename["id"], "renamed")
+        s.add("new")
+    there_and_back(s, clock, meanwhile=meanwhile)
+    assert [(t["title"], t["done"]) for t in s.tasks] == [
+        ("tick", True), ("let go", False), ("renamed", False)]
+    clock.day = D(2026, 12, 17)
+    s.ensure_today()
+    assert [t["title"] for t in s.tasks] == ["renamed", "new"]     # let go stays let go
+
+
+def test_day_goes_back_to_a_day_that_was_skipped(path, clock):
+    s = store(path, clock)
+    s.add("open one")
+    s.add("ticked ahead")
+    clock.day = D(2026, 12, 17)            # the 17th starts without the widget…
+    there_and_back(s, clock, ahead=D(2026, 12, 18),
+                   meanwhile=lambda: s.toggle(s.tasks[1]["id"]))
+    assert [(t["title"], t["from"]) for t in s.tasks] == [("open one", "2026-12-16")]
+    # …and what was ticked on the 18th does not count as done on the 16th
+    assert days(s)["2026-12-16"] == [("open one", False), ("ticked ahead", False)]
+    clock.day = D(2026, 12, 18)
+    s.ensure_today()
+    assert [(t["title"], t["done"]) for t in s.tasks] == [("open one", False), ("ticked ahead", True)]
+
+
+def test_day_goes_back_and_the_next_day_is_skipped(path, clock):
+    s = store(path, clock)
+    there_and_back(s, clock, meanwhile=lambda: s.add("added ahead"))
+    s.add("added later")
+    clock.day = D(2026, 12, 18)            # the widget did not run on the 17th
+    s.ensure_today()
+    assert [(t["title"], t["from"]) for t in s.tasks] == [
+        ("added later", "2026-12-16"), ("added ahead", "2026-12-17")]
+
+
+def test_system_clock_far_ahead_for_a_moment_loses_nothing(path, clock):
+    s = store(path, clock)
+    s.add("x")
+    there_and_back(s, clock, ahead=D(2031, 1, 1))
+    clock.day = D(2026, 12, 17)
+    s.ensure_today()
+    assert [t["title"] for t in s.tasks] == ["x"]
+
+
+def test_system_clock_far_back_leaves_history_alone(path, clock):
+    s = store(path, clock)
+    s.add("x")
+    for day in (17, 18, 19):
+        clock.day = D(2026, 12, day)
+        s.ensure_today()
+    before = {k: list(map(dict, ts)) for k, ts in s.data["days"].items()}
+    clock.day = D(2026, 12, 16)
+    s.ensure_today()
+    clock.day = D(2026, 12, 19)
+    s.ensure_today()
+    assert s.data["days"] == before
+
+
+def test_next_day_already_started_in_an_older_version(path, clock):
+    """Files written before copies knew where they came from: nothing new gets lost."""
+    write(path, {"days": {
+        "2026-12-16": [{"id": "a", "title": "x", "prio": 1, "done": False, "moved": True}],
+        "2026-12-17": [{"id": "b", "title": "x", "prio": 1, "done": False, "from": "2026-12-16"}]}})
+    s = store(path, clock)
+    s.add("added later")
+    clock.day = D(2026, 12, 17)
+    s.ensure_today()
+    assert [t["title"] for t in s.tasks] == ["added later", "x"]
+
+
 def test_clock_going_backwards_does_not_carry_from_the_future(path, clock):
     s = store(path, clock)
     s.add("future task")
