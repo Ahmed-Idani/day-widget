@@ -132,6 +132,23 @@ def stepped_rect(cr, x, y, w, h, s, steps=3):
         cr.rectangle(x + inset, y + h - (i + 1) * s, w - 2 * inset, s)
 
 
+def stepped_outline(W, H, s, steps=3):
+    """1-px border following the stepped card shape: [(x, y, w, h)]."""
+    out = [(steps * s, 0, W - 2 * steps * s, 1), (steps * s, H - 1, W - 2 * steps * s, 1),
+           (0, steps * s, 1, H - 2 * steps * s), (W - 1, steps * s, 1, H - 2 * steps * s)]
+    for i in range(steps):
+        x = (steps - i) * s                     # inner edge of the stair at band i
+        ytop, ybot = i * s, H - (i + 1) * s
+        out += [(x, ytop, 1, s), (W - x - 1, ytop, 1, s),
+                (x, ybot, 1, s), (W - x - 1, ybot, 1, s)]
+        if i > 0:
+            out += [(x, ytop, s, 1), (W - x - s, ytop, s, 1),
+                    (x, ybot + s - 1, s, 1), (W - x - s, ybot + s - 1, s, 1)]
+    out += [(0, steps * s, s, 1), (W - s, steps * s, s, 1),
+            (0, H - steps * s - 1, s, 1), (W - s, H - steps * s - 1, s, 1)]
+    return out
+
+
 def dune_y(x, t, base, amp, seed=0.0):
     """Height of a rolling dune line at x (pixels), drifting slowly with time t."""
     u = x / 52.0 + t * 0.05 + seed

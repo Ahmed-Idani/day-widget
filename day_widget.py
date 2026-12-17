@@ -3,11 +3,11 @@
 
 Today's tasks stacked by priority, unfinished tasks carried over to the
 next day, a progress ring, a streak of finished days, a history view,
-and three themes: Frosted, Midnight and the pixel-art Deep Desert.
+and four themes: Frosted, Midnight and the pixel-art Deep Desert and Night Shift.
 
 Data: ~/.local/share/day-widget/data.json (override with DAY_WIDGET_DATA).
 Layout: day_core.py is the data model, themes.py the palettes, pixel.py the
-pixel-art helpers; this file is the GTK 3 interface.
+pixel-art helpers, nightshift.py the robot; this file is the GTK 3 interface.
 """
 import os
 import sys
@@ -29,6 +29,7 @@ import cairo  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from day_core import Store, nice_day, parse_task, TIMEZONES  # noqa: E402
 import pixel  # noqa: E402
+from nightshift import NightScene  # noqa: E402
 import themes  # noqa: E402
 
 __version__ = "0.2.0"
@@ -358,6 +359,7 @@ class DesertScene:
         self._last = now_s()
         self._timer = None
         self.active = False
+        self.progress = (0, 0)      # (done, total); this scene does not show it
 
     def start(self):
         self.active = True
@@ -423,6 +425,17 @@ class DesertScene:
             sp = self.rng.uniform(40, 170)
             self.sparks.append([cx, cy, math.cos(a) * sp, math.sin(a) * sp - 60,
                                 self.rng.uniform(0.9, 1.8), self.rng.choice(cols)])
+
+    def task_done(self):
+        self.breach()
+
+    def day_done(self):
+        self.breach(big=True)
+        self.burst()
+
+    def arrive(self):
+        """The theme was just picked."""
+        self.storm()
 
     def storm(self):
         self.storm_until = now_s() + 1.4
@@ -528,25 +541,9 @@ class DesertScene:
         cr.restore()
         cr.set_source_rgba(*T["sand"], 0.28)
         cr.set_line_width(1)
-        for (x, y, w, h) in self._outline(W, H, s):
+        for (x, y, w, h) in pixel.stepped_outline(W, H, s):
             cr.rectangle(x, y, w, h)
         cr.fill()
-
-    def _outline(self, W, H, s, steps=3):
-        """1-px border following the stepped card shape: [(x, y, w, h)]."""
-        out = [(steps * s, 0, W - 2 * steps * s, 1), (steps * s, H - 1, W - 2 * steps * s, 1),
-               (0, steps * s, 1, H - 2 * steps * s), (W - 1, steps * s, 1, H - 2 * steps * s)]
-        for i in range(steps):
-            x = (steps - i) * s                     # inner edge of the stair at band i
-            ytop, ybot = i * s, H - (i + 1) * s
-            out += [(x, ytop, 1, s), (W - x - 1, ytop, 1, s),
-                    (x, ybot, 1, s), (W - x - 1, ybot, 1, s)]
-            if i > 0:
-                out += [(x, ytop, s, 1), (W - x - s, ytop, s, 1),
-                        (x, ybot + s - 1, s, 1), (W - x - s, ybot + s - 1, s, 1)]
-        out += [(0, steps * s, s, 1), (W - s, steps * s, s, 1),
-                (0, H - steps * s - 1, s, 1), (W - s, H - steps * s - 1, s, 1)]
-        return out
 
     def _draw_worm(self, cr, t, hz, s):
         start, x0, x1, h, big = self.worm
@@ -634,7 +631,11 @@ class DayWindow(Gtk.ApplicationWindow):
         card.get_style_context().add_class("card")
         card.set_size_request(CARD_W, -1)
         self.card = card
-        self.scene = DesertScene(card, self._horizon, self._ring_center)
+        self.scenes = {
+            "desert": DesertScene(card, self._horizon, self._ring_center),
+            "nightshift": NightScene(card, self._horizon, lambda: (T, PX, ANIM)),
+        }
+        self.scene = self.scenes["desert"]
         card.connect("draw", self._draw_card_bg)          # runs before the children
         handle = Gtk.EventBox()
         handle.set_visible_window(False)
@@ -692,12 +693,14 @@ class DayWindow(Gtk.ApplicationWindow):
                      (self.set_kicker, self.px_set_kicker), (self.set_title, self.px_set_title)):
             a.set_visible(not pix)
             b.set_visible(pix)
-        if pix and ANIM:
-            self.scene.start()
-            if announce:
-                self.scene.storm()
-        else:
-            self.scene.stop()
+        for scene in self.scenes.values():
+            scene.stop()
+        if pix:
+            self.scene = self.scenes[T["scene"]]
+            if ANIM:
+                self.scene.start()
+                if announce:
+                    self.scene.arrive()
         self.refresh(animate=False)
         if page == "history":
             self.show_history()
@@ -718,9 +721,9 @@ class DayWindow(Gtk.ApplicationWindow):
         # applied from idle: the clicked button is rebuilt (destroyed) by apply_settings
         GLib.idle_add(self.set_setting, key, value)
 
-    def _chips(self, options, current, key, sensitive=True):
-        box = Gtk.Box(spacing=4)
-        for value, text in options:
+    def _chips(self, options, current, key, sensitive=True, per_row=3):
+        box = Gtk.Grid(column_spacing=4, row_spacing=4)
+        for i, (value, text) in enumerate(options):
             b = Gtk.Button(label=text)
             sc = b.get_style_context()
             sc.add_class("chip")
@@ -729,7 +732,7 @@ class DayWindow(Gtk.ApplicationWindow):
             b.set_sensitive(sensitive)
             b.set_relief(Gtk.ReliefStyle.NONE)
             b.connect("clicked", lambda _b, v=value: self._pick(key, v))
-            box.pack_start(b, False, False, 0)
+            box.attach(b, i % per_row, i // per_row, 1, 1)
         return box
 
     def _heading(self, kicker, title, kicker_label_attr, title_attr):
@@ -768,13 +771,13 @@ class DayWindow(Gtk.ApplicationWindow):
         grip.connect("button-press-event", self._start_move)
         v.pack_start(grip, False, False, 0)
         self.set_gap = Gtk.Box()
-        self.set_gap.set_size_request(-1, 44 if pix else 12)
+        self.set_gap.set_size_request(-1, T["gap"](PX) if pix else 12)
         v.pack_start(self.set_gap, False, False, 0)
 
         grid = Gtk.Grid(column_spacing=14, row_spacing=10)
         rows = [
             ("Theme", self._chips([(k, themes.get(k)["short"]) for k in themes.ORDER],
-                                  self.theme_key, "theme")),
+                                  self.theme_key, "theme", per_row=2)),
             ("Size", self._chips([("s", "S"), ("m", "M"), ("l", "L")], st["size"], "size")),
             ("Animations", self._chips([(True, "On"), (False, "Off")], st["anim"], "anim")),
             ("Pixels", self._chips([(2, "2"), (3, "3"), (4, "4")], st["pixel"], "pixel",
@@ -793,7 +796,7 @@ class DayWindow(Gtk.ApplicationWindow):
         where = DATA_PATH.replace(home, "~", 1) if DATA_PATH.startswith(home) else DATA_PATH
         if SNAPSHOT:
             where = "~/.local/share/day-widget/data.json"
-        note = label(f"Pixels only change Deep Desert.\nTasks are saved in {where}\n"
+        note = label(f"Pixels only change Desert and Robot.\nTasks are saved in {where}\n"
                      f"Day {__version__}", "meta", "note")
         note.set_line_wrap(True)
         note.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
@@ -874,7 +877,7 @@ class DayWindow(Gtk.ApplicationWindow):
         self.today_head = grip
         v.pack_start(grip, False, False, 0)
         self.today_gap = Gtk.Box()
-        self.today_gap.set_size_request(-1, 44 if T["pixel"] else 7)  # desert: landscape strip
+        self.today_gap.set_size_request(-1, T["gap"](PX) if T["pixel"] else 7)  # the scene's strip
         v.pack_start(self.today_gap, False, False, 0)
 
         self.list = Gtk.ListBox()
@@ -998,15 +1001,16 @@ class DayWindow(Gtk.ApplicationWindow):
         self.px_bigdate.set_text(f"{now.day} {now:%B}")
         done, total = self.store.progress()
         left = total - done
+        self.scene.progress = (done, total)
         # While tasks are open the ring already says "2/5": no "3 left" next to it.
         if not tasks:
-            self.meta.set_text("The sands are quiet" if pix else "A fresh day")
+            self.meta.set_text(T["fresh"] if pix else "A fresh day")
         elif left == 0:
-            self.meta.set_text("All done. The desert is yours." if pix else "All done ✓")
+            self.meta.set_text(T["all_done"] if pix else "All done ✓")
         else:
             self.meta.set_text("")
         self.meta.set_visible(bool(self.meta.get_text()))
-        self.empty.set_text("No tasks on the horizon.\nWhat will you take on today?" if pix
+        self.empty.set_text(T["empty"] if pix
                             else "Nothing planned yet.\nWhat matters today?")
         s = self.store.streak()
         self.streak.set_text((f"◆ {s} days" if pix else f"🔥 {s}-day streak") if s >= 2 else "")
@@ -1026,8 +1030,8 @@ class DayWindow(Gtk.ApplicationWindow):
         self.resize(1, 1)
 
     def _task_done(self):
-        """Celebrate a finished task (the desert theme makes a show of it)."""
-        done, total = self.store.progress()
+        """Celebrate a finished task (the pixel themes make a show of it)."""
+        done, total = self.scene.progress = self.store.progress()
         if not ANIM:
             return
         if not T["pixel"]:
@@ -1035,11 +1039,10 @@ class DayWindow(Gtk.ApplicationWindow):
                 self.ring.pulse()
             return
         if total and done == total:
-            self.scene.breach(big=True)
-            self.scene.burst()
+            self.scene.day_done()
             self.ring.pulse()
         else:
-            self.scene.breach()
+            self.scene.task_done()
 
     def _task_row(self, t):
         box = Gtk.Box(spacing=10)
@@ -1232,7 +1235,7 @@ class DayWindow(Gtk.ApplicationWindow):
         self.hist_head = grip
         v.pack_start(grip, False, False, 0)
         self.hist_gap = Gtk.Box()
-        self.hist_gap.set_size_request(-1, 44 if T["pixel"] else 7)
+        self.hist_gap.set_size_request(-1, T["gap"](PX) if T["pixel"] else 7)
         v.pack_start(self.hist_gap, False, False, 0)
 
         self.hist_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -1360,10 +1363,10 @@ def snapshot(path, view="today", theme=None, event=None, delay=900):
         elif view == "settings":
             win.stack.set_visible_child_full("settings", Gtk.StackTransitionType.NONE)
         if event == "worm":
-            GLib.timeout_add(300, lambda: (win.scene.breach(), False)[1])
+            GLib.timeout_add(300, lambda: (win.scene.task_done(), False)[1])
         elif event == "done":
-            GLib.timeout_add(300, lambda: (win.scene.breach(big=True), win.scene.burst(),
-                                           win.ring.pulse(), False)[-1])
+            GLib.timeout_add(300, lambda: (win.scene.day_done(), win.ring.pulse(),
+                                           False)[-1])
 
         def shoot():
             a = win.outer.get_allocation()
@@ -1387,7 +1390,7 @@ def snapshot(path, view="today", theme=None, event=None, delay=900):
 
 USAGE = """usage: day_widget.py [--version] [--snapshot OUT.png [today|history|settings]]
 
-Env: DAY_WIDGET_DATA=path/to/data.json  DAY_WIDGET_THEME=frosted|midnight|desert
+Env: DAY_WIDGET_DATA=path/to/data.json  DAY_WIDGET_THEME=frosted|midnight|desert|nightshift
      DAY_WIDGET_SIZE=s|m|l  DAY_WIDGET_PIXEL=2|3|4  DAY_WIDGET_EVENT=worm|done
      (these override the saved settings in snapshots only)"""
 

@@ -22,7 +22,8 @@ Only one copy runs at a time. If the installed widget is open, quit it first (`p
 |---|---|
 | `day_core.py` | Data model: days, tasks, carry-over, streak, settings, saving. No GTK. |
 | `themes.py` | Colour themes and the CSS built from them. |
-| `pixel.py` | Pixel-art helpers for Deep Desert: 5×7 font, shapes, dunes, worm path. Cairo only. |
+| `pixel.py` | Pixel-art helpers: 5×7 font, shapes, dunes, worm path. Cairo only. |
+| `nightshift.py` | The Night Shift scene: Cron the robot, his rack, the city. Cairo and GLib only. |
 | `day_widget.py` | The GTK 3 widget: window, today / history / settings pages, the desert scene. |
 | `install.sh` | One-command installer / uninstaller. |
 | `tests/` | `test_core.py` and `test_pixel_and_themes.py` need no screen; `test_ui_smoke.py` starts the real widget. |
