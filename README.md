@@ -17,6 +17,7 @@ A small, good-looking widget for your Ubuntu desktop that shows **what you have 
 - **Progress ring + streak.** The ring fills as you tick tasks; finish every task several days in a row to build a streak.
 - **History.** Every past day, with what you did and what moved on.
 - **A Dune-inspired desert.** The default theme, **Deep Desert**, is pixel art straight out of the dune sea: two moons, drifting sand, and a sandworm that breaches every time you finish a task. Frosted (light) and Midnight (dark) are there for a calmer desktop.
+- **A robot on the night shift.** In **Night Shift**, the second pixel-art theme, a small robot called Cron minds the server room and cheers when you finish a task.
 - **Lives on the desktop.** It stays behind your windows, remembers where you put it and starts when you log in.
 - No account, no cloud, no tracking. Your tasks are one JSON file on your computer.
 
@@ -54,10 +55,10 @@ Works on **Ubuntu 22.04 / 24.04** and other GNOME desktops (Debian, Fedora, Arch
 
 | Setting | Choices | Default |
 |---|---|---|
-| Theme | Desert · Frosted · Midnight | Desert |
+| Theme | Desert · Frosted · Midnight · Robot | Desert |
 | Size | S · M · L | M |
-| Animations | On · Off (also stops the desert scene, for a quieter desktop) | On |
-| Pixels | 2 · 3 · 4 (how chunky Deep Desert is) | 3 |
+| Animations | On · Off (also stops the pixel-art scenes, for a quieter desktop) | On |
+| Pixels | 2 · 3 · 4 (how chunky the pixel-art themes are) | 3 |
 | Time zone | System, or one of the common zones. It decides when "today" starts. | System |
 
 ### Deep Desert, a Dune-inspired theme
@@ -70,6 +71,14 @@ Works on **Ubuntu 22.04 / 24.04** and other GNOME desktops (Debian, Fedora, Arch
 We chose a Dune-inspired look on purpose: a to-do list is a desert crossing, one task at a time. Finish a task and a worm breaches the dunes. Finish the whole day and a giant one crosses the sky in a burst of spice.
 
 All the art is original and drawn in code. Day is a fan-made project, not affiliated with or endorsed by the Dune franchise or its owners.
+
+### Night Shift
+
+<p align="center">
+  <img src="docs/nightshift.gif" width="380" alt="Night Shift: a small robot with a monitor for a head cheers as tasks are ticked off and the lamps on its server rack turn green; after the last one it sits down and sleeps">
+</p>
+
+Meet Cron. He works the night shift. His server rack has one lamp per task: amber while it is open, green once it is done (with more than eight tasks, the lamps show the share that is done). Finish a task and he cheers. Finish the whole day and he gets confetti, then goes to sleep. Pick **Robot** in the settings.
 
 ## Uninstall
 

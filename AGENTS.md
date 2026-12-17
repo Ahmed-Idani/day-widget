@@ -15,6 +15,7 @@ Python 3 + GTK 3 (PyGObject) + cairo. No pip dependencies, no build step. User d
 | `day_core.py` | `Store`: days, tasks, carry-over, streak, history counts, settings, atomic saving | **No GTK imports.** Pure logic, fully unit-tested. Put logic here, not in the UI. |
 | `themes.py` | `THEMES` dict + CSS built from it | Every theme needs the same keys as `frosted` (a test checks). |
 | `pixel.py` | 5×7 pixel font, stepped shapes, dunes, worm path | Cairo only, no GTK. |
+| `nightshift.py` | The Night Shift scene: Cron the robot, his rack, the city | Cairo and GLib only, no GTK. |
 | `day_widget.py` | GTK window, today / history / settings pages, `DesertScene` animation | Thin UI over `Store`. |
 | `install.sh` | One-command installer (`curl … \| bash`), `--uninstall`, `--purge` | Must pass `shellcheck`. Never run as root. |
 | `tests/` | `test_core.py`, `test_pixel_and_themes.py` (no screen), `test_ui_smoke.py` (real widget on Xvfb), `hover_probe.py` | |

@@ -124,13 +124,23 @@ def test_ring_blocks_start_at_top_and_go_clockwise():
 
 # ───────────────────────── themes ─────────────────────────
 
+SCENE_COLOURS = {
+    "desert": ("sky", "dune_far", "dune_near", "grain", "moon", "worm", "sand"),
+    "nightshift": ("sky", "moon", "city", "window", "wall", "sill", "rack", "rack_edge",
+                   "rack_unit", "case", "case_light", "case_shade", "metal", "metal_dark",
+                   "screen", "face", "face_dim"),
+}
+
+
 def test_themes_share_the_same_keys():
     base = set(themes.THEMES["frosted"])
     for key, t in themes.THEMES.items():
         assert base <= set(t), key
         assert set(t["prio"]) == {1, 2, 3}, key
         if t["pixel"]:
-            for k in ("sky", "dune_far", "dune_near", "ground", "grain", "moon", "worm", "sand"):
+            for k in ("scene", "gap", "fresh", "all_done", "empty", "ground"):
+                assert k in t, (key, k)
+            for k in SCENE_COLOURS[t["scene"]]:
                 assert k in t, (key, k)
 
 

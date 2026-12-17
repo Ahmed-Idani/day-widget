@@ -54,7 +54,7 @@ def snapshot(tmp_path, data, view, theme="frosted", event=None):
     return out
 
 
-@pytest.mark.parametrize("theme", ["frosted", "midnight", "desert"])
+@pytest.mark.parametrize("theme", ["frosted", "midnight", "desert", "nightshift"])
 @pytest.mark.parametrize("view", ["today", "history", "settings"])
 @pytest.mark.parametrize("data", [
     {"days": {}},
@@ -81,10 +81,11 @@ def test_broken_data_file_still_opens(tmp_path):
     assert any(p.name.startswith("data.json.broken-") for p in tmp_path.iterdir())
 
 
+@pytest.mark.parametrize("theme", ["desert", "nightshift"])
 @pytest.mark.parametrize("event", ["worm", "done"])
-def test_desert_animations_render(tmp_path, event):
+def test_scene_animations_render(tmp_path, event, theme):
     data = {"days": {}}
-    out = snapshot(tmp_path, data, "today", "desert", event)
+    out = snapshot(tmp_path, data, "today", theme, event)
     assert png_size(out)[0] > 300
 
 
@@ -112,7 +113,7 @@ def test_settings_file_from_the_future_still_opens(tmp_path):
 
 @pytest.mark.skipif(not shutil.which("xdotool") or not os.environ.get("DISPLAY"),
                     reason="needs xdotool and an X display")
-@pytest.mark.parametrize("theme", ["frosted", "desert"])
+@pytest.mark.parametrize("theme", ["frosted", "desert", "nightshift"])
 def test_no_hover_flicker_anywhere_on_a_row(tmp_path, theme):
     """Resting the mouse on any part of a task must not loop enter/leave events
     (that made the cursor twitch: the × appeared/disappeared under it)."""
