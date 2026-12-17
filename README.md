@@ -9,7 +9,7 @@ A small, good-looking widget for your Ubuntu desktop that shows **what you have 
 </p>
 
 - **Today's tasks, stacked by priority.** `!!!` high, `!!` medium, `!` low.
-- **Nothing gets lost.** Whatever you don't finish moves to tomorrow, marked *carried from yesterday*.
+- **Nothing gets lost, nothing rots.** Whatever you don't finish moves to tomorrow and shows how long it's been rolling (*↪ 3rd day*). After 3 days it turns orange with a one-click **let go**: do it or drop it (it stays in History).
 - **Progress ring + streak.** The ring fills as you tick tasks; finish every task several days in a row to build a streak.
 - **History.** Every past day, with what you did and what moved on.
 - **Three themes.** Frosted (light), Midnight (dark) and **Deep Desert**, an animated pixel-art theme: dunes drift, stars twinkle, and a sandworm breaches every time you finish a task.
@@ -37,7 +37,7 @@ Works on **Ubuntu 22.04 / 24.04** and other GNOME desktops (Debian, Fedora, Arch
 | Change priority | Click the `!` marks on a task. |
 | Reorder | Drag a task onto another one (it takes that task's priority). |
 | Rename | Double-click it. <kbd>Esc</kbd> cancels. |
-| Delete | Hover, click **×**. |
+| Delete | Hover, click **×**. Tasks rolling over for 3+ days also offer **let go**. |
 | Look back | **History**. Click a day to open it. |
 | Change the look | **Settings**. |
 

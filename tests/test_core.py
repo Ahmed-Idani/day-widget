@@ -512,3 +512,45 @@ def test_switching_time_zone_forward_creates_the_new_day(path, monkeypatch):
     s._clock = Clock(D(2027, 1, 1))          # what a zone change ahead of midnight does
     assert s.ensure_today() is True
     assert [t["title"] for t in s.tasks] == ["x"]  # carried over, not lost
+
+
+# ───────────────────────── stale carry-overs ─────────────────────────
+
+def test_carried_days_and_stale(path, clock):
+    s = store(path, clock)
+    s.add("post on reddit")
+    for day, expect_days, expect_stale in ((17, 1, False), (18, 2, False),
+                                           (19, 3, True), (24, 8, True)):
+        clock.day = D(2026, 12, day)
+        s.ensure_today()
+        t = s.tasks[0]
+        assert s.carried_days(t) == expect_days
+        assert s.is_stale(t) is expect_stale
+
+
+def test_fresh_and_done_tasks_are_never_stale(path, clock):
+    s = store(path, clock)
+    t = s.add("today's task")
+    assert s.carried_days(t) == 0 and not s.is_stale(t)
+    t["from"] = "2026-12-01"
+    t["done"] = True
+    assert not s.is_stale(t)
+
+
+def test_carried_days_survives_a_bad_date(path, clock):
+    s = store(path, clock)
+    t = s.add("x")
+    t["from"] = "not a date"
+    assert s.carried_days(t) == 0
+
+
+def test_letting_go_of_a_stale_task_keeps_it_in_history(path, clock):
+    s = store(path, clock)
+    s.add("post on reddit")
+    clock.day = D(2026, 12, 20)
+    s.ensure_today()
+    s.delete(s.tasks[0]["id"])
+    clock.day = D(2026, 12, 21)
+    s.ensure_today()
+    assert s.tasks == []
+    assert s.data["days"]["2026-12-16"][0]["title"] == "post on reddit"

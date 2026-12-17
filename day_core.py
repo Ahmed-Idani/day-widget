@@ -61,6 +61,7 @@ def clean_settings(raw):
 
 
 PRIORITIES = (1, 2, 3)
+STALE_AFTER = 3          # days of rolling over before a task asks to be done or dropped
 DEFAULT_PRIO = 2
 MAX_TITLE = 500
 
@@ -340,6 +341,17 @@ class Store:
             n += 1
             d -= dt.timedelta(days=1)
         return n
+
+    def carried_days(self, task):
+        """How many days a task has been rolling over (0 if it was planned today)."""
+        try:
+            return max(0, (self.clock() - dt.date.fromisoformat(task.get("from", ""))).days)
+        except (TypeError, ValueError):
+            return 0
+
+    def is_stale(self, task):
+        """Open and carried over for STALE_AFTER days or more: time to do it or drop it."""
+        return not task["done"] and self.carried_days(task) >= STALE_AFTER
 
     def progress(self):
         """(done, total) for today."""

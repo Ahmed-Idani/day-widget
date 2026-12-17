@@ -105,6 +105,8 @@ def css(key):
 .card .task, .card .dayhead {{ border-bottom: 1px solid {css_rgba(line, la)}; }}
 .card .task-title.done, .card .hist-task.done {{ color: {css_rgba(t["muted"], 0.40)}; }}
 .card .task-sub {{ color: {css_rgba(t["muted"], 0.50)}; }}
+.card .task-sub.stale {{ color: {acc}; }}
+.card .let-go {{ font-weight: 700; }}
 .card .del {{ color: {css_rgba(t["muted"], 0.35)}; }}
 .card .empty {{ color: {css_rgba(t["muted"], 0.50)}; }}
 .card .hist-moved {{ color: {css_rgba(t["muted"], 0.40)}; }}

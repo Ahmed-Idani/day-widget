@@ -998,12 +998,14 @@ class DayWindow(Gtk.ApplicationWindow):
         self.px_bigdate.set_text(f"{now.day} {now:%B}")
         done, total = self.store.progress()
         left = total - done
+        # While tasks are open the ring already says "2/5": no "3 left" next to it.
         if not tasks:
             self.meta.set_text("The sands are quiet" if pix else "A fresh day")
         elif left == 0:
             self.meta.set_text("All done. The desert is yours." if pix else "All done ✓")
         else:
-            self.meta.set_text(f"{left} left")
+            self.meta.set_text("")
+        self.meta.set_visible(bool(self.meta.get_text()))
         self.empty.set_text("No tasks on the horizon.\nWhat will you take on today?" if pix
                             else "Nothing planned yet.\nWhat matters today?")
         s = self.store.streak()
@@ -1088,9 +1090,9 @@ class DayWindow(Gtk.ApplicationWindow):
                 title.get_style_context().add_class("done")
                 title.set_markup(f"<s>{GLib.markup_escape_text(t['title'])}</s>")
             texts.pack_start(title, False, False, 0)
-            if t.get("from") and not t["done"]:
-                when = nice_day(t["from"], short=True).replace("Yesterday", "yesterday")
-                texts.pack_start(label(f"↪ carried from {when}", "task-sub"), False, False, 0)
+            days = self.store.carried_days(t)
+            if days and not t["done"]:
+                texts.pack_start(self._carried_line(t, days), False, False, 0)
         box.pack_start(texts, True, True, 0)
 
         # The × is always there and only fades in on hover. Showing and hiding it
@@ -1147,6 +1149,23 @@ class DayWindow(Gtk.ApplicationWindow):
         ev.connect("drag-data-received", lambda w, c, x, y, sel, i, tm: self._drop(
             sel.get_data().decode(), t["id"], y < w.get_allocated_height() / 2))
         return ev
+
+    def _carried_line(self, t, days):
+        """'↪ from yesterday', '↪ 3rd day', then once stale: '↪ 4th day · let go'."""
+        n = days + 1
+        nth = f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+        row = Gtk.Box(spacing=4)
+        if not self.store.is_stale(t):
+            text = "↪ from yesterday" if days == 1 else f"↪ {nth} day"
+            row.pack_start(label(text, "task-sub"), False, False, 0)
+            return row
+        stale = label(f"↪ {nth} day ·", "task-sub", "stale")
+        row.pack_start(stale, False, False, 0)
+        go = label("let go", "task-sub", "stale", "let-go")
+        box = clickable(go, lambda: self._delete(t["id"]))
+        box.set_tooltip_text("Drop it from today. It stays in History.")
+        row.pack_start(box, False, False, 0)
+        return row
 
     def _drag_begin(self, _w, ctx, box):
         a = box.get_allocation()
