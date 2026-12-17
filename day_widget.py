@@ -1249,10 +1249,10 @@ class DayWindow(Gtk.ApplicationWindow):
         for c in self.hist_box.get_children():
             self.hist_box.remove(c)
         hist = self.store.history()
-        total = sum(len(ts) for _k, ts in hist)
-        finished = sum(t["done"] for _k, ts in hist for t in ts)
+        finished, total, ndays = self.store.totals()
         self.hist_meta.set_text(
-            f"{finished} of {total} tasks done · {len(hist)} day{'s' if len(hist) != 1 else ''}"
+            f"{finished} of {total} task{'s' if total != 1 else ''} done · "
+            f"{ndays} day{'s' if ndays != 1 else ''}"
             if hist else "Nothing yet — your days will show up here.")
         for i, (k, ts) in enumerate(hist):
             self.hist_box.pack_start(self._day_block(k, ts, open_=(i == 0)), False, False, 0)
@@ -1262,16 +1262,19 @@ class DayWindow(Gtk.ApplicationWindow):
 
     def _day_block(self, key, tasks, open_=False):
         v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        done = sum(t["done"] for t in tasks)
+        done, kept, moved = self.store.day_stats(tasks)
         head = Gtk.Box(spacing=10)
         head.get_style_context().add_class("dayhead")
         ring = Ring(20, 3.2)
-        ring.set(done / len(tasks), "", animate=False)
+        ring.set(done / kept if kept else 0.0, "", animate=False)
         head.pack_start(ring, False, False, 0)
         head.pack_start(label(nice_day(key), "dayname"), True, True, 0)
         arrow = label("▾" if open_ else "▸", "daycount")
         head.pack_end(arrow, False, False, 0)
-        head.pack_end(label(f"{done}/{len(tasks)}", "daycount"), False, False, 0)
+        count = f"{done}/{kept}" if kept else ""
+        if moved:
+            count = f"{count} · {moved} ↪" if count else f"{moved} moved on ↪"
+        head.pack_end(label(count, "daycount"), False, False, 0)
         rev = Gtk.Revealer()
         rev.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
         rev.set_transition_duration(200)

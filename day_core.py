@@ -358,6 +358,23 @@ class Store:
         ts = self.tasks
         return sum(t["done"] for t in ts), len(ts)
 
+    @staticmethod
+    def day_stats(tasks):
+        """(done, kept, moved) for one day.
+
+        A task that rolled over to the next day is "moved", not counted as a task
+        of that day: it is counted once, on the day it was finally done or dropped.
+        """
+        moved = sum(1 for t in tasks if t.get("moved") and not t["done"])
+        done = sum(1 for t in tasks if t["done"])
+        return done, len(tasks) - moved, moved
+
+    def totals(self):
+        """(done, tasks, days) over the whole history, each task counted once."""
+        hist = self.history()
+        stats = [self.day_stats(ts) for _k, ts in hist]
+        return sum(d for d, _k, _m in stats), sum(k for _d, k, _m in stats), len(hist)
+
     def history(self):
         """[(day, tasks)] for days that had tasks, newest first."""
         days = self.data["days"]

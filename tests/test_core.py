@@ -554,3 +554,34 @@ def test_letting_go_of_a_stale_task_keeps_it_in_history(path, clock):
     s.ensure_today()
     assert s.tasks == []
     assert s.data["days"]["2026-12-16"][0]["title"] == "post on reddit"
+
+
+# ───────────────────────── history counts ─────────────────────────
+
+def test_rolled_over_task_counts_once(path, clock):
+    # the bug from the screenshot: one task, finished the day after, showed "1 of 2"
+    s = store(path, clock)
+    s.add("Post on reddit")
+    clock.day = D(2026, 12, 17)
+    s.ensure_today()
+    s.toggle(s.tasks[0]["id"])
+    assert s.totals() == (1, 1, 2)
+    assert s.day_stats(s.data["days"]["2026-12-16"]) == (0, 0, 1)
+    assert s.day_stats(s.tasks) == (1, 1, 0)
+
+
+def test_task_rolling_for_days_then_dropped(path, clock):
+    s = store(path, clock)
+    s.add("thesis")
+    s.add("done today")
+    s.toggle(s.tasks[1]["id"])
+    for day in (17, 18, 19):
+        clock.day = D(2026, 12, day)
+        s.ensure_today()
+    s.delete(s.tasks[0]["id"])              # let go on the 19th
+    assert s.totals() == (1, 1, 3)          # 16th-18th listed; the 19th ended empty
+    assert s.day_stats(s.data["days"]["2026-12-16"]) == (1, 1, 1)
+
+
+def test_day_stats_empty():
+    assert Store.day_stats([]) == (0, 0, 0)
