@@ -3,6 +3,10 @@
 A small, good-looking widget for your Ubuntu desktop that shows **what you have to do today**, most important first.
 
 <p align="center">
+  <img src="docs/demo.gif" width="380" alt="Deep Desert in action: a task is added, and a sandworm breaches the dunes each time one is ticked off; finishing the day sends a giant worm across the sky">
+</p>
+
+<p align="center">
   <img src="docs/desert.png" width="31%" alt="Deep Desert theme (default)">
   <img src="docs/frosted.png" width="31%" alt="Frosted theme">
   <img src="docs/midnight.png" width="31%" alt="Midnight theme">

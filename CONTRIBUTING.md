@@ -24,7 +24,6 @@ Only one copy runs at a time. If the installed widget is open, quit it first (`p
 | `day_widget.py` | The GTK 3 widget: window, today / history / settings pages, the desert scene. |
 | `install.sh` | One-command installer / uninstaller. |
 | `tests/` | `test_core.py` and `test_pixel_and_themes.py` need no screen; `test_ui_smoke.py` starts the real widget. |
-| `scripts/screenshots.sh` | Regenerates the images in `docs/`. |
 
 ## Tests
 
@@ -42,7 +41,7 @@ DAY_WIDGET_DATA=/tmp/x.json DAY_WIDGET_THEME=desert DAY_WIDGET_EVENT=worm \
   xvfb-run -a python3 day_widget.py --snapshot /tmp/x.png today
 ```
 
-Views: `today`, `history`, `settings`. Also `DAY_WIDGET_SIZE=s|m|l` and `DAY_WIDGET_PIXEL=2|3|4`. If you change how something looks, run `./scripts/screenshots.sh` and include the updated images.
+Views: `today`, `history`, `settings`. Also `DAY_WIDGET_SIZE=s|m|l` and `DAY_WIDGET_PIXEL=2|3|4`. If you change how something looks, include a before/after snapshot in your pull request.
 
 ## Adding a theme
 
