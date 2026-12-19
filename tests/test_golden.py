@@ -24,6 +24,10 @@ UPDATE = os.environ.get("DAY_WIDGET_UPDATE_GOLDEN") == "1"
 TODAY = "2026-12-16"
 CHANNEL_TOLERANCE = 8          # a channel this close counts as the same
 MAX_DIFFERENT = 0.005          # share of pixels allowed to differ
+# The reference images are made on this system. Other releases ship another GTK
+# and other font files, which lay text out a few pixels differently (Ubuntu
+# 22.04 makes every view shorter), so no tolerance can compare them fairly.
+REFERENCE_OS = ("ubuntu", "24.04")
 
 
 def has_ubuntu_mono():
@@ -34,12 +38,29 @@ def has_ubuntu_mono():
     return "Ubuntu Mono" in out
 
 
+def os_release():
+    """(ID, VERSION_ID) from /etc/os-release, e.g. ("ubuntu", "24.04")."""
+    info = {}
+    try:
+        with open("/etc/os-release", encoding="utf-8") as f:
+            for line in f:
+                key, _, value = line.strip().partition("=")
+                info[key] = value.strip('"')
+    except OSError:
+        pass
+    return info.get("ID", ""), info.get("VERSION_ID", "")
+
+
 pytestmark = [
     needs_display,
     pytest.mark.skipif(not has_gtk(), reason="python3-gi / gi-cairo not installed"),
     pytest.mark.skipif(not has_ubuntu_mono(),
                        reason='the "Ubuntu Mono" font is missing (apt install fonts-ubuntu): '
                               "text would render differently from the reference images"),
+    pytest.mark.skipif(os_release() != REFERENCE_OS,          # also for updating them
+                       reason="reference images are made on Ubuntu %s; this is %s %s "
+                              "(other GTK and font versions lay text out differently)"
+                              % (REFERENCE_OS[1], *os_release())),
 ]
 
 
