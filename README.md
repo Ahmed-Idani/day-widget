@@ -30,6 +30,8 @@ curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install
 
 It installs the few system packages it needs (Python GTK 3 bindings, asks for your password once), copies Day to `~/.local/share/day-widget`, adds it to your apps and to startup, and launches it. Nothing is installed system-wide besides those packages.
 
+It installs the latest release. To pick one, put `DAY_WIDGET_VERSION=v0.3.0` before `bash`; for the newest code, `DAY_WIDGET_BRANCH=main`. See [CHANGELOG.md](CHANGELOG.md) for what changed.
+
 Works on **Ubuntu 22.04 / 24.04** and other GNOME desktops (Debian, Fedora, Arch: the installer uses `apt`, `dnf` or `pacman`). Tested on a fresh Ubuntu 24.04.
 
 ## Use it
