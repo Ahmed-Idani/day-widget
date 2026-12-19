@@ -16,10 +16,11 @@ Python 3 + GTK 3 (PyGObject) + cairo. No pip dependencies, no build step. User d
 | `themes.py` | `THEMES` dict + CSS built from it | Every theme is a pixel scene and needs the same keys as `desert` (a test checks). |
 | `pixel.py` | 5×7 pixel font, stepped shapes, dunes, worm path | Cairo only, no GTK. |
 | `nightshift.py` | The Night Shift scene: Cron the robot, his rack, the city | Cairo and GLib only, no GTK. |
+| `updates.py` | Update check, download, checksum, safe extraction, install with one backup | **No GTK, stdlib only**, so the Qt UI can use it too. Never raises into the UI: returns a `Result`. No network on import. |
 | `day_widget.py` | GTK window, today / history / settings pages, `DesertScene` animation | Thin UI over `Store`. |
 | `install.sh` | One-command installer (`curl … \| bash`), `--uninstall`, `--purge` | Must pass `shellcheck`. Never run as root. |
 | `site/` | Install page (static HTML/CSS/JS), built by `site/build.sh`, published by `pages.yml` | Nothing loaded from other sites. Commands must match the README (a test checks). |
-| `tests/` | `test_core.py`, `test_pixel_and_themes.py` (no screen), `test_ui_smoke.py` (real widget on Xvfb), `hover_probe.py` | |
+| `tests/` | `test_core.py`, `test_pixel_and_themes.py` (no screen), `test_ui_smoke.py` (real widget on Xvfb), `test_updates.py` (fake network, no real requests), `hover_probe.py` | |
 
 ## Run and test
 
@@ -44,7 +45,7 @@ Always set `DAY_WIDGET_DATA` to a temp file when experimenting: never touch the 
 3. **Never break existing data.** Old `data.json` files must keep loading. New fields are optional with defaults; `Store._load` cleans and validates whatever it reads. No migrations that drop information.
 4. **Visual changes:** put a before/after screenshot in the PR description (use `--snapshot`).
 5. **No new dependencies** beyond what Ubuntu ships (`python3-gi`, `python3-gi-cairo`, `gir1.2-gtk-3.0`). If you truly need one, explain why in the PR.
-6. **Stay small and calm.** It's a widget: no accounts, no network calls, no telemetry, no notifications spam.
+6. **Stay small and calm.** It's a widget: no accounts, no telemetry, no notifications spam. The only network traffic allowed: one request a day to GitHub to see if there is a new release (only while the **Updates** setting is on, which is the default), and the download when the user clicks update. Nothing about the user is sent: no ids, no data, only a generic `User-Agent: Day-widget/<version>`. Tests and `--snapshot` never touch the network.
 7. **Say what you didn't test**, e.g. "not tried on a real desktop" or "only tested on X11". Honesty gets PRs merged faster.
 
 ## Design rules

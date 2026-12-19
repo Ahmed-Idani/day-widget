@@ -7,13 +7,17 @@ The file format is a single JSON document:
       "days": {"2026-12-16": [{"id": "a1b2c3d4", "title": "…", "prio": 1,
                                "done": false, "from": "2026-12-15", "moved": false}]},
       "pos": [x, y],
-      "settings": {"theme": "desert", "tz": "", "anim": true, "size": "m", "pixel": 3}
+      "settings": {"theme": "desert", "tz": "", "anim": true, "size": "m", "pixel": 3,
+                   "updates": true},
+      "last_update_check": "2026-12-19T09:00:00+00:00"
     }
 
 prio: 1 = high, 2 = medium, 3 = low.
 from:  the day an unfinished task was first planned (set on carried copies).
 moved: set on a past task once it has been carried over to a later day.
 was:   the id of the task a carried copy was made from.
+updates / last_update_check: whether to look for a new release once a day,
+and when that last happened (optional; see updates.py).
 """
 import datetime as dt
 import json
@@ -22,7 +26,8 @@ import time
 import uuid
 
 # Settings: few, with sensible defaults. "" time zone = follow the system.
-DEFAULT_SETTINGS = {"theme": "desert", "tz": "", "anim": True, "size": "m", "pixel": 3}
+DEFAULT_SETTINGS = {"theme": "desert", "tz": "", "anim": True, "size": "m", "pixel": 3,
+                    "updates": True}
 SIZES = ("s", "m", "l")
 PIXELS = (2, 3, 4)
 TIMEZONES = (
@@ -58,7 +63,20 @@ def clean_settings(raw):
         out["size"] = raw["size"]
     if raw.get("pixel") in PIXELS and not isinstance(raw.get("pixel"), bool):
         out["pixel"] = raw["pixel"]
+    if isinstance(raw.get("updates"), bool):
+        out["updates"] = raw["updates"]
     return out
+
+
+def clean_moment(value):
+    """An ISO date-time string with a time zone (as saved by Store), or None."""
+    if not isinstance(value, str) or len(value) > 64:
+        return None
+    try:
+        moment = dt.datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return moment.isoformat() if moment.tzinfo else None
 
 
 PRIORITIES = (1, 2, 3)
@@ -184,6 +202,9 @@ class Store:
         if not isinstance(settings, dict) and isinstance(raw.get("theme"), str):
             settings = {"theme": raw["theme"]}       # files from v0.2 kept the theme on top
         self.data = {"days": days, "pos": pos, "settings": clean_settings(settings)}
+        checked = clean_moment(raw.get("last_update_check"))
+        if checked:
+            self.data["last_update_check"] = checked
 
     def _backup_broken(self):
         """Never silently overwrite a file we could not read: keep a copy."""
@@ -217,6 +238,20 @@ class Store:
         if new[key] != value or type(new[key]) is not type(value):
             return False
         self.data["settings"] = new
+        self.save()
+        return True
+
+    # ── update checks ──
+    @property
+    def last_update_check(self):
+        """When Day last asked GitHub for a new release (ISO string), or None."""
+        return self.data.get("last_update_check")
+
+    def note_update_check(self, when):
+        """Remember a check made at `when` (a datetime with a time zone). Returns False if invalid."""
+        if not isinstance(when, dt.datetime) or when.tzinfo is None:
+            return False
+        self.data["last_update_check"] = when.isoformat()
         self.save()
         return True
 

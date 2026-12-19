@@ -12,6 +12,7 @@ All notable changes to Day. The format follows [Keep a Changelog](https://keepac
 
 ### Added
 - For contributors: golden snapshot tests that catch changes in how the widget looks, and a Python linter in CI.
+- Updates from inside the app (the logic; the button comes in the UI). Once a day Day asks GitHub if there is a new release, and can download it, check its SHA-256 checksum and install it, keeping the previous version as a backup. Your tasks are never touched. Nothing about you is sent. A new **Updates** setting turns the check off; it is on by default.
 - A release workflow: pushing a version tag runs the same checks as CI and publishes a GitHub release with a source archive and its SHA-256 checksum (`SHA256SUMS`).
 
 ## [0.2.0] - 2026-12-19

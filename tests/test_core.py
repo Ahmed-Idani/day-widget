@@ -570,6 +570,8 @@ def test_default_settings(path):
     ("pixel", 2, True),            # True == 1 in Python; must still be refused
     ("tz", "Asia/Tokyo", "Mars/Olympus_Mons"),
     ("tz", "", None),
+    ("updates", False, "no"),
+    ("updates", True, 1),          # 1 is not a boolean
 ])
 def test_set_validates(path, key, good, bad):
     s = Store(path)
@@ -602,8 +604,9 @@ def test_old_top_level_theme_is_migrated(path):
 
 def test_clean_settings_keeps_valid_values():
     assert clean_settings({"theme": "desert", "size": "s", "anim": False, "pixel": 2,
-                           "tz": "Europe/Paris"}) == {
-        "theme": "desert", "size": "s", "anim": False, "pixel": 2, "tz": "Europe/Paris"}
+                           "tz": "Europe/Paris", "updates": False}) == {
+        "theme": "desert", "size": "s", "anim": False, "pixel": 2, "tz": "Europe/Paris",
+        "updates": False}
 
 
 def test_zone():
@@ -637,6 +640,67 @@ def test_switching_time_zone_forward_creates_the_new_day(path, monkeypatch):
     s._clock = Clock(D(2027, 1, 1))          # what a zone change ahead of midnight does
     assert s.ensure_today() is True
     assert [t["title"] for t in s.tasks] == ["x"]  # carried over, not lost
+
+
+# ───────────────────────── update checks ─────────────────────────
+
+def test_updates_are_on_by_default(path):
+    assert Store(path).settings["updates"] is True
+    assert Store(path).last_update_check is None
+
+
+def test_old_file_without_update_fields_loads(path):
+    write(path, {"days": {"2026-12-15": [{"id": "a", "title": "x", "prio": 1, "done": True}]},
+                 "pos": [10, 20], "settings": {"theme": "nightshift", "anim": False}})
+    s = Store(path)
+    assert s.settings["updates"] is True
+    assert s.settings["theme"] == "nightshift" and s.settings["anim"] is False
+    assert s.last_update_check is None
+    assert s.data["days"]["2026-12-15"][0]["title"] == "x"
+
+
+@pytest.mark.parametrize("value", ["yes", 1, 0, None, [], {}])
+def test_updates_setting_of_the_wrong_type_falls_back_to_on(path, value):
+    write(path, {"days": {}, "settings": {"updates": value}})
+    assert Store(path).settings["updates"] is True
+
+
+def test_updates_off_is_kept(path):
+    s = Store(path)
+    assert s.set("updates", False) is True
+    assert Store(path).settings["updates"] is False
+
+
+def test_note_update_check_round_trip(path):
+    s = Store(path)
+    when = dt.datetime(2026, 12, 19, 9, 30, tzinfo=dt.timezone.utc)
+    assert s.note_update_check(when) is True
+    assert Store(path).last_update_check == "2026-12-19T09:30:00+00:00"
+
+
+@pytest.mark.parametrize("when", [dt.datetime(2026, 12, 19, 9, 30), "2026-12-19T09:30:00+00:00",
+                                  None, 5, dt.date(2026, 12, 19)])
+def test_note_update_check_refuses_bad_values(path, when):
+    s = Store(path)
+    assert s.note_update_check(when) is False
+    assert s.last_update_check is None
+    assert not os.path.exists(path)          # nothing was saved
+
+
+@pytest.mark.parametrize("value", ["yesterday", "2026-12-19", "2026-12-19T09:30:00", 5, True,
+                                   None, [], "2026-13-40T00:00:00+00:00", "x" * 100])
+def test_bad_last_update_check_is_dropped(path, value):
+    write(path, {"days": {}, "last_update_check": value})
+    s = Store(path)
+    assert s.last_update_check is None
+    s.save()                                 # and saving does not write the bad value back
+    with open(path, encoding="utf-8") as f:
+        assert "last_update_check" not in json.load(f)
+
+
+def test_last_update_check_in_another_zone_loads(path):
+    write(path, {"days": {}, "last_update_check": "2026-12-19T10:30:00+01:00"})
+    assert Store(path).last_update_check == "2026-12-19T10:30:00+01:00"
 
 
 # ───────────────────────── stale carry-overs ─────────────────────────
