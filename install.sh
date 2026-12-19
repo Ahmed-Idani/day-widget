@@ -145,7 +145,7 @@ fi
 stop_running
 mkdir -p "$APP_DIR" "$(dirname "$BIN")" "$(dirname "$DESKTOP_FILE")" \
          "$(dirname "$AUTOSTART_FILE")" "$(dirname "$ICON_FILE")"
-for f in day_core.py nightshift.py pixel.py themes.py; do
+for f in day_core.py desert.py look.py nightshift.py pixel.py scenes.py themes.py; do
   install -m 644 "$SRC/$f" "$APP_DIR/$f"
 done
 install -m 755 "$SRC/day_widget.py" "$APP_DIR/day_widget.py"

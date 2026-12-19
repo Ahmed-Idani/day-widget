@@ -30,12 +30,15 @@ Only one copy runs at a time. If the installed widget is open, quit it first (`p
 |---|---|
 | `day_core.py` | Data model: days, tasks, carry-over, streak, settings, saving. No GTK. |
 | `themes.py` | Colour themes and the CSS built from them. |
+| `look.py` | The current look (theme, pixel size, size, animations) built from the settings. No GTK. |
 | `pixel.py` | Pixel-art helpers: 5×7 font, shapes, dunes, worm path. Cairo only. |
-| `nightshift.py` | The Night Shift scene: Cron the robot, his rack, the city. Cairo and GLib only. |
-| `day_widget.py` | The GTK 3 widget: window, today / history / settings pages, the desert scene. |
+| `scenes.py` | Which scene each theme can use (`SCENES`), and how a UI runs a scene. No GTK. |
+| `desert.py` | The Deep Desert scene: stars, moons, dunes, the sandworm. No GTK. |
+| `nightshift.py` | The Night Shift scene: Cron the robot, his rack, the city. No GTK. |
+| `day_widget.py` | The GTK 3 widget: window, today / history / settings pages, the scene timer. |
 | `install.sh` | One-command installer / uninstaller. |
 | `site/` | The install page on GitHub Pages. `bash site/build.sh /tmp/site` puts it together; `.github/workflows/pages.yml` publishes it. |
-| `tests/` | `test_core.py` and `test_pixel_and_themes.py` need no screen; `test_ui_smoke.py` starts the real widget. |
+| `tests/` | `test_core.py`, `test_pixel_and_themes.py`, `test_look.py` and `test_scenes.py` need no screen; `test_ui_smoke.py` starts the real widget. |
 
 ## Tests
 
@@ -62,13 +65,15 @@ DAY_WIDGET_DATA=/tmp/x.json DAY_WIDGET_THEME=desert DAY_WIDGET_EVENT=worm \
   xvfb-run -a python3 day_widget.py --snapshot /tmp/x.png today
 ```
 
-Views: `today`, `history`, `settings`. Also `DAY_WIDGET_SIZE=s|m|l` and `DAY_WIDGET_PIXEL=2|3|4`. If you change how something looks, include a before/after snapshot in your pull request.
+Views: `today`, `history`, `settings`. Also `DAY_WIDGET_SIZE=s|m|l`, `DAY_WIDGET_PIXEL=2|3|4` and `DAY_WIDGET_TODAY=YYYY-MM-DD` (pins the date). If you change how something looks, include a before/after snapshot in your pull request.
+
+`tests/test_golden.py` checks that both themes still look like the reference images in `tests/golden/`. If your PR changes the look on purpose, regenerate them on Ubuntu 24.04 (the reference system; elsewhere these tests are skipped) with `DAY_WIDGET_UPDATE_GOLDEN=1 xvfb-run -a python3 -m pytest -q tests/test_golden.py` and show before/after.
 
 ## Adding a theme
 
 1. Copy an entry in `THEMES` in `themes.py`, give it a new key, change the colours.
 2. Add the key to `ORDER`.
-3. `tests/test_pixel_and_themes.py` checks it has every colour it needs.
+3. `tests/test_pixel_and_themes.py` checks it has every colour it needs, and `tests/test_scenes.py` that its `"scene"` is in `SCENES` (`scenes.py`). A brand-new scene is a new module plus one line in `SCENES`.
 
 ## Pull requests
 
