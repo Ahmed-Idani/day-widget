@@ -2,19 +2,23 @@
 
 All notable changes to Day. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.3.0] - unreleased
+## [0.3.0] - 2026-12-19
 
 ### Changed
-- The installer copies the files listed in the new `MANIFEST.txt`, and rebuilds the app folder each time (old files from earlier versions go away). Your tasks are not in it and stay where they are.
-- The installer now installs the latest release instead of the newest code on `main`. Set `DAY_WIDGET_VERSION=v0.3.0` to pick a release, or `DAY_WIDGET_BRANCH=main` to get the newest code.
+- The installer installs the latest **release** instead of the newest code on `main`, and says which version it installs. Set `DAY_WIDGET_VERSION=v0.3.0` to pick a release, or `DAY_WIDGET_BRANCH=main` to get the newest code.
+- The installer rebuilds the app folder from the files listed in `MANIFEST.txt`, so files from older versions go away. Your tasks live outside that folder and are never touched.
 
 ### Removed
 - The Frosted and Midnight themes (#9). Day now has two pixel-art themes: Deep Desert and Night Shift. If you used one of the removed themes, Day opens in Deep Desert.
 
+### Fixed
+- In History, "Today" and "Yesterday" followed the computer's date instead of the time zone chosen in Settings (#13).
+
 ### Added
-- For contributors: golden snapshot tests that catch changes in how the widget looks, and a Python linter in CI.
-- Updates from inside the app (the logic; the button comes in the UI). Once a day Day asks GitHub if there is a new release, and can download it, check its SHA-256 checksum and install it, keeping the previous version as a backup. It tells the app when `requirements.txt` changed, so the libraries can be updated too. Your tasks are never touched. Nothing about you is sent. A new **Updates** setting turns the check off; it is on by default.
-- A release workflow: pushing a version tag runs the same checks as CI and publishes a GitHub release with a source archive and its SHA-256 checksum (`SHA256SUMS`).
+- Releases: pushing a version tag runs every CI check and publishes a GitHub release with notes, a source archive and its SHA-256 checksum (`SHA256SUMS`).
+- The groundwork for updating from inside the app: checking for a new release, verifying its checksum and installing it with a backup (#22). Nothing in 0.3.0 uses it yet, so Day still makes no network requests. The **Updates** setting and button come with the next version.
+- A security policy (`SECURITY.md`) with private reporting, plus Dependabot, CodeQL and secret scanning on the repository (#19).
+- For contributors: golden snapshot tests that catch any change in how the widget looks (#13), a Python linter (#12), faster CI that tests only what a change needs (#21), a PR template and a way to claim issues (#11), and `docs/architecture.md` describing the move to Qt (#16).
 
 ## [0.2.0] - 2026-12-19
 
