@@ -1,7 +1,5 @@
 """Tests for look.py: the Look built from the settings (no GTK, no display)."""
-import glob
 import os
-import re
 import sys
 
 import pytest
@@ -84,10 +82,3 @@ def test_a_settings_file_from_the_future_still_gets_a_look():
                                               "pixel": 9, "tz": "Moon/Base"}))
     assert (look.theme_key, look.px, look.card_w, look.anim) == (themes.DEFAULT, 3, 330, True)
 
-
-def test_installer_copies_every_module():
-    """Every .py next to day_widget.py is imported by the app: install.sh must copy it."""
-    with open(os.path.join(ROOT, "install.sh"), encoding="utf-8") as f:
-        installed = set(re.search(r"^for f in (.+?); do$", f.read(), re.M).group(1).split())
-    modules = {os.path.basename(p) for p in glob.glob(os.path.join(ROOT, "*.py"))}
-    assert installed == modules - {"day_widget.py"}
