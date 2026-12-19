@@ -53,6 +53,18 @@ Views: `today`, `history`, `settings`. Also `DAY_WIDGET_SIZE=s|m|l` and `DAY_WID
 2. Add the key to `ORDER`.
 3. `tests/test_pixel_and_themes.py` checks it has every colour it needs.
 
+## Releasing
+
+The installer installs the latest release, so `main` can move without reaching users until a release is cut. The version lives in one place: `__version__` in `day_widget.py`.
+
+For maintainers:
+
+1. In `CHANGELOG.md`, change `## [X.Y.Z] - unreleased` to today's date, e.g. `## [0.3.0] - 2026-12-20`.
+2. Make sure `__version__` is `X.Y.Z` (bump it if needed). Merge that to `main`.
+3. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+
+The Release workflow checks the tag matches `__version__`, runs the tests, and publishes a GitHub release with that version's CHANGELOG section. New installs get it right away. After the release, add a new `## [next] - unreleased` section at the top.
+
 ## Ground rules
 
 - Keep it simple and opinionated: a new setting needs a good reason.

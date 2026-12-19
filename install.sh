@@ -7,10 +7,15 @@
 #   --uninstall   remove the app, keep your tasks
 #   --purge       remove the app and your tasks
 #   --no-start    install without launching it
+#
+# It installs the latest release. To pick something else:
+#   DAY_WIDGET_VERSION=v0.3.0   install that release
+#   DAY_WIDGET_BRANCH=main      install a branch (newest code, not a release)
 set -euo pipefail
 
 REPO="Ahmed-Idani/day-widget"
-BRANCH="${DAY_WIDGET_BRANCH:-main}"
+BRANCH="${DAY_WIDGET_BRANCH:-}"
+VERSION="${DAY_WIDGET_VERSION:-}"
 APP_ID="io.github.ahmed_idani.DayWidget"
 
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
@@ -49,7 +54,7 @@ for arg in "$@"; do
     --uninstall) uninstall ;;
     --purge) uninstall purge ;;
     --no-start) START=0 ;;
-    -h|--help) sed -n '2,11p' "$0" 2>/dev/null || true; exit 0 ;;
+    -h|--help) sed -n '2,15p' "$0" 2>/dev/null || true; exit 0 ;;
     *) fail "unknown option: $arg" ;;
   esac
 done
@@ -91,6 +96,20 @@ else
 fi
 
 # ── 2. app files ───────────────────────────────────────────────────────
+# Prints the latest release's tag (e.g. v0.3.0), or nothing if there is none.
+# github.com/<repo>/releases/latest redirects to /releases/tag/<tag>, or to
+# /releases when there is no release yet. No API token or jq needed.
+latest_release() {
+  local url tag
+  url="$(curl -fsSLI -o /dev/null -w '%{url_effective}' \
+    "https://github.com/$REPO/releases/latest" 2>/dev/null)" || return 0
+  [[ "$url" == */releases/tag/* ]] || return 0
+  tag="${url##*/releases/tag/}"
+  if [[ "$tag" =~ ^[A-Za-z0-9._-]+$ ]]; then
+    printf '%s\n' "$tag"
+  fi
+}
+
 SRC=""
 SELF_DIR=""
 if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
@@ -103,8 +122,22 @@ else
   command -v curl >/dev/null || fail "curl is needed (sudo apt install curl)."
   TMP="$(mktemp -d)"
   trap 'rm -rf "$TMP"' EXIT
-  info "Downloading $REPO@$BRANCH"
-  curl -fsSL "https://github.com/$REPO/archive/refs/heads/$BRANCH.tar.gz" | tar -xz -C "$TMP"
+  [[ -n "$BRANCH" && -n "$VERSION" ]] && fail "set DAY_WIDGET_VERSION or DAY_WIDGET_BRANCH, not both."
+  if [[ -z "$BRANCH" && -z "$VERSION" ]]; then
+    VERSION="$(latest_release)"
+    if [[ -z "$VERSION" ]]; then
+      info "No release found, installing the main branch instead"
+      BRANCH="main"
+    fi
+  fi
+  if [[ -n "$VERSION" ]]; then
+    info "Downloading Day $VERSION"
+    URL="https://github.com/$REPO/archive/refs/tags/$VERSION.tar.gz"
+  else
+    info "Downloading $REPO@$BRANCH (a branch, not a release)"
+    URL="https://github.com/$REPO/archive/refs/heads/$BRANCH.tar.gz"
+  fi
+  curl -fsSL "$URL" | tar -xz -C "$TMP" || fail "could not download $URL"
   SRC="$(find "$TMP" -mindepth 1 -maxdepth 1 -type d | head -1)"
   [[ -f "$SRC/day_widget.py" ]] || fail "download looks wrong (no day_widget.py)."
 fi

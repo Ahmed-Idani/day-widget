@@ -31,7 +31,7 @@ import pixel  # noqa: E402
 from nightshift import NightScene  # noqa: E402
 import themes  # noqa: E402
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 DATA_PATH = os.environ.get(
     "DAY_WIDGET_DATA", os.path.expanduser("~/.local/share/day-widget/data.json"))
