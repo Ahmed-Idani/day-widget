@@ -5,7 +5,6 @@ around while there is work left, cheers when a task is done, and sleeps once the
 day is complete. Cairo and GLib only. Everything is drawn from rectangles on the
 pixel grid, so it works at every pixel size.
 """
-import math
 import random
 
 from gi.repository import GLib
