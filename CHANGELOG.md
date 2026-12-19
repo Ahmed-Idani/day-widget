@@ -12,7 +12,7 @@ All notable changes to Day. The format follows [Keep a Changelog](https://keepac
 
 ### Added
 - For contributors: golden snapshot tests that catch changes in how the widget looks, and a Python linter in CI.
-- A release workflow: pushing a version tag runs the tests and publishes a GitHub release.
+- A release workflow: pushing a version tag runs the same checks as CI and publishes a GitHub release with a source archive and its SHA-256 checksum (`SHA256SUMS`).
 
 ## [0.2.0] - 2026-12-19
 

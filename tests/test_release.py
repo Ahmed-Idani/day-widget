@@ -4,6 +4,8 @@ import os
 import re
 import subprocess
 
+import pytest
+
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 
 
@@ -55,3 +57,28 @@ def test_release_workflow_checks_the_version():
     assert "__version__" in wf
     assert "gh release create" in wf
     assert "contents: write" in wf
+
+
+def test_release_reuses_ci_and_attaches_a_checksum():
+    wf = _read(".github/workflows/release.yml")
+    assert "uses: ./.github/workflows/ci.yml" in wf      # same checks as every PR, can't drift
+    assert "workflow_call" in _read(".github/workflows/ci.yml")
+    assert "SHA256SUMS" in wf
+
+
+@pytest.mark.parametrize("version, code", [("0.2.0", 0), ("9.9.9", 1)])
+def test_release_notes_script(version, code):
+    out = subprocess.run(["bash", os.path.join(ROOT, ".github", "release-notes.sh"), version],
+                         capture_output=True, text=True)
+    assert out.returncode == code
+    if code == 0:
+        assert out.stdout.strip() and "## [" not in out.stdout
+
+
+def test_release_notes_refuse_an_unreleased_section():
+    top = re.search(r"^## \[([^\]]+)\] - unreleased", _read("CHANGELOG.md"), re.M)
+    if not top:
+        pytest.skip("the top section is already dated")
+    out = subprocess.run(["bash", os.path.join(ROOT, ".github", "release-notes.sh"), top.group(1)],
+                         capture_output=True, text=True)
+    assert out.returncode == 2
