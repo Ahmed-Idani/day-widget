@@ -16,11 +16,13 @@ Python 3 + GTK 3 (PyGObject) + cairo. No pip dependencies, no build step. User d
 | `themes.py` | `THEMES` dict + CSS built from it | Every theme is a pixel scene and needs the same keys as `desert` (a test checks). |
 | `look.py` | `Look` (theme, pixel size, scale, card width, animations on?) built from the settings by `look_from_settings` | No GTK. The UI passes the current `Look` to whatever draws; no look globals. |
 | `pixel.py` | 5×7 pixel font, stepped shapes, dunes, worm path | Cairo only, no GTK. |
-| `nightshift.py` | The Night Shift scene: Cron the robot, his rack, the city | Cairo and GLib only, no GTK. |
-| `day_widget.py` | GTK window, today / history / settings pages, `DesertScene` animation | Thin UI over `Store`. |
+| `scenes.py` | `SCENES` registry (scene name → class), `DRAW_CALLS`, and the interface a UI drives a scene through (in its docstring) | No GTK, no GLib. A new scene goes in this registry, not in `DayWindow`. |
+| `desert.py` | The Deep Desert scene: stars, moons, dunes, sandworm | Draws with `DRAW_CALLS` only. No GTK, no GLib: the UI owns the timer and the redraw. |
+| `nightshift.py` | The Night Shift scene: Cron the robot, his rack, the city | Same rules as `desert.py`. |
+| `day_widget.py` | GTK window, today / history / settings pages, `SceneFrames` (runs the shown scene on a GLib timer) | Thin UI over `Store`. |
 | `install.sh` | One-command installer (`curl … \| bash`), `--uninstall`, `--purge` | Must pass `shellcheck`. Never run as root. |
 | `site/` | Install page (static HTML/CSS/JS), built by `site/build.sh`, published by `pages.yml` | Nothing loaded from other sites. Commands must match the README (a test checks). |
-| `tests/` | `test_core.py`, `test_pixel_and_themes.py` (no screen), `test_ui_smoke.py` (real widget on Xvfb), `test_golden.py` + `golden/` (reference images), `hover_probe.py` | |
+| `tests/` | `test_core.py`, `test_pixel_and_themes.py`, `test_look.py`, `test_scenes.py` (no screen), `test_ui_smoke.py` (real widget on Xvfb), `test_golden.py` + `golden/` (reference images), `hover_probe.py` | |
 
 ## Run and test
 
@@ -74,8 +76,8 @@ This is where Day is heading. Build with it in mind, even in small PRs.
 What this means for every PR now:
 
 - **Logic lives in shared modules, never in a UI file.** Anything both UIs need (task rules, text, layout numbers, animation state) goes in `day_core.py` or a module with no GTK and no Qt imports. If you are about to add logic to `day_widget.py`, ask whether the Qt UI would need it too.
-- **Scenes don't own their timer.** A scene (`nightshift.py`, and `DesertScene` once it moves out of `day_widget.py` into its own module) gets its timer and its "redraw now" callback from the UI. No `GLib` or `Gtk` calls inside a scene.
-- **Scenes draw through a small set of calls.** Today: `rectangle`, `fill`, `set_source_rgb`, `set_source_rgba`, `save`, `restore`, `paint`, `clip` (plus a `set_line_width` in the desert frame that has no effect and can go). A `QPainter` adapter (its own module) implements the same calls, and a test draws a scene through both cairo and the adapter so they can't drift apart. If a scene needs a new drawing call, add it to the adapter in the same PR.
+- **Scenes don't own their timer.** A scene (`desert.py`, `nightshift.py`) says how often it wants a frame (`interval()`) and whether a frame changed the picture (`tick()`); the UI owns the timer and the redraw (`SceneFrames` in GTK). No `GLib` or `Gtk` calls inside a scene (a test checks). The full interface is in the `scenes.py` docstring.
+- **Scenes draw through a small set of calls**, `scenes.DRAW_CALLS`: `rectangle`, `fill`, `set_source_rgb`, `set_source_rgba`, `save`, `restore`, `paint`, `clip`. `tests/test_scenes.py` draws every scene through a context that has nothing else. A `QPainter` adapter (its own module) implements the same calls, and a test draws a scene through both cairo and the adapter so they can't drift apart. If a scene needs a new drawing call, add it to the adapter in the same PR.
 - **Keep the GTK UI and the Qt UI in step.** A feature or fix that changes what the user sees should land in both, or the PR says which one it leaves out and why.
 
 **Per OS**
