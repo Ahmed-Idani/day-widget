@@ -146,6 +146,12 @@ def _clean_task(t):
     return out
 
 
+def _valid_pos(pos):
+    """A window position is two ints (negative is fine: monitors left of or above the main one)."""
+    return (isinstance(pos, list) and len(pos) == 2
+            and all(isinstance(v, int) and not isinstance(v, bool) for v in pos))
+
+
 def _valid_day(key):
     try:
         dt.date.fromisoformat(key)
@@ -195,8 +201,7 @@ class Store:
                     clean.append(c)
             days[key] = clean
         pos = raw.get("pos")
-        if not (isinstance(pos, list) and len(pos) == 2
-                and all(isinstance(v, int) and not isinstance(v, bool) for v in pos)):
+        if not _valid_pos(pos):
             pos = None
         settings = raw.get("settings")
         if not isinstance(settings, dict) and isinstance(raw.get("theme"), str):
@@ -238,6 +243,25 @@ class Store:
         if new[key] != value or type(new[key]) is not type(value):
             return False
         self.data["settings"] = new
+        self.save()
+        return True
+
+    # ── window position ──
+    @property
+    def position(self):
+        """The saved window position [x, y], or None if there is none."""
+        pos = self.data.get("pos")
+        return list(pos) if pos else None
+
+    def set_position(self, x, y):
+        """Remember where the window is. Returns True if it changed (and was saved).
+
+        Anything but two ints changes nothing and returns False.
+        """
+        pos = [x, y]
+        if not _valid_pos(pos) or pos == self.data.get("pos"):
+            return False
+        self.data["pos"] = pos
         self.save()
         return True
 

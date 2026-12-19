@@ -184,6 +184,62 @@ def test_bad_entries_are_cleaned_up(path, clock):
 def test_window_position(path, clock, pos, expected):
     write(path, {"days": {}, "pos": pos})
     assert Store(path, clock=clock).data["pos"] == expected
+    assert Store(path, clock=clock).position == expected
+
+
+def test_position_round_trip_survives_reload(path, clock):
+    s = store(path, clock)
+    assert s.position is None
+    assert s.set_position(120, 340) is True
+    assert s.position == [120, 340]
+    assert Store(path, clock=clock).position == [120, 340]
+
+
+def test_position_negative_is_fine(path, clock):
+    s = store(path, clock)
+    assert s.set_position(-1920, -40) is True
+    assert Store(path, clock=clock).position == [-1920, -40]
+
+
+@pytest.mark.parametrize("x, y", [
+    (True, 10), (10, False), (1.0, 2), (10, 2.5), ("10", 20), (None, 20), ([1], 2),
+])
+def test_position_rejects_anything_but_ints(path, clock, x, y):
+    s = store(path, clock)
+    s.set_position(5, 6)
+    with open(path, encoding="utf-8") as f:
+        before = f.read()
+    assert s.set_position(x, y) is False
+    assert s.position == [5, 6]
+    with open(path, encoding="utf-8") as f:
+        assert f.read() == before
+
+
+def test_position_unchanged_does_not_rewrite_the_file(path, clock, monkeypatch):
+    s = store(path, clock)
+    s.set_position(7, 8)
+    saves = []
+    monkeypatch.setattr(s, "save", lambda: saves.append(1))
+    assert s.set_position(7, 8) is False
+    assert saves == []
+    assert s.set_position(7, 9) is True
+    assert saves == [1]
+
+
+def test_position_is_a_copy(path, clock):
+    s = store(path, clock)
+    s.set_position(1, 2)
+    s.position.append(3)
+    assert s.position == [1, 2]
+
+
+def test_old_file_without_position_still_loads(path, clock):
+    write(path, {"days": {"2026-12-15": [{"id": "a", "title": "old", "prio": 1, "done": True}]}})
+    s = Store(path, clock=clock)
+    assert s.position is None
+    assert [t["title"] for t in s.data["days"]["2026-12-15"]] == ["old"]
+    assert s.set_position(3, 4) is True
+    assert Store(path, clock=clock).position == [3, 4]
 
 
 # ───────────────────────── carry-over ─────────────────────────
