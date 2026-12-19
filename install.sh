@@ -142,13 +142,46 @@ else
   [[ -f "$SRC/day_widget.py" ]] || fail "download looks wrong (no day_widget.py)."
 fi
 
+# Copies the files MANIFEST.txt lists (one path or glob per line) into a fresh
+# app folder. The in-app updater (updates.py) reads the same list. Releases
+# without a MANIFEST.txt (0.3.0 and older) install their top-level *.py files.
+# Only app/ is replaced: data.json and venv/ next to it are left alone.
+install_app_files() {
+  local src="$1" dest="$2" line f
+  shopt -s globstar nullglob
+  rm -rf "$dest"
+  mkdir -p "$dest"
+  if [[ -f "$src/MANIFEST.txt" && ! -L "$src/MANIFEST.txt" ]]; then
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      line="${line%%#*}"
+      line="${line//[[:space:]]/}"
+      [[ -z "$line" ]] && continue
+      if [[ ! "$line" =~ ^[A-Za-z0-9_*?-][A-Za-z0-9._*?/-]*$ \
+            || "$line" == *"/."* || "$line" == *"//"* || "$line" == */ ]]; then
+        fail "MANIFEST.txt has a line that is not a safe relative path: $line"
+      fi
+      # $line is a glob on purpose: it must stay unquoted.
+      for f in "$src"/$line; do
+        [[ -f "$f" && ! -L "$f" ]] || continue
+        install -D -m 644 "$f" "$dest/${f#"$src"/}"
+      done
+    done < "$src/MANIFEST.txt"
+    install -m 644 "$src/MANIFEST.txt" "$dest/MANIFEST.txt"
+  else
+    for f in "$src"/*.py; do
+      [[ -f "$f" && ! -L "$f" ]] || continue
+      install -m 644 "$f" "$dest/"
+    done
+  fi
+  shopt -u globstar nullglob
+  [[ -f "$dest/day_widget.py" ]] || fail "download looks wrong (no day_widget.py)."
+  chmod 755 "$dest/day_widget.py"
+}
+
 stop_running
-mkdir -p "$APP_DIR" "$(dirname "$BIN")" "$(dirname "$DESKTOP_FILE")" \
+mkdir -p "$(dirname "$BIN")" "$(dirname "$DESKTOP_FILE")" \
          "$(dirname "$AUTOSTART_FILE")" "$(dirname "$ICON_FILE")"
-for f in day_core.py nightshift.py pixel.py themes.py updates.py; do
-  install -m 644 "$SRC/$f" "$APP_DIR/$f"
-done
-install -m 755 "$SRC/day_widget.py" "$APP_DIR/day_widget.py"
+install_app_files "$SRC" "$APP_DIR"
 install -m 644 "$SRC/assets/day-widget.svg" "$ICON_FILE"
 
 cat > "$BIN" <<EOF

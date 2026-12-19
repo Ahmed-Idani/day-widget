@@ -1,0 +1,10 @@
+# The app files. install.sh and the in-app updater (updates.py) both copy
+# exactly these into ~/.local/share/day-widget/app, so they can't drift apart.
+# The updater reads this file from the NEW release, so a release can change it.
+#
+# One path or glob per line, relative to the repo root. '*' and '?' stay in one
+# folder, '**' means any number of folders. No absolute paths, no '..', no
+# hidden files. Lines that match nothing yet are fine.
+*.py
+day/**/*.py
+requirements.txt

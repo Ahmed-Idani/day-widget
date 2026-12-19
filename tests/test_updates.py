@@ -638,16 +638,284 @@ def test_install_refuses_bad_input(home, tmp_path, what):
     assert updates.read_version(str(home / "app" / "day_widget.py")) == "0.3.0"
 
 
-def test_installer_and_updater_install_the_same_files():
-    """install.sh copies the app's top-level .py files; install() uses app_files() for the same."""
+# ───────────────────────── the manifest ─────────────────────────
+
+def test_parse_manifest():
+    text = "# a comment\n\n*.py   # trailing comment\n  day/**/*.py \nrequirements.txt\nd a y.py\n"
+    assert updates.parse_manifest(text) == ["*.py", "day/**/*.py", "requirements.txt", "day.py"]
+
+
+@pytest.mark.parametrize("line", ["/etc/passwd", "../x.py", "day/../../x.py", "a/./b.py", ".hidden.py",
+                                  "day/.git/config", "a//b.py", "day/", "day/a**.py", "C:\\x.py",
+                                  "day\\x.py", "x;rm.py", "$HOME.py", "~/x.py", "[ab].py"])
+def test_parse_manifest_refuses_unsafe_lines(line):
+    with pytest.raises(ValueError):
+        updates.parse_manifest(f"*.py\n{line}\n")
+
+
+def test_repo_manifest_is_valid_and_lists_the_app():
+    files = updates.app_files(ROOT)
+    assert {"day_widget.py", "day_core.py", "updates.py", "MANIFEST.txt"} <= set(files)
+    assert not any(f.startswith("tests/") or f.endswith(".md") for f in files)
+
+
+@pytest.mark.parametrize("pattern, path, hit", [
+    ("*.py", "day_widget.py", True),
+    ("*.py", "day/a.py", False),                   # '*' stays in one folder
+    ("day/**/*.py", "day/a.py", True),             # '**' can be no folder at all
+    ("day/**/*.py", "day/qt/window.py", True),
+    ("day/**/*.py", "day/scenes/deep/x.py", True),
+    ("day/**/*.py", "day/a.txt", False),
+    ("day/**/*.py", "dayx/a.py", False),
+    ("day/**", "day/a/b.txt", True),
+    ("requirements.txt", "requirements.txt", True),
+    ("requirements.txt", "requirementsXtxt", False),   # '.' is literal
+    ("?.py", "a.py", True),
+    ("?.py", "ab.py", False),
+])
+def test_manifest_patterns(pattern, path, hit):
+    assert bool(updates._pattern_re(pattern).fullmatch(path)) is hit
+
+
+def make_release(folder, version, manifest="*.py\nday/**/*.py\nrequirements.txt\n",
+                 reqs="PySide6==6.8.1\n", modules=("day/__init__.py", "day/scenes/desert.py",
+                                                    "day/qt/window.py")):
+    """A release laid out the Qt way: a day/ package, requirements.txt and a manifest."""
+    make_tree(folder, version)
+    for rel in modules:
+        os.makedirs(os.path.join(folder, os.path.dirname(rel)), exist_ok=True)
+        with open(os.path.join(folder, rel), "w") as f:
+            f.write(f"# {rel} {version}\n")
+    if reqs is not None:
+        with open(os.path.join(folder, "requirements.txt"), "w") as f:
+            f.write(reqs)
+    if manifest is not None:
+        with open(os.path.join(folder, "MANIFEST.txt"), "w") as f:
+            f.write(manifest)
+    for junk in ("README.md", "tests/test_core.py", "day/notes.txt", ".hidden.py", "assets/x.svg"):
+        os.makedirs(os.path.join(folder, os.path.dirname(junk)), exist_ok=True)
+        with open(os.path.join(folder, junk), "w") as f:
+            f.write("not an app file\n")
+    return folder
+
+
+def tree(folder):
+    return sorted(updates._tree(folder))
+
+
+QT_APP = ["MANIFEST.txt", "day/__init__.py", "day/qt/window.py", "day/scenes/desert.py",
+          "day_core.py", "day_widget.py", "nightshift.py", "pixel.py", "requirements.txt",
+          "themes.py", "updates.py"]
+
+
+def test_install_follows_the_new_releases_manifest(home, tmp_path):
+    before = user_files(home)
+    r = install(make_release(str(tmp_path / "new"), "0.4.0"), str(home / "app"))
+    assert r.ok, r.error
+    assert tree(home / "app") == QT_APP
+    assert stat.S_IMODE(os.stat(home / "app" / "day_widget.py").st_mode) == 0o755
+    assert stat.S_IMODE(os.stat(home / "app" / "day" / "qt" / "window.py").st_mode) == 0o644
+    assert stat.S_IMODE(os.stat(home / "app" / "day" / "qt").st_mode) == 0o755
+    assert user_files(home) == before
+
+
+def test_install_from_one_manifest_layout_to_another(home, tmp_path):
+    assert install(make_release(str(tmp_path / "a"), "0.4.0"), str(home / "app")).ok
+    os.makedirs(home / "app" / "day" / "__pycache__")
+    (home / "app" / "day" / "__pycache__" / "x.cpython-312.pyc").write_bytes(b"\0")
+    newer = make_release(str(tmp_path / "b"), "0.5.0", manifest="*.py\nday/**/*.py\nrequirements.txt\n",
+                         modules=("day/__init__.py", "day/ui.py"))
+    r = install(newer, str(home / "app"))
+    assert r.ok, r.error
+    assert "day/qt/window.py" not in tree(home / "app")         # files the old layout had are gone
+    assert "day/ui.py" in tree(home / "app")
+    assert "day/qt/window.py" in tree(home / "app.previous")    # but kept in the backup
+
+
+def test_install_without_a_manifest_takes_the_top_level_py_files(home, tmp_path):
+    old_style = make_release(str(tmp_path / "new"), "0.4.0", manifest=None)
+    r = install(old_style, str(home / "app"))
+    assert r.ok, r.error
+    assert tree(home / "app") == ["day_core.py", "day_widget.py", "nightshift.py", "pixel.py",
+                                  "themes.py", "updates.py"]
+
+
+@pytest.mark.parametrize("manifest", ["*.py\n../../outside.py\n", "/etc/passwd\n",
+                                      "day/.secret/*.py\n", "day_core.py\n"])
+def test_install_refuses_a_bad_manifest(home, tmp_path, manifest):
+    r = install(make_release(str(tmp_path / "new"), "0.4.0", manifest=manifest), str(home / "app"))
+    assert not r.ok and "Nothing was changed" in r.error
+    assert updates.read_version(str(home / "app" / "day_widget.py")) == "0.3.0"
+    assert not os.path.exists(home / "app.previous")
+
+
+def test_install_never_copies_a_linked_file(home, tmp_path):
+    new = make_release(str(tmp_path / "new"), "0.4.0")
+    (tmp_path / "secret.py").write_text("secret")
+    os.symlink(tmp_path / "secret.py", os.path.join(new, "leak.py"))
+    os.symlink(tmp_path, os.path.join(new, "day", "linked"))
+    assert install(new, str(home / "app")).ok
+    assert "leak.py" not in tree(home / "app")
+    assert not os.path.lexists(home / "app" / "day" / "linked")
+
+
+def test_unlisted_files_in_a_manifest_install_are_still_refused(home, tmp_path):
+    assert install(make_release(str(tmp_path / "a"), "0.4.0"), str(home / "app")).ok
+    (home / "app" / "day" / "notes.txt").write_text("mine")
+    r = install(make_release(str(tmp_path / "b"), "0.5.0"), str(home / "app"))
+    assert not r.ok and "day/notes.txt" in r.error
+    assert (home / "app" / "day" / "notes.txt").read_text() == "mine"
+
+
+# ───────────────────────── venv and requirements ─────────────────────────
+
+def make_venv(base):
+    venv = base / "venv"
+    os.makedirs(venv / "bin")
+    os.makedirs(venv / "lib" / "python3.12" / "site-packages" / "PySide6")
+    (venv / "pyvenv.cfg").write_text("home = /usr/bin\n")
+    (venv / "bin" / "pip").write_text(f"#!{venv}/bin/python\n")
+    (venv / "lib" / "python3.12" / "site-packages" / "PySide6" / "__init__.py").write_text("qt")
+    return venv
+
+
+def snapshot_tree(folder):
+    return {p: open(os.path.join(folder, p), "rb").read() for p in updates._tree(folder)}
+
+
+def test_venv_next_to_the_app_is_never_touched(home, tmp_path):
+    venv = make_venv(home)
+    before = snapshot_tree(venv)
+    assert install(make_release(str(tmp_path / "a"), "0.4.0"), str(home / "app")).ok
+    assert install(make_release(str(tmp_path / "b"), "0.5.0"), str(home / "app")).ok
+    assert rollback(str(home / "app")).ok
+    assert snapshot_tree(venv) == before
+    assert sorted(os.listdir(home)) == ["app", "app.previous", "data.json",
+                                        "data.json.broken-20261201-101010", "my-notes.txt", "venv"]
+
+
+def test_a_venv_inside_the_app_folder_is_refused_not_deleted(home, tmp_path):
+    make_venv(home / "app")
+    r = install(make_release(str(tmp_path / "new"), "0.4.0"), str(home / "app"))
+    assert not r.ok and "venv" in r.error
+    assert (home / "app" / "venv" / "pyvenv.cfg").exists()
+
+
+@pytest.mark.parametrize("old, new, changed", [
+    (None, None, False),                                         # no requirements on either side
+    (None, "PySide6==6.8.1\n", True),                            # the switch to Qt
+    ("PySide6==6.8.1\n", "PySide6==6.8.1\n", False),
+    ("PySide6==6.8.1\n", "# pinned\n\nPySide6==6.8.1   \r\n", False),   # comments and spacing
+    ("PySide6==6.8.1\n", "PySide6==6.9.0\n", True),
+    ("PySide6==6.8.1\n", None, True),
+    ("", None, False),                                           # empty is the same as missing
+])
+def test_deps_changed(home, tmp_path, old, new, changed):
+    if old is not None:
+        # the current install already has a manifest that lists requirements.txt
+        assert install(make_release(str(tmp_path / "old"), "0.3.5", reqs=old), str(home / "app")).ok
+    r = install(make_release(str(tmp_path / "new"), "0.4.0", reqs=new), str(home / "app"))
+    assert r.ok, r.error
+    assert r.deps_changed is changed
+    back = rollback(str(home / "app"))
+    assert back.ok and back.deps_changed is changed
+
+
+def test_requirements_next_to_the_app_do_not_count(home, tmp_path):
+    """Only app/requirements.txt is compared; one in the install folder is not the app's."""
+    (home / "requirements.txt").write_text("PySide6==6.8.1\n")
+    r = install(make_release(str(tmp_path / "new"), "0.4.0"), str(home / "app"))
+    assert r.ok and r.deps_changed is True
+
+
+def test_a_failed_install_reports_no_deps_change(home, tmp_path, monkeypatch):
+    monkeypatch.setattr(os, "rename", lambda *a: (_ for _ in ()).throw(PermissionError(13, "no")))
+    r = install(make_release(str(tmp_path / "new"), "0.4.0"), str(home / "app"))
+    assert not r.ok and r.deps_changed is False
+
+
+# ───────────────────────── install.sh agrees ─────────────────────────
+
+def _run_installer(src, tmp_path):
+    """Run src/install.sh for real, into a throwaway home. Never reaches sudo or the network."""
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        pytest.skip("install.sh refuses to run as root")
+    probe = subprocess.run(["/usr/bin/python3", "-c", "import gi; gi.require_version('Gtk', '3.0');"
+                            "from gi.repository import Gtk; import cairo"], capture_output=True)
+    if probe.returncode != 0:
+        pytest.skip("system GTK bindings missing: install.sh would try to install them")
+    fake_bin = tmp_path / "fakebin"
+    fake_bin.mkdir()
+    for tool in ("sudo", "curl", "apt-get", "dnf", "pacman", "pkill"):
+        (fake_bin / tool).write_text("#!/bin/sh\nexit 1\n")
+        os.chmod(fake_bin / tool, 0o755)
+    home = tmp_path / "home"
+    env = {"HOME": str(home), "XDG_DATA_HOME": str(home / "share"),
+           "XDG_CONFIG_HOME": str(home / "config"), "DAY_WIDGET_LOCAL": "1",
+           "PATH": f"{fake_bin}:/usr/bin:/bin", "LANG": "C.UTF-8"}
+    out = subprocess.run(["bash", os.path.join(src, "install.sh"), "--no-start"], env=env,
+                         capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stdout + out.stderr
+    return home / "share" / "day-widget"
+
+
+def test_installer_and_updater_install_the_same_files_from_this_repo(tmp_path):
+    base = _run_installer(ROOT, tmp_path)
+    assert tree(base / "app") == updates.app_files(ROOT)
+    assert stat.S_IMODE(os.stat(base / "app" / "day_widget.py").st_mode) == 0o755
+    assert updates.default_app_dir() != str(base / "app")      # the test did not touch the real one
+
+
+@pytest.mark.parametrize("manifest", ["*.py\nday/**/*.py\nrequirements.txt\n", None])
+def test_installer_and_updater_agree_on_other_layouts(tmp_path, manifest):
+    src = make_release(str(tmp_path / "src"), "0.4.0", manifest=manifest)
+    for name in ("install.sh",):
+        with open(os.path.join(ROOT, name), "rb") as f, open(os.path.join(src, name), "wb") as g:
+            g.write(f.read())
+    os.makedirs(os.path.join(src, "assets"), exist_ok=True)
+    with open(os.path.join(src, "assets", "day-widget.svg"), "w") as f:
+        f.write("<svg/>")
+    base = _run_installer(src, tmp_path)
+    assert tree(base / "app") == updates.app_files(src)
+    if manifest:
+        assert tree(base / "app") == QT_APP
+
+
+def test_installer_keeps_data_and_venv(tmp_path):
+    base = tmp_path / "home" / "share" / "day-widget"
+    os.makedirs(base / "app")
+    (base / "app" / "stale_module.py").write_text("from an older version")
+    (base / "data.json").write_text('{"days": {}}')
+    venv = make_venv(base)
+    before = snapshot_tree(venv)
+    _run_installer(ROOT, tmp_path)
+    assert (base / "data.json").read_text() == '{"days": {}}'
+    assert snapshot_tree(venv) == before
+    assert not (base / "app" / "stale_module.py").exists()      # app/ is rebuilt from the manifest
+
+
+def test_updates_imports_only_the_standard_library():
+    """No GTK, no Qt, nothing from pip: any UI can use it."""
+    import ast
+    with open(os.path.join(ROOT, "updates.py"), encoding="utf-8") as f:
+        mod = ast.parse(f.read())
+    names = set()
+    for node in ast.walk(mod):
+        if isinstance(node, ast.Import):
+            names |= {a.name.split(".")[0] for a in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            names.add((node.module or "").split(".")[0])
+    stdlib = getattr(sys, "stdlib_module_names", None)
+    if stdlib is None:
+        pytest.skip("Python < 3.10")
+    assert names and names <= set(stdlib), names - set(stdlib)
+
+
+def test_installer_layout_is_what_the_updater_expects():
     with open(os.path.join(ROOT, "install.sh"), encoding="utf-8") as f:
         sh = f.read()
-    loop = re.search(r"^for f in ([^;]+); do$", sh, re.M)
-    assert loop, "install.sh no longer has its 'for f in ...' copy loop"
-    installed = set(loop.group(1).split()) | {"day_widget.py"}
-    assert 'install -m 755 "$SRC/day_widget.py"' in sh
-    assert installed == set(updates.app_files(ROOT))
     assert 'APP_DIR="$DATA_HOME/day-widget/app"' in sh        # what default_app_dir() assumes
+    assert "MANIFEST.txt" in sh
 
 
 # ───────────────────────── can_self_update ─────────────────────────

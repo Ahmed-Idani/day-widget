@@ -1,6 +1,6 @@
-"""Day: checking for, downloading and installing a new release. No GTK, stdlib only.
+"""Day: checking for, downloading and installing a new release. Stdlib only.
 
-Both UIs (GTK today, Qt later) use this module. Nothing here runs on import:
+No GTK and no Qt imports, so any UI can use this module. Nothing here runs on import:
 the network is only touched when the UI calls latest_release() or
 download_and_verify().
 
@@ -51,12 +51,15 @@ MAX_MEMBERS = 5000
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAIN = "day_widget.py"              # the file that holds __version__
+MANIFEST = "MANIFEST.txt"           # in each release: the files to install
+REQUIREMENTS = "requirements.txt"   # an app file; when it changes, pip must run again
 
 
 class Result(NamedTuple):
     ok: bool
     value: str = ""                 # a path, when ok
     error: str = ""                 # what went wrong, in plain English, when not ok
+    deps_changed: bool = False      # install/rollback: requirements.txt changed, rerun pip
 
 
 def _fail(message):
@@ -347,6 +350,12 @@ def download_and_verify(tag, dest_dir, timeout=30, version=None, opener=None):
 
 
 # ── installing ─────────────────────────────────────────────────────────
+#
+# Install folder (~/.local/share/day-widget), as install.sh lays it out:
+#   app/            the app files listed in MANIFEST.txt   <- the only thing an update replaces
+#   app.previous/   the version before the last update     <- one backup, for rollback()
+#   venv/           PySide6, installed with pip            <- never touched here
+#   data.json       the user's tasks                        <- never touched here
 
 def default_app_dir():
     """Where install.sh puts the app: $XDG_DATA_HOME/day-widget/app."""
@@ -354,24 +363,121 @@ def default_app_dir():
     return os.path.join(data_home, "day-widget", "app")
 
 
-def app_files(folder):
-    """The files install.sh installs: the top-level .py files (a test keeps the two in step)."""
-    return sorted(f for f in os.listdir(folder)
-                  if f.endswith(".py") and os.path.isfile(os.path.join(folder, f))
-                  and not os.path.islink(os.path.join(folder, f)))
+_SEGMENT_RE = re.compile(r"[A-Za-z0-9_*?-][A-Za-z0-9._*?-]*")
+MAX_MANIFEST_LINES = 200
 
 
-def _foreign(folder):
-    """Entries in an app folder that Day did not put there (data, notes, links...)."""
-    out = []
-    for name in sorted(os.listdir(folder)):
-        p = os.path.join(folder, name)
-        if os.path.islink(p):
-            out.append(name)
-        elif name == "__pycache__" and os.path.isdir(p):
+def parse_manifest(text):
+    """The patterns in a MANIFEST.txt, or raise ValueError for a line that is not safe.
+
+    One relative path or glob per line. '#' starts a comment, blank lines and
+    spaces are ignored (install.sh reads it the same way). '*' and '?' stay
+    within a folder, a '**' segment means any number of folders. No absolute
+    paths, no '..', no hidden files or folders.
+    """
+    patterns = []
+    for n, raw in enumerate(text.splitlines(), 1):
+        line = "".join(raw.split("#", 1)[0].split())
+        if not line:
             continue
-        elif not (name.endswith(".py") and os.path.isfile(p)):
-            out.append(name)
+        if len(patterns) >= MAX_MANIFEST_LINES:
+            raise ValueError("too many lines")
+        segments = line.split("/")
+        if not all(s == "**" or (_SEGMENT_RE.fullmatch(s) and "**" not in s) for s in segments):
+            raise ValueError(f"line {n} is not a safe relative path: {raw.strip()!r}")
+        patterns.append(line)
+    return patterns
+
+
+def _pattern_re(pattern):
+    out, segments = "", pattern.split("/")
+    for i, seg in enumerate(segments):
+        last = i == len(segments) - 1
+        if seg == "**":
+            out += r"[^/]+(?:/[^/]+)*" if last else r"(?:[^/]+/)*"
+            continue
+        out += "".join(r"[^/]*" if c == "*" else r"[^/]" if c == "?" else re.escape(c) for c in seg)
+        if not last:
+            out += "/"
+    return re.compile(out)
+
+
+def _tree(folder):
+    """Relative paths ('a/b.py') of the regular files under folder.
+
+    Links are left out, and nothing hidden or in __pycache__ is looked at.
+    """
+    out = []
+    for top, dirs, files in os.walk(folder):
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d != "__pycache__"
+                         and not os.path.islink(os.path.join(top, d)))
+        rel_top = os.path.relpath(top, folder)
+        for f in sorted(files):
+            p = os.path.join(top, f)
+            if f.startswith(".") or os.path.islink(p) or not os.path.isfile(p):
+                continue
+            out.append(f if rel_top == "." else f"{rel_top.replace(os.sep, '/')}/{f}")
+    return out
+
+
+def _patterns(folder):
+    """The manifest patterns of a release or app folder. No MANIFEST.txt: '*.py' (Day <= 0.3)."""
+    path = os.path.join(folder, MANIFEST)
+    if os.path.islink(path):
+        raise ValueError(f"{MANIFEST} is a link")
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read(256 * 1024)
+    except FileNotFoundError:
+        return ["*.py"]
+    except UnicodeDecodeError:
+        raise ValueError(f"{MANIFEST} is not text") from None
+    return parse_manifest(text)
+
+
+def _matching(paths, patterns):
+    regexes = [_pattern_re(p) for p in patterns]
+    return [p for p in paths if any(r.fullmatch(p) for r in regexes)]
+
+
+def app_files(folder):
+    """What install.sh and install() copy from a release folder: the files its
+    MANIFEST.txt lists, plus MANIFEST.txt itself. Raises ValueError for a bad manifest."""
+    patterns = _patterns(folder)
+    files = _matching(_tree(folder), patterns)
+    if os.path.isfile(os.path.join(folder, MANIFEST)):
+        files = sorted(set(files) | {MANIFEST})
+    return files
+
+
+def _foreign(folder, extra_patterns=()):
+    """Paths in an app folder that Day did not put there (data, notes, links, a venv...).
+
+    Allowed: what the folder's own manifest lists (or '*.py' without one), what
+    `extra_patterns` list (the new release's manifest), MANIFEST.txt, folders
+    on the way to those, and __pycache__ folders.
+    """
+    patterns = list(_patterns(folder)) + list(extra_patterns)
+    regexes = [_pattern_re(p) for p in patterns]
+    out = []
+    for top, dirs, files in os.walk(folder):
+        rel_top = os.path.relpath(top, folder)
+        prefix = "" if rel_top == "." else rel_top.replace(os.sep, "/") + "/"
+        keep = []
+        for d in sorted(dirs):
+            p = os.path.join(top, d)
+            if os.path.islink(p):
+                out.append(prefix + d)
+            elif d != "__pycache__":
+                keep.append(d)
+        dirs[:] = keep
+        for f in sorted(files):
+            rel = prefix + f
+            p = os.path.join(top, f)
+            if os.path.islink(p) or not os.path.isfile(p):
+                out.append(rel)
+            elif rel != MANIFEST and not any(r.fullmatch(rel) for r in regexes):
+                out.append(rel)
     return out
 
 
@@ -380,16 +486,33 @@ def _within(path, folder):
     return os.path.commonpath([path, folder]) == folder
 
 
+def _requirement_lines(folder):
+    """The requirements in folder/requirements.txt, ignoring comments and spacing.
+    A missing file counts as empty."""
+    try:
+        with open(os.path.join(folder, REQUIREMENTS), "rb") as f:
+            text = f.read(1024 * 1024).decode("utf-8", "replace")
+    except FileNotFoundError:
+        return []
+    lines = (" ".join(line.split("#", 1)[0].split()) for line in text.splitlines())
+    return [line for line in lines if line]
+
+
 def install(extracted_dir, app_dir, data_path=None):
-    """Replace the app files in app_dir with those in extracted_dir.
+    """Replace the app files in app_dir with the files the new release's MANIFEST.txt lists.
 
     The new files are copied into a temporary folder next to app_dir, then the
     folders are swapped by renaming. The old app stays as app_dir + ".previous"
     (one backup, for rollback()). If anything fails, app_dir is left as it was.
 
-    Only app_dir is touched, and only when it holds nothing but app files:
-    data.json lives one level up (~/.local/share/day-widget/data.json), and the
-    install is refused if data_path, or any other file, is inside app_dir.
+    Only app_dir is replaced. data.json and venv/ sit next to it in
+    ~/.local/share/day-widget and are never touched. The install is refused if
+    data_path, or anything that neither the old nor the new manifest lists, is
+    inside app_dir.
+
+    Result.deps_changed is True when app/requirements.txt differs between the
+    old and the new version (a missing file counts as empty). The caller then
+    runs `venv/bin/pip install -r app/requirements.txt`; this never runs pip.
     """
     app_dir = os.path.abspath(app_dir.rstrip(os.sep) or app_dir)
     previous = app_dir + ".previous"
@@ -399,30 +522,49 @@ def install(extracted_dir, app_dir, data_path=None):
         new_version = read_version(os.path.join(extracted_dir, MAIN))
         if parse_version(new_version) is None:
             return _fail("The update has no version number.")
+        try:
+            new_patterns = _patterns(extracted_dir)
+            files = app_files(extracted_dir)
+        except ValueError as e:
+            return _fail(f"The update's file list is not valid ({e}). Nothing was changed.")
+        if MAIN not in files:
+            return _fail(f"The update's file list leaves out {MAIN}. Nothing was changed.")
         if not os.path.isdir(app_dir) or os.path.islink(app_dir):
             return _fail("Day is not installed there, so it can't update itself.")
         if data_path and _within(data_path, app_dir):
             return _fail("Your tasks file is inside the app folder. Update with install.sh instead.")
-        extra = _foreign(app_dir)
+        try:
+            extra = _foreign(app_dir, new_patterns)
+            in_the_way = os.path.lexists(previous) and (
+                os.path.islink(previous) or not os.path.isdir(previous)
+                or _foreign(previous, new_patterns))
+        except ValueError:
+            return _fail("The app folder's file list is not valid. Update with install.sh instead.")
         if extra:
             return _fail(f"The app folder holds files Day did not put there ({', '.join(extra)}). "
                          "Update with install.sh instead.")
-        if os.path.lexists(previous) and (os.path.islink(previous) or not os.path.isdir(previous)
-                                          or _foreign(previous)):
+        if in_the_way:
             return _fail(f"{previous} is in the way. Move it and try again.")
+        old_reqs = _requirement_lines(app_dir)
     except OSError as e:
         return _fail(f"Could not read the app folder ({e.strerror or e}).")
 
     staging = None
     try:
         staging = tempfile.mkdtemp(prefix=".app-new-", dir=os.path.dirname(app_dir))
-        for name in app_files(extracted_dir):
-            dst = os.path.join(staging, name)
-            shutil.copyfile(os.path.join(extracted_dir, name), dst)
-            os.chmod(dst, 0o755 if name == MAIN else 0o644)
+        root = os.path.realpath(extracted_dir)
+        for rel in files:
+            src = os.path.join(extracted_dir, *rel.split("/"))
+            if not _within(src, root):
+                raise OSError(f"{rel} leaves the release folder")
+            dst = os.path.join(staging, *rel.split("/"))
+            os.makedirs(os.path.dirname(dst), mode=0o755, exist_ok=True)
+            shutil.copyfile(src, dst)
+            os.chmod(dst, 0o755 if rel == MAIN else 0o644)
         if read_version(os.path.join(staging, MAIN)) != new_version:
             raise OSError("the copied files do not match")
         os.chmod(staging, 0o755)
+        deps_changed = _requirement_lines(staging) != old_reqs
         if os.path.lexists(previous):
             shutil.rmtree(previous)
     except OSError as e:
@@ -445,22 +587,30 @@ def install(extracted_dir, app_dir, data_path=None):
                          f"in {previous}: rename it back to {app_dir}, or rerun install.sh.")
         shutil.rmtree(staging, ignore_errors=True)
         return _fail(f"Could not replace the app ({e.strerror or e}). Nothing was changed.")
-    return Result(True, app_dir)
+    return Result(True, app_dir, deps_changed=deps_changed)
 
 
 def rollback(app_dir):
-    """Swap app_dir and app_dir + '.previous' back (the version before the last update)."""
+    """Swap app_dir and app_dir + '.previous' back (the version before the last update).
+
+    deps_changed works as in install(): rerun pip when it is True.
+    """
     app_dir = os.path.abspath(app_dir.rstrip(os.sep) or app_dir)
     previous = app_dir + ".previous"
     if not os.path.isfile(os.path.join(previous, MAIN)) or os.path.islink(previous):
         return _fail("There is no previous version to go back to.")
-    if os.path.lexists(app_dir) and (os.path.islink(app_dir) or not os.path.isdir(app_dir)
-                                     or _foreign(app_dir)):
-        return _fail("The app folder holds files Day did not put there. Nothing was changed.")
+    try:
+        if _foreign(previous) or (os.path.lexists(app_dir) and (
+                os.path.islink(app_dir) or not os.path.isdir(app_dir) or _foreign(app_dir))):
+            return _fail("The app folder holds files Day did not put there. Nothing was changed.")
+    except (OSError, ValueError):
+        return _fail("The app folder's file list is not valid. Nothing was changed.")
     aside = app_dir + ".rollback"
     try:
         if os.path.lexists(aside):
             return _fail(f"{aside} is in the way. Move it and try again.")
+        deps_changed = _requirement_lines(previous) != (
+            _requirement_lines(app_dir) if os.path.isdir(app_dir) else [])
         if os.path.lexists(app_dir):
             os.rename(app_dir, aside)
         try:
@@ -473,7 +623,7 @@ def rollback(app_dir):
             os.rename(aside, previous)
     except OSError as e:
         return _fail(f"Could not go back ({e.strerror or e}).")
-    return Result(True, app_dir)
+    return Result(True, app_dir, deps_changed=deps_changed)
 
 
 def can_self_update(app_file):

@@ -16,7 +16,8 @@ Python 3 + GTK 3 (PyGObject) + cairo. No pip dependencies, no build step. User d
 | `themes.py` | `THEMES` dict + CSS built from it | Every theme is a pixel scene and needs the same keys as `desert` (a test checks). |
 | `pixel.py` | 5×7 pixel font, stepped shapes, dunes, worm path | Cairo only, no GTK. |
 | `nightshift.py` | The Night Shift scene: Cron the robot, his rack, the city | Cairo and GLib only, no GTK. |
-| `updates.py` | Update check, download, checksum, safe extraction, install with one backup | **No GTK, stdlib only**, so the Qt UI can use it too. Never raises into the UI: returns a `Result`. No network on import. |
+| `updates.py` | Update check, download, checksum, safe extraction, install with one backup | **No GTK, no Qt, stdlib only**, so any UI can use it. Never raises into the UI: returns a `Result`. No network on import. Only replaces `app/`; `data.json` and `venv/` next to it are never touched. |
+| `MANIFEST.txt` | The app files (paths or globs) that `install.sh` and the updater copy into `app/` | A new module or package must be listed here (a test runs `install.sh` and checks both agree). |
 | `day_widget.py` | GTK window, today / history / settings pages, `DesertScene` animation | Thin UI over `Store`. |
 | `install.sh` | One-command installer (`curl … \| bash`), `--uninstall`, `--purge` | Must pass `shellcheck`. Never run as root. |
 | `site/` | Install page (static HTML/CSS/JS), built by `site/build.sh`, published by `pages.yml` | Nothing loaded from other sites. Commands must match the README (a test checks). |

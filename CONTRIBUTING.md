@@ -32,7 +32,8 @@ Only one copy runs at a time. If the installed widget is open, quit it first (`p
 | `themes.py` | Colour themes and the CSS built from them. |
 | `pixel.py` | Pixel-art helpers: 5×7 font, shapes, dunes, worm path. Cairo only. |
 | `nightshift.py` | The Night Shift scene: Cron the robot, his rack, the city. Cairo and GLib only. |
-| `updates.py` | Checks GitHub for a new release, downloads it, checks it and installs it. No GTK. |
+| `updates.py` | Checks GitHub for a new release, downloads it, checks it and installs it. No GTK, no Qt. |
+| `MANIFEST.txt` | The files that get installed. Add new app files here, or they won't reach users. |
 | `day_widget.py` | The GTK 3 widget: window, today / history / settings pages, the desert scene. |
 | `install.sh` | One-command installer / uninstaller. |
 | `site/` | The install page on GitHub Pages. `bash site/build.sh /tmp/site` puts it together; `.github/workflows/pages.yml` publishes it. |
