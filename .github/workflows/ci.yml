@@ -20,7 +20,7 @@ jobs:
       - name: Tests (with the real widget on a virtual screen)
         run: xvfb-run -a /usr/bin/python3 -m pytest -q
       - name: Lint the installer
-        run: shellcheck install.sh
+        run: shellcheck install.sh site/build.sh
 
   install:
     runs-on: ubuntu-24.04

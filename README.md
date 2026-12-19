@@ -23,6 +23,8 @@ A small, good-looking widget for your Ubuntu desktop that shows **what you have 
 
 ## Install (one command)
 
+Or use the install page: **https://ahmed-idani.github.io/day-widget/**
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash
 ```

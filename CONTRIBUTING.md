@@ -26,6 +26,7 @@ Only one copy runs at a time. If the installed widget is open, quit it first (`p
 | `nightshift.py` | The Night Shift scene: Cron the robot, his rack, the city. Cairo and GLib only. |
 | `day_widget.py` | The GTK 3 widget: window, today / history / settings pages, the desert scene. |
 | `install.sh` | One-command installer / uninstaller. |
+| `site/` | The install page on GitHub Pages. `bash site/build.sh /tmp/site` puts it together; `.github/workflows/pages.yml` publishes it. |
 | `tests/` | `test_core.py` and `test_pixel_and_themes.py` need no screen; `test_ui_smoke.py` starts the real widget. |
 
 ## Tests

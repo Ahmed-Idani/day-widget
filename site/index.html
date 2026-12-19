@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Day: today's tasks on your Ubuntu desktop</title>
+  <meta name="description" content="A small, good-looking widget for your Ubuntu desktop that shows what you have to do today, most important first. Install it with one command.">
+  <meta property="og:title" content="Day: today's tasks on your Ubuntu desktop">
+  <meta property="og:description" content="A small desktop widget for today's tasks, most important first. Pixel-art desert included.">
+  <meta property="og:image" content="https://ahmed-idani.github.io/day-widget/docs/desert.png">
+  <meta name="theme-color" content="#1A100A">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="font.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#install">Skip to the install command</a>
+
+  <header class="hero">
+    <canvas class="sky" aria-hidden="true"></canvas>
+    <div class="wrap hero-grid">
+      <div class="hero-text">
+        <p class="px kicker" data-px="4" data-px-small="3" data-weekday>Today</p>
+        <h1 class="px title" data-px="14" data-px-small="10">Day</h1>
+        <p class="lead">A small widget for your Ubuntu desktop that shows <strong>what you have to do today</strong>, most important first.</p>
+        <p class="hero-actions">
+          <a class="button" href="#install">Install</a>
+          <a class="link-button" href="https://github.com/Ahmed-Idani/day-widget">[ Source on GitHub ]</a>
+        </p>
+        <p class="small">Free and open source. No account, no cloud, no tracking.</p>
+      </div>
+      <figure class="hero-shot">
+        <picture>
+          <source media="(prefers-reduced-motion: reduce)" srcset="docs/desert.png">
+          <img src="docs/demo.gif" width="397" height="470" alt="Deep Desert in action: a task is added, and a sandworm breaches the dunes each time one is ticked off; finishing the day sends a giant worm across the sky">
+        </picture>
+      </figure>
+    </div>
+  </header>
+
+  <main>
+    <section id="install" class="wrap card" aria-labelledby="install-title">
+      <h2 id="install-title" class="px" data-px="5" data-px-small="4">Install</h2>
+
+      <div class="os-picker js-only">
+        <p class="os-detected" aria-live="polite"></p>
+        <div class="os-switch" role="group" aria-label="Not your system? Pick yours">
+          <span class="os-label">Not your system?</span>
+          <button type="button" data-os="linux" aria-pressed="true">Linux</button>
+          <button type="button" data-os="windows" aria-pressed="false">Windows</button>
+          <button type="button" data-os="macos" aria-pressed="false">macOS</button>
+        </div>
+      </div>
+
+      <div class="os-panel" data-panel="linux">
+        <p>Open a terminal (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>), paste this and press <kbd>Enter</kbd>:</p>
+        <div class="command">
+          <pre><code id="cmd-install">curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash</code></pre>
+          <button type="button" class="copy js-only" data-copy="cmd-install">[ Copy ]</button>
+        </div>
+        <p class="small">Works on Ubuntu 22.04 and 24.04 and other GNOME desktops (Debian, Fedora, Arch). Tested on a fresh Ubuntu 24.04.</p>
+      </div>
+
+      <div class="os-panel" data-panel="windows" hidden>
+        <p><strong>Not yet.</strong> Windows support is being worked on. Follow <a href="https://github.com/Ahmed-Idani/day-widget/issues/2">issue #2</a> to hear when it lands.</p>
+      </div>
+
+      <div class="os-panel" data-panel="macos" hidden>
+        <p><strong>Not yet.</strong> macOS support is planned. Follow <a href="https://github.com/Ahmed-Idani/day-widget/issues/3">issue #3</a>, or help build it.</p>
+      </div>
+
+      <h3>What the script does</h3>
+      <ul class="steps">
+        <li>Installs the Python GTK 3 bindings with your package manager (<code>apt</code>, <code>dnf</code> or <code>pacman</code>). This is the only step that asks for your password, and it is skipped if you already have them.</li>
+        <li>Copies Day to <code>~/.local/share/day-widget</code> and adds it to your apps and to startup. Nothing else is installed system-wide.</li>
+        <li>Starts it. Minimise your windows (<kbd>Super</kbd>+<kbd>D</kbd>) to see it on the desktop.</li>
+      </ul>
+      <details class="read-first">
+        <summary>Rather read it before you run it?</summary>
+        <p>Sensible. Here is <a href="https://github.com/Ahmed-Idani/day-widget/blob/main/install.sh">install.sh on GitHub</a> (about 170 lines), or download it, read it and then run it:</p>
+        <pre><code>curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh -o install.sh
+less install.sh
+bash install.sh</code></pre>
+      </details>
+    </section>
+
+    <section class="wrap" aria-labelledby="what-title">
+      <h2 id="what-title" class="px" data-px="5" data-px-small="4">What it does</h2>
+      <ul class="features">
+        <li><strong>Today's tasks, stacked by priority.</strong> Start a task with <span class="p1">!!!</span>, <span class="p2">!!</span> or <span class="p3">!</span> and it lands in the right place.</li>
+        <li><strong>Nothing gets lost.</strong> What you don't finish moves to tomorrow and shows how long it has been rolling. After three days it offers a one-click <em>let go</em>.</li>
+        <li><strong>Progress ring and streak.</strong> The ring fills as you tick tasks off. Finish every task several days in a row to build a streak.</li>
+        <li><strong>Lives on the desktop.</strong> It stays behind your windows, remembers where you put it and starts when you log in.</li>
+      </ul>
+    </section>
+
+    <section class="wrap" aria-labelledby="themes-title">
+      <h2 id="themes-title" class="px" data-px="5" data-px-small="4">Themes</h2>
+      <p>Pick one in <strong>Settings</strong>. You can switch any time.</p>
+      <div class="gallery">
+        <figure>
+          <img src="docs/desert.png" width="421" height="488" loading="lazy" decoding="async" alt="Deep Desert: today's tasks over a pixel-art desert at dusk, with two moons and a progress ring">
+          <figcaption><strong>Deep Desert</strong> <span class="badge">default</span><br>Pixel-art dunes. A sandworm breaches every time you finish a task.</figcaption>
+        </figure>
+        <figure>
+          <img src="docs/nightshift.gif" width="410" height="529" loading="lazy" decoding="async" alt="Night Shift: a small robot with a monitor for a head minds a server rack; its lamps turn green as tasks are done">
+          <figcaption><strong>Night Shift</strong><br>Cron the robot minds the server room and cheers when you finish a task.</figcaption>
+        </figure>
+        <figure>
+          <img src="docs/frosted.png" width="410" height="457" loading="lazy" decoding="async" alt="Frosted: a light, translucent card with today's tasks">
+          <figcaption><strong>Frosted</strong><br>Light and calm.</figcaption>
+        </figure>
+        <figure>
+          <img src="docs/midnight.png" width="410" height="457" loading="lazy" decoding="async" alt="Midnight: a dark card with today's tasks">
+          <figcaption><strong>Midnight</strong><br>Dark and calm.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="wrap card" aria-labelledby="uninstall-title">
+      <h2 id="uninstall-title" class="px" data-px="5" data-px-small="4">Uninstall</h2>
+      <div class="command">
+        <pre><code id="cmd-uninstall">curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash -s -- --uninstall</code></pre>
+        <button type="button" class="copy js-only" data-copy="cmd-uninstall">[ Copy ]</button>
+      </div>
+      <p>Your tasks stay in <code>~/.local/share/day-widget/data.json</code>. Use <code>--purge</code> instead of <code>--uninstall</code> to delete them too.</p>
+    </section>
+
+    <section class="wrap faq" aria-labelledby="faq-title">
+      <h2 id="faq-title" class="px" data-px="5" data-px-small="4">FAQ</h2>
+      <details>
+        <summary>I installed it but can't see it.</summary>
+        <p>It sits behind your windows on purpose. Press <kbd>Super</kbd>+<kbd>D</kbd>, or launch <strong>Day</strong> from the app grid to bring it back.</p>
+      </details>
+      <details>
+        <summary>It covers my desktop icons.</summary>
+        <p>Drag it somewhere empty by any blank spot. It opens there from now on.</p>
+      </details>
+      <details>
+        <summary>Where are my tasks stored?</summary>
+        <p>In one file on your computer: <code>~/.local/share/day-widget/data.json</code>. Back it up, sync it, edit it. If the file is ever unreadable, Day keeps a copy instead of overwriting it.</p>
+      </details>
+      <details>
+        <summary>Does it need an account or the internet?</summary>
+        <p>No. The install downloads Day once from GitHub. After that it works offline and never phones home.</p>
+      </details>
+      <details>
+        <summary>Why does it use XWayland?</summary>
+        <p>GNOME on Wayland doesn't let an app choose where its window goes. Day runs through XWayland (included in Ubuntu) so it can remember its position and stay behind your other windows.</p>
+      </details>
+      <details>
+        <summary>Windows? Mac?</summary>
+        <p>Not yet. Follow <a href="https://github.com/Ahmed-Idani/day-widget/issues/2">Windows support</a> and <a href="https://github.com/Ahmed-Idani/day-widget/issues/3">macOS support</a> on GitHub.</p>
+      </details>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <p>Day is open source under the <a href="https://github.com/Ahmed-Idani/day-widget/blob/main/LICENSE">MIT license</a>. <a href="https://github.com/Ahmed-Idani/day-widget">Source, issues and ideas on GitHub</a>.</p>
+    <p class="small">This page loads nothing from other sites: no cookies, no analytics, no tracking.</p>
+  </footer>
+</body>
+</html>
