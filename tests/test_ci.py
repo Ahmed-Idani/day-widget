@@ -1,0 +1,111 @@
+"""CI checks (no display): releases still run every check, and only a docs-only
+pull request may skip the slow GUI jobs."""
+import os
+import re
+import subprocess
+
+import pytest
+
+yaml = pytest.importorskip("yaml")
+
+ROOT = os.path.join(os.path.dirname(__file__), "..")
+NEEDS_GUI = os.path.join(ROOT, ".github", "needs-gui.sh")
+
+
+def _workflow(name):
+    with open(os.path.join(ROOT, ".github", "workflows", name), encoding="utf-8") as f:
+        wf = yaml.safe_load(f)
+    wf["on"] = wf.pop(True, wf.get("on"))       # YAML 1.1 reads the key `on` as True
+    return wf
+
+
+def _needs_gui(event, files=""):
+    out = subprocess.run(["bash", NEEDS_GUI, event], input=files,
+                         capture_output=True, text=True, check=True)
+    return out.stdout.strip()
+
+
+def test_ci_runs_on_main_pull_requests_releases_and_by_hand():
+    on = _workflow("ci.yml")["on"]
+    assert on["push"]["branches"] == ["main"]
+    assert "pull_request" in on
+    assert "workflow_call" in on            # release.yml calls it
+    assert "workflow_dispatch" in on
+
+
+def test_release_calls_ci_before_publishing():
+    jobs = _workflow("release.yml")["jobs"]
+    assert jobs["ci"]["uses"] == "./.github/workflows/ci.yml"
+    assert jobs["release"]["needs"] == "ci"
+
+
+def test_only_pull_requests_are_cancelled():
+    conc = _workflow("ci.yml")["concurrency"]
+    assert conc["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
+    assert "github.run_id" in conc["group"]      # main and releases: a group of their own
+
+
+def test_slow_jobs_depend_only_on_the_changes_job():
+    jobs = _workflow("ci.yml")["jobs"]
+    for name in ("test", "install"):
+        assert jobs[name]["needs"] == "changes", name
+        assert jobs[name]["if"] == "needs.changes.outputs.gui == 'true'", name
+    assert "fast" in jobs and "if" not in jobs["fast"]     # always runs
+    steps = " ".join(s.get("run", "") for s in jobs["changes"]["steps"])
+    assert "needs-gui.sh" in steps
+
+
+def test_the_whole_suite_still_runs_in_the_gui_job():
+    steps = [s.get("run", "") for s in _workflow("ci.yml")["jobs"]["test"]["steps"]]
+    tests = [s for s in steps if "pytest" in s]
+    assert any('-k "not hover_flicker"' in s for s in tests)
+    assert any("-k hover_flicker" in s and "-n " not in s for s in tests)   # pointer test alone
+    with open(os.path.join(ROOT, "tests", "test_ui_smoke.py"), encoding="utf-8") as f:
+        assert re.search(r"^def test_no_hover_flicker\w*\(", f.read(), re.M)
+
+
+def test_fast_job_runs_test_files_that_exist():
+    run = " ".join(s.get("run", "") for s in _workflow("ci.yml")["jobs"]["fast"]["steps"])
+    files = re.findall(r"tests/test_\w+\.py", run)
+    assert "tests/test_ci.py" in files and "tests/test_core.py" in files
+    for f in files:
+        assert os.path.exists(os.path.join(ROOT, f)), f
+
+
+# Test files that need a real window; every other test file runs in the fast job.
+NEEDS_A_SCREEN = {"tests/test_ui_smoke.py", "tests/test_golden.py"}
+
+
+def test_every_test_file_runs_somewhere():
+    """A new test file must join the fast job (or this list), not be skipped by both."""
+    run = " ".join(s.get("run", "") for s in _workflow("ci.yml")["jobs"]["fast"]["steps"])
+    fast = set(re.findall(r"tests/test_\w+\.py", run))
+    every = {"tests/" + f for f in os.listdir(os.path.join(ROOT, "tests"))
+             if re.fullmatch(r"test_\w+\.py", f)}
+    assert every - NEEDS_A_SCREEN == fast, (
+        f"not in the fast job: {sorted(every - NEEDS_A_SCREEN - fast)}; "
+        f"listed but missing: {sorted(fast - every)}")
+
+
+@pytest.mark.parametrize("event", ["push", "workflow_call", "workflow_dispatch", "schedule"])
+def test_anything_but_a_pull_request_runs_everything(event):
+    assert _needs_gui(event, "README.md\n") == "true"
+
+
+@pytest.mark.parametrize("files, gui", [
+    ("README.md\n", "false"),
+    ("README.md\nCONTRIBUTING.md\ndocs/desert.png\n.github/ISSUE_TEMPLATE/bug.md\n", "false"),
+    ("site/index.html\nsite/app.js\n", "false"),
+    ("README.md\nday_core.py\n", "true"),
+    ("tests/test_core.py\n", "true"),
+    ("install.sh\n", "true"),
+    ("themes.py\n", "true"),
+    ("assets/day-widget.svg\n", "true"),
+    (".github/workflows/ci.yml\n", "true"),
+    (".github/needs-gui.sh\n", "true"),
+    ("something/new.txt\n", "true"),           # unknown files run everything
+    ("diff failed\n", "true"),
+    ("", "true"),                              # no file list: run everything
+])
+def test_pull_request_skips_gui_only_for_docs(files, gui):
+    assert _needs_gui("pull_request", files) == gui
