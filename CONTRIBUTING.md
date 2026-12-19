@@ -35,6 +35,8 @@ Only one copy runs at a time. If the installed widget is open, quit it first (`p
 | `scenes.py` | Which scene each theme can use (`SCENES`), and how a UI runs a scene. No GTK. |
 | `desert.py` | The Deep Desert scene: stars, moons, dunes, the sandworm. No GTK. |
 | `nightshift.py` | The Night Shift scene: Cron the robot, his rack, the city. No GTK. |
+| `updates.py` | Checks GitHub for a new release, downloads it, checks it and installs it. No GTK, no Qt. |
+| `MANIFEST.txt` | The files that get installed. Add new app files here, or they won't reach users. |
 | `day_widget.py` | The GTK 3 widget: window, today / history / settings pages, the scene timer. |
 | `install.sh` | One-command installer / uninstaller. |
 | `site/` | The install page on GitHub Pages. `bash site/build.sh /tmp/site` puts it together; `.github/workflows/pages.yml` publishes it. |

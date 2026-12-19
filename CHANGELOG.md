@@ -5,6 +5,7 @@ All notable changes to Day. The format follows [Keep a Changelog](https://keepac
 ## [0.3.0] - unreleased
 
 ### Changed
+- The installer copies the files listed in the new `MANIFEST.txt`, and rebuilds the app folder each time (old files from earlier versions go away). Your tasks are not in it and stay where they are.
 - The installer now installs the latest release instead of the newest code on `main`. Set `DAY_WIDGET_VERSION=v0.3.0` to pick a release, or `DAY_WIDGET_BRANCH=main` to get the newest code.
 
 ### Removed
@@ -12,6 +13,7 @@ All notable changes to Day. The format follows [Keep a Changelog](https://keepac
 
 ### Added
 - For contributors: golden snapshot tests that catch changes in how the widget looks, and a Python linter in CI.
+- Updates from inside the app (the logic; the button comes in the UI). Once a day Day asks GitHub if there is a new release, and can download it, check its SHA-256 checksum and install it, keeping the previous version as a backup. It tells the app when `requirements.txt` changed, so the libraries can be updated too. Your tasks are never touched. Nothing about you is sent. A new **Updates** setting turns the check off; it is on by default.
 - A release workflow: pushing a version tag runs the same checks as CI and publishes a GitHub release with a source archive and its SHA-256 checksum (`SHA256SUMS`).
 
 ## [0.2.0] - 2026-12-19
