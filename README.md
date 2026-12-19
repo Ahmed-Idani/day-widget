@@ -18,7 +18,7 @@ A small, good-looking widget for your Ubuntu desktop that shows **what you have 
 - **A Dune-inspired desert.** The default theme, **Deep Desert**, is pixel art straight out of the dune sea: two moons, drifting sand, and a sandworm that breaches every time you finish a task.
 - **A robot on the night shift.** In **Night Shift**, the second pixel-art theme, a small robot called Cron minds the server room and cheers when you finish a task.
 - **Lives on the desktop.** It stays behind your windows, remembers where you put it and starts when you log in.
-- No account, no cloud, no tracking. Your tasks are one JSON file on your computer. The only thing Day sends over the network: once a day it asks GitHub if there is a new version (nothing about you is sent), and it downloads the update when you click update. You can turn the check off in **Settings**.
+- No account, no cloud, no tracking. Your tasks are one JSON file on your computer.
 
 ## Install (one command)
 
