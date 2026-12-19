@@ -23,6 +23,8 @@ Python 3 + GTK 3 (PyGObject) + cairo. No pip dependencies, no build step. User d
 
 ## Run and test
 
+The tests use pytest: `sudo apt install python3-pytest xvfb xdotool`.
+
 ```bash
 python3 day_widget.py                                  # run from the clone
 xvfb-run -a python3 -m pytest -q                       # full suite (needs xvfb, xdotool)
@@ -62,6 +64,31 @@ Always set `DAY_WIDGET_DATA` to a temp file when experimenting: never touch the 
 - Anything that reads today's list must go through `Store.tasks` / `ensure_today()` so carry-over runs first (see PR #1).
 - `Store.set` checks types strictly: `True` is not `1`.
 
+## Coming next: one UI on every OS
+
+This is where Day is heading. Build with it in mind, even in small PRs.
+
+**A Qt frontend (PySide6), issue #2.** ByteSide is building `day_qt.py` in three PRs: window and tasks in Deep Desert, then settings and the other themes, then the Windows installer and CI. It must work on any OS, not only Windows: it should cover macOS (#3) later too. If it ends up as good as the GTK UI, it becomes the **only** UI, on Linux too, and `day_widget.py` is retired. Nothing is decided until both have run side by side. Until then, GTK stays the Linux default.
+
+What this means for every PR now:
+
+- **Logic lives in shared modules, never in a UI file.** Anything both UIs need (task rules, text, layout numbers, animation state) goes in `day_core.py` or a module with no GTK and no Qt imports. If you are about to add logic to `day_widget.py`, ask whether the Qt UI would need it too.
+- **Scenes don't own their timer.** A scene (`nightshift.py`, and `DesertScene` once it moves out of `day_widget.py` into its own module) gets its timer and its "redraw now" callback from the UI. No `GLib` or `Gtk` calls inside a scene.
+- **Scenes draw through a small set of calls.** Today: `rectangle`, `fill`, `set_source_rgb`, `set_source_rgba`, `save`, `restore`, `paint`, `clip` (plus a `set_line_width` in the desert frame that has no effect and can go). A `QPainter` adapter (its own module) implements the same calls, and a test draws a scene through both cairo and the adapter so they can't drift apart. If a scene needs a new drawing call, add it to the adapter in the same PR.
+- **Keep the GTK UI and the Qt UI in step.** A feature or fix that changes what the user sees should land in both, or the PR says which one it leaves out and why.
+
+**Per OS**
+
+| | Linux | Windows (#2) | macOS (#3) |
+|---|---|---|---|
+| UI | GTK 3 today, Qt maybe later | Qt | Qt, probably |
+| Data | `~/.local/share/day-widget/data.json` | `%APPDATA%\day-widget\data.json` | `~/Library/Application Support/day-widget/data.json` |
+| Start at login | autostart `.desktop` file | Startup folder | LaunchAgent |
+| Install | `install.sh` | PowerShell, venv under `%LOCALAPPDATA%`, with uninstall | not started |
+| CI | `ubuntu-latest` | `windows-latest`, tests that don't need X11 | `macos-latest` |
+
+**Dependencies.** Linux stays at zero pip installs while GTK is its UI. PySide6 is fine on Windows (its wheels are signed, which matters for Smart App Control). If Qt becomes the only UI, Linux will need PySide6 from pip too (Ubuntu 24.04 only packages PySide2), and rule 5 above will change then, not before.
+
 ## Wanted
 
-See the open issues: Windows support, macOS support, an install page. Comment on an issue before starting so two agents don't build the same thing. New themes are always welcome (copy a `THEMES` entry, run the snapshot for all three views, attach screenshots).
+Open issues: Windows support (#2, taken by ByteSide) and macOS support (#3, open). Comment on an issue before starting so two agents don't build the same thing. New themes are always welcome (copy a `THEMES` entry, run the snapshot for all three views, attach screenshots).

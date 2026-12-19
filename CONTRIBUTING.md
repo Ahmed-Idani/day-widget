@@ -4,6 +4,14 @@
 
 Thanks for helping! Day is small on purpose: plain Python, GTK 3, no build step.
 
+## Claiming an issue
+
+1. Pick an issue and comment on it. Ask to be assigned.
+2. The maintainer assigns you. Then it's yours.
+3. If nothing happens for 14 days (no pull request, no update), the issue is free again and someone else can take it.
+
+New here? Look for the `good first issue` label. Those are good first steps, like a new theme. Issues labelled `theme` are about themes.
+
 ## Get it running
 
 ```bash
@@ -36,7 +44,16 @@ xvfb-run -a python3 -m pytest -q          # everything, on a virtual screen
 python3 -m pytest -q tests/test_core.py   # just the data model, instantly
 ```
 
-Please add a test for any bug you fix or edge case you handle. CI runs the whole suite on Ubuntu 24.04 for every pull request.
+Please add a test for any bug you fix or edge case you handle.
+
+CI also checks the Python code with pyflakes. To run it yourself:
+
+```bash
+sudo apt install python3-pyflakes
+python3 -m pyflakes *.py tests/*.py
+```
+
+For every pull request, CI runs the whole suite on Ubuntu 22.04 and 24.04. It also installs Day on a fresh Ubuntu 24.04 and checks the shell scripts with `shellcheck`.
 
 ## Preview without touching your desktop
 
@@ -54,6 +71,10 @@ Views: `today`, `history`, `settings`. Also `DAY_WIDGET_SIZE=s|m|l`, `DAY_WIDGET
 1. Copy an entry in `THEMES` in `themes.py`, give it a new key, change the colours.
 2. Add the key to `ORDER`.
 3. `tests/test_pixel_and_themes.py` checks it has every colour it needs.
+
+## Pull requests
+
+When you open a pull request, GitHub fills in a short template ([.github/pull_request_template.md](.github/pull_request_template.md)). Fill in each part. Keep each pull request to one thing: a bug fix, a feature or a theme.
 
 ## Ground rules
 
