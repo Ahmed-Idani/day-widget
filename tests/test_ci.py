@@ -72,6 +72,21 @@ def test_fast_job_runs_test_files_that_exist():
         assert os.path.exists(os.path.join(ROOT, f)), f
 
 
+# Test files that need a real window; every other test file runs in the fast job.
+NEEDS_A_SCREEN = {"tests/test_ui_smoke.py", "tests/test_golden.py"}
+
+
+def test_every_test_file_runs_somewhere():
+    """A new test file must join the fast job (or this list), not be skipped by both."""
+    run = " ".join(s.get("run", "") for s in _workflow("ci.yml")["jobs"]["fast"]["steps"])
+    fast = set(re.findall(r"tests/test_\w+\.py", run))
+    every = {"tests/" + f for f in os.listdir(os.path.join(ROOT, "tests"))
+             if re.fullmatch(r"test_\w+\.py", f)}
+    assert every - NEEDS_A_SCREEN == fast, (
+        f"not in the fast job: {sorted(every - NEEDS_A_SCREEN - fast)}; "
+        f"listed but missing: {sorted(fast - every)}")
+
+
 @pytest.mark.parametrize("event", ["push", "workflow_call", "workflow_dispatch", "schedule"])
 def test_anything_but_a_pull_request_runs_everything(event):
     assert _needs_gui(event, "README.md\n") == "true"

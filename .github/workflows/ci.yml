@@ -32,7 +32,7 @@ jobs:
         run: |
           /usr/bin/python3 -m pytest -q -p no:cacheprovider tests/test_core.py \
             tests/test_pixel_and_themes.py tests/test_nightshift.py tests/test_site.py \
-            tests/test_release.py tests/test_ci.py
+            tests/test_release.py tests/test_ci.py tests/test_look.py tests/test_scenes.py
 
   # Decides if the slow jobs below are needed. Only a docs-only pull request skips them.
   changes:
