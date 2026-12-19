@@ -606,7 +606,7 @@ class DayWindow(Gtk.ApplicationWindow):
 
         self.apply_settings()
 
-        pos = store.data.get("pos")
+        pos = store.position
         if pos and self._on_screen(*pos):
             self.move(*pos)
         else:
@@ -888,10 +888,7 @@ class DayWindow(Gtk.ApplicationWindow):
 
     def _save_pos(self):
         self._save_pos_id = None
-        pos = list(self.get_position())
-        if pos != self.store.data.get("pos"):
-            self.store.data["pos"] = pos
-            self.store.save()
+        self.store.set_position(*self.get_position())
         return False
 
     def _midnight_check(self):
