@@ -9,6 +9,7 @@ pytest.importorskip("gi")
 pytest.importorskip("cairo")
 import nightshift as ns  # noqa: E402
 import themes  # noqa: E402
+from look import look_from_settings  # noqa: E402
 
 
 class Card:
@@ -21,7 +22,8 @@ class Card:
 
 @pytest.fixture
 def scene():
-    return ns.NightScene(Card(), lambda: 150, lambda: ({}, 3, True))
+    look = look_from_settings({"theme": "nightshift"})
+    return ns.NightScene(Card(), lambda: 150, lambda: look)
 
 
 @pytest.mark.parametrize("done, total, expected", [
