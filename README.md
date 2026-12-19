@@ -7,16 +7,15 @@ A small, good-looking widget for your Ubuntu desktop that shows **what you have 
 </p>
 
 <p align="center">
-  <img src="docs/desert.png" width="31%" alt="Deep Desert theme (default)">
-  <img src="docs/frosted.png" width="31%" alt="Frosted theme">
-  <img src="docs/midnight.png" width="31%" alt="Midnight theme">
+  <img src="docs/desert.png" width="40%" alt="Deep Desert theme (default)">
+  <img src="docs/nightshift.png" width="40%" alt="Night Shift theme">
 </p>
 
 - **Today's tasks, stacked by priority.** `!!!` high, `!!` medium, `!` low.
 - **Nothing gets lost, nothing rots.** Whatever you don't finish moves to tomorrow and shows how long it's been rolling (*↪ 3rd day*). After 3 days it turns orange with a one-click **let go**: do it or drop it (it stays in History).
 - **Progress ring + streak.** The ring fills as you tick tasks; finish every task several days in a row to build a streak.
 - **History.** Every past day, with what you did and what moved on.
-- **A Dune-inspired desert.** The default theme, **Deep Desert**, is pixel art straight out of the dune sea: two moons, drifting sand, and a sandworm that breaches every time you finish a task. Frosted (light) and Midnight (dark) are there for a calmer desktop.
+- **A Dune-inspired desert.** The default theme, **Deep Desert**, is pixel art straight out of the dune sea: two moons, drifting sand, and a sandworm that breaches every time you finish a task.
 - **A robot on the night shift.** In **Night Shift**, the second pixel-art theme, a small robot called Cron minds the server room and cheers when you finish a task.
 - **Lives on the desktop.** It stays behind your windows, remembers where you put it and starts when you log in.
 - No account, no cloud, no tracking. Your tasks are one JSON file on your computer.
@@ -51,16 +50,16 @@ Works on **Ubuntu 22.04 / 24.04** and other GNOME desktops (Debian, Fedora, Arch
 ### Settings
 
 <p align="center">
-  <img src="docs/settings.png" width="40%" alt="Settings">
   <img src="docs/desert-settings.png" width="40%" alt="Settings in Deep Desert">
+  <img src="docs/nightshift-settings.png" width="40%" alt="Settings in Night Shift">
 </p>
 
 | Setting | Choices | Default |
 |---|---|---|
-| Theme | Desert · Frosted · Midnight · Robot | Desert |
+| Theme | Desert · Robot | Desert |
 | Size | S · M · L | M |
 | Animations | On · Off (also stops the pixel-art scenes, for a quieter desktop) | On |
-| Pixels | 2 · 3 · 4 (how chunky the pixel-art themes are) | 3 |
+| Pixels | 2 · 3 · 4 (how chunky the pixel art is) | 3 |
 | Time zone | System, or one of the common zones. It decides when "today" starts. | System |
 
 ### Deep Desert, a Dune-inspired theme

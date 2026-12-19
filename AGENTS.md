@@ -4,7 +4,7 @@ Context for AI coding agents (Claude Code, Codex, Cursor, Copilot…) and the hu
 
 ## What Day is
 
-A desktop widget for today's tasks, Ubuntu/GNOME first. Tasks are stacked by priority (`!!!` `!!` `!`), unfinished ones roll over to tomorrow, and there's a streak, a progress ring and a history of every day. The default theme, **Deep Desert**, is a Dune-inspired, animated pixel-art desert: a sandworm breaches when you finish a task. Frosted and Midnight are calmer alternatives.
+A desktop widget for today's tasks, Ubuntu/GNOME first. Tasks are stacked by priority (`!!!` `!!` `!`), unfinished ones roll over to tomorrow, and there's a streak, a progress ring and a history of every day. The default theme, **Deep Desert**, is a Dune-inspired, animated pixel-art desert: a sandworm breaches when you finish a task. **Night Shift** is the second pixel-art theme: a small robot minds a server room. Every theme is pixel art.
 
 Python 3 + GTK 3 (PyGObject) + cairo. No pip dependencies, no build step. User data: one JSON file at `~/.local/share/day-widget/data.json`.
 
@@ -13,7 +13,7 @@ Python 3 + GTK 3 (PyGObject) + cairo. No pip dependencies, no build step. User d
 | File | What's in it | Rule |
 |---|---|---|
 | `day_core.py` | `Store`: days, tasks, carry-over, streak, history counts, settings, atomic saving | **No GTK imports.** Pure logic, fully unit-tested. Put logic here, not in the UI. |
-| `themes.py` | `THEMES` dict + CSS built from it | Every theme needs the same keys as `frosted` (a test checks). |
+| `themes.py` | `THEMES` dict + CSS built from it | Every theme is a pixel scene and needs the same keys as `desert` (a test checks). |
 | `pixel.py` | 5×7 pixel font, stepped shapes, dunes, worm path | Cairo only, no GTK. |
 | `nightshift.py` | The Night Shift scene: Cron the robot, his rack, the city | Cairo and GLib only, no GTK. |
 | `day_widget.py` | GTK window, today / history / settings pages, `DesertScene` animation | Thin UI over `Store`. |

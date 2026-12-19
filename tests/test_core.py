@@ -594,8 +594,8 @@ def test_settings_not_a_dict(path):
 
 
 def test_old_top_level_theme_is_migrated(path):
-    write(path, {"days": {}, "theme": "midnight"})
-    assert Store(path).settings["theme"] == "midnight"
+    write(path, {"days": {}, "theme": "nightshift"})
+    assert Store(path).settings["theme"] == "nightshift"
 
 
 def test_clean_settings_keeps_valid_values():

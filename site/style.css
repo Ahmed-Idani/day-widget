@@ -232,7 +232,8 @@ details[open] summary { margin-bottom: 8px; }
 /* themes */
 .gallery {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 410px));
+  justify-content: center;
   gap: 22px;
   align-items: start;
 }
@@ -255,9 +256,6 @@ details[open] summary { margin-bottom: 8px; }
 .footer p { margin: 0 0 8px; }
 
 /* ── smaller screens ── */
-@media (max-width: 900px) {
-  .gallery { grid-template-columns: repeat(2, 1fr); }
-}
 @media (max-width: 760px) {
   .hero { padding: 36px 0 64px; }
   .hero-grid { grid-template-columns: 1fr; gap: 28px; }
