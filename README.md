@@ -34,6 +34,9 @@ Works on **Ubuntu 22.04 / 24.04** and other GNOME desktops (Debian, Fedora, Arch
 
 ## Use it
 
+The full [user guide](docs/guide.md) covers everything, including updates, privacy and troubleshooting.
+
+
 | To… | Do this |
 |---|---|
 | See it | Minimise your windows (<kbd>Super</kbd>+<kbd>D</kbd>). It sits on the desktop, behind your apps. |
