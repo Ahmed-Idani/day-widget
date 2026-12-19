@@ -62,7 +62,9 @@ DAY_WIDGET_DATA=/tmp/x.json DAY_WIDGET_THEME=desert DAY_WIDGET_EVENT=worm \
   xvfb-run -a python3 day_widget.py --snapshot /tmp/x.png today
 ```
 
-Views: `today`, `history`, `settings`. Also `DAY_WIDGET_SIZE=s|m|l` and `DAY_WIDGET_PIXEL=2|3|4`. If you change how something looks, include a before/after snapshot in your pull request.
+Views: `today`, `history`, `settings`. Also `DAY_WIDGET_SIZE=s|m|l`, `DAY_WIDGET_PIXEL=2|3|4` and `DAY_WIDGET_TODAY=YYYY-MM-DD` (pins the date). If you change how something looks, include a before/after snapshot in your pull request.
+
+`tests/test_golden.py` checks that both themes still look like the reference images in `tests/golden/`. If your PR changes the look on purpose, regenerate them on Ubuntu 24.04 (the reference system; elsewhere these tests are skipped) with `DAY_WIDGET_UPDATE_GOLDEN=1 xvfb-run -a python3 -m pytest -q tests/test_golden.py` and show before/after.
 
 ## Adding a theme
 

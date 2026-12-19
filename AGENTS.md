@@ -19,7 +19,7 @@ Python 3 + GTK 3 (PyGObject) + cairo. No pip dependencies, no build step. User d
 | `day_widget.py` | GTK window, today / history / settings pages, `DesertScene` animation | Thin UI over `Store`. |
 | `install.sh` | One-command installer (`curl … \| bash`), `--uninstall`, `--purge` | Must pass `shellcheck`. Never run as root. |
 | `site/` | Install page (static HTML/CSS/JS), built by `site/build.sh`, published by `pages.yml` | Nothing loaded from other sites. Commands must match the README (a test checks). |
-| `tests/` | `test_core.py`, `test_pixel_and_themes.py` (no screen), `test_ui_smoke.py` (real widget on Xvfb), `hover_probe.py` | |
+| `tests/` | `test_core.py`, `test_pixel_and_themes.py` (no screen), `test_ui_smoke.py` (real widget on Xvfb), `test_golden.py` + `golden/` (reference images), `hover_probe.py` | |
 
 ## Run and test
 
@@ -33,7 +33,9 @@ DAY_WIDGET_DATA=/tmp/x.json DAY_WIDGET_THEME=desert \
   xvfb-run -a python3 day_widget.py --snapshot /tmp/x.png today   # render to PNG
 ```
 
-`--snapshot` views: `today`, `history`, `settings`. Env overrides: `DAY_WIDGET_THEME`, `DAY_WIDGET_SIZE=s|m|l`, `DAY_WIDGET_PIXEL=2|3|4`, `DAY_WIDGET_EVENT=worm|done`. **Look at the PNG** after any visual change; a passing test doesn't mean it looks right.
+`--snapshot` views: `today`, `history`, `settings`. Env overrides: `DAY_WIDGET_THEME`, `DAY_WIDGET_SIZE=s|m|l`, `DAY_WIDGET_PIXEL=2|3|4`, `DAY_WIDGET_EVENT=worm|done`, `DAY_WIDGET_TODAY=YYYY-MM-DD` (pins the date). **Look at the PNG** after any visual change; a passing test doesn't mean it looks right.
+
+`tests/test_golden.py` compares every theme and view with the reference images in `tests/golden/`. If your PR changes the look on purpose, regenerate them on Ubuntu 24.04 (the reference system; elsewhere these tests are skipped) with `DAY_WIDGET_UPDATE_GOLDEN=1 xvfb-run -a python3 -m pytest -q tests/test_golden.py` and show before/after.
 
 Always set `DAY_WIDGET_DATA` to a temp file when experimenting: never touch the user's real data.
 

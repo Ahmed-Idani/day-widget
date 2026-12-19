@@ -1172,7 +1172,7 @@ class DayWindow(Gtk.ApplicationWindow):
         ring = Ring(20)
         ring.set(done / kept if kept else 0.0, "", animate=False)
         head.pack_start(ring, False, False, 0)
-        head.pack_start(label(nice_day(key), "dayname"), True, True, 0)
+        head.pack_start(label(nice_day(key, self.store.clock()), "dayname"), True, True, 0)
         arrow = label("▾" if open_ else "▸", "daycount")
         head.pack_end(arrow, False, False, 0)
         count = f"{done}/{kept}" if kept else ""
@@ -1211,15 +1211,16 @@ class DayWindow(Gtk.ApplicationWindow):
 
 
 class DayApp(Gtk.Application):
-    def __init__(self, unique=True):
+    def __init__(self, unique=True, clock=None):
         super().__init__(application_id="io.github.ahmed_idani.DayWidget",
                          flags=Gio.ApplicationFlags.FLAGS_NONE if unique
                          else Gio.ApplicationFlags.NON_UNIQUE)
         self.win = None
+        self.clock = clock          # today's date; None = the real one
 
     def do_activate(self):
         if self.win is None:
-            self.win = DayWindow(self, Store(DATA_PATH))
+            self.win = DayWindow(self, Store(DATA_PATH, clock=self.clock))
             self.win.show_all()
             self.win.apply_settings()
             self.win.refresh(animate=True)
@@ -1240,10 +1241,15 @@ def snapshot(path, view="today", theme=None, event=None, delay=900):
     """Render the widget over a wallpaper-like backdrop to a PNG (previews, tests).
 
     event: "worm" or "done" fires that animation, then shoots mid-way.
+    DAY_WIDGET_TODAY=YYYY-MM-DD pins the date, so the picture is the same every day.
     """
     global SNAPSHOT
     SNAPSHOT = True
-    app = DayApp(unique=False)
+    clock = None
+    if os.environ.get("DAY_WIDGET_TODAY"):
+        today = dt.date.fromisoformat(os.environ["DAY_WIDGET_TODAY"])
+        clock = lambda: today      # noqa: E731
+    app = DayApp(unique=False, clock=clock)
 
     def go(_a):
         app.do_activate()
@@ -1290,6 +1296,7 @@ USAGE = """usage: day_widget.py [--version] [--snapshot OUT.png [today|history|s
 
 Env: DAY_WIDGET_DATA=path/to/data.json  DAY_WIDGET_THEME=desert|nightshift
      DAY_WIDGET_SIZE=s|m|l  DAY_WIDGET_PIXEL=2|3|4  DAY_WIDGET_EVENT=worm|done
+     DAY_WIDGET_TODAY=YYYY-MM-DD
      (these override the saved settings in snapshots only)"""
 
 if __name__ == "__main__":
