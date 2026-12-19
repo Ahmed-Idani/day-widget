@@ -42,7 +42,7 @@ def png_size(path):
     return struct.unpack(">II", head[16:24])
 
 
-def snapshot(tmp_path, data, view, theme="frosted", event=None):
+def snapshot(tmp_path, data, view, theme="desert", event=None):
     data_file = tmp_path / "data.json"
     data_file.write_text(json.dumps(data), encoding="utf-8")
     out = tmp_path / f"{view}.png"
@@ -54,7 +54,7 @@ def snapshot(tmp_path, data, view, theme="frosted", event=None):
     return out
 
 
-@pytest.mark.parametrize("theme", ["frosted", "midnight", "desert", "nightshift"])
+@pytest.mark.parametrize("theme", ["desert", "nightshift"])
 @pytest.mark.parametrize("view", ["today", "history", "settings"])
 @pytest.mark.parametrize("data", [
     {"days": {}},
@@ -89,6 +89,21 @@ def test_scene_animations_render(tmp_path, event, theme):
     assert png_size(out)[0] > 300
 
 
+@pytest.mark.parametrize("gone", ["frosted", "midnight"])
+@pytest.mark.parametrize("view", ["today", "history", "settings"])
+def test_saved_removed_theme_still_opens(tmp_path, gone, view):
+    """A data.json saved while Frosted or Midnight existed must keep working."""
+    data_file = tmp_path / "data.json"
+    data_file.write_text(json.dumps({"days": {}, "settings": {"theme": gone}}), encoding="utf-8")
+    out = tmp_path / "x.png"
+    env = {k: v for k, v in os.environ.items() if k != "DAY_WIDGET_THEME"}
+    env["DAY_WIDGET_DATA"] = str(data_file)
+    subprocess.run([sys.executable, APP, "--snapshot", str(out), view],
+                   check=True, timeout=30, env=env, capture_output=True)
+    assert png_size(out)[0] > 300
+    assert json.loads(data_file.read_text())["settings"]["theme"] == gone   # not rewritten
+
+
 def test_unknown_theme_falls_back(tmp_path):
     out = snapshot(tmp_path, {"days": {}, "theme": "nope"}, "today", "nope")
     assert out.exists()
@@ -113,7 +128,7 @@ def test_settings_file_from_the_future_still_opens(tmp_path):
 
 @pytest.mark.skipif(not shutil.which("xdotool") or not os.environ.get("DISPLAY"),
                     reason="needs xdotool and an X display")
-@pytest.mark.parametrize("theme", ["frosted", "desert", "nightshift"])
+@pytest.mark.parametrize("theme", ["desert", "nightshift"])
 def test_no_hover_flicker_anywhere_on_a_row(tmp_path, theme):
     """Resting the mouse on any part of a task must not loop enter/leave events
     (that made the cursor twitch: the × appeared/disappeared under it)."""

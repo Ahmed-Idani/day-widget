@@ -1,8 +1,8 @@
 """Colour themes. Each one is a palette plus the CSS built from it.
 
-Adding a theme: copy an entry, change the colours, give it a new key.
-Set "pixel": True to get the pixel-art drawing, and "scene" to pick what is
-drawn behind it ("desert" or "nightshift").
+Every theme is pixel art. Adding one: copy an entry, change the colours, give
+it a new key, and set "scene" to pick what is drawn behind it ("desert" or
+"nightshift").
 """
 
 
@@ -16,42 +16,9 @@ def css_rgba(c, a=1.0):
 
 
 THEMES = {
-    "frosted": {
-        "name": "Frosted",
-        "short": "Frosted",
-        "pixel": False,
-        "card": (rgb("#F8F8FA"), 0.84),
-        "border": (rgb("#FFFFFF"), 0.55),
-        "text": rgb("#1C1C1E"),
-        "muted": rgb("#3C3C43"),
-        "accent": rgb("#E95420"),
-        "done": rgb("#34C759"),
-        "track": (rgb("#3C3C43"), 0.10),
-        "line": (rgb("#3C3C43"), 0.10),
-        "prio": {1: rgb("#E95420"), 2: rgb("#F2A33A"), 3: rgb("#8E8E93")},
-        "font": '"Ubuntu Sans", "Ubuntu", "Cantarell", sans-serif',
-        "swatch": rgb("#F2F2F5"),
-    },
-    "midnight": {
-        "name": "Midnight",
-        "short": "Midnight",
-        "pixel": False,
-        "card": (rgb("#1C1C1E"), 0.86),
-        "border": (rgb("#FFFFFF"), 0.10),
-        "text": rgb("#F2F2F7"),
-        "muted": rgb("#EBEBF5"),
-        "accent": rgb("#FF7A45"),
-        "done": rgb("#30D158"),
-        "track": (rgb("#FFFFFF"), 0.12),
-        "line": (rgb("#FFFFFF"), 0.08),
-        "prio": {1: rgb("#FF7A45"), 2: rgb("#FFC145"), 3: rgb("#8E8E93")},
-        "font": '"Ubuntu Sans", "Ubuntu", "Cantarell", sans-serif',
-        "swatch": rgb("#2C2C2E"),
-    },
     "desert": {
         "name": "Deep Desert",
         "short": "Desert",
-        "pixel": True,
         "card": (rgb("#1A100A"), 0.0),          # the scene paints the card itself
         "border": (rgb("#000000"), 0.0),
         "text": rgb("#EAD7AE"),
@@ -81,7 +48,6 @@ THEMES = {
     "nightshift": {
         "name": "Night Shift",
         "short": "Robot",
-        "pixel": True,
         "card": (rgb("#0C1122"), 0.0),          # the scene paints the card itself
         "border": (rgb("#000000"), 0.0),
         "text": rgb("#DDE6F7"),
@@ -120,7 +86,7 @@ THEMES = {
     },
 }
 
-ORDER = ["desert", "frosted", "midnight", "nightshift"]
+ORDER = ["desert", "nightshift"]
 DEFAULT = "desert"
 
 
@@ -135,14 +101,13 @@ def css(key):
     border, ba = t["border"]
     line, la = t["line"]
     acc = css_rgba(t["accent"])
-    pixel = t["pixel"]
-    on_acc = css_rgba(t["ground"]) if pixel else "#ffffff"
+    on_acc = css_rgba(t["ground"])
     return f"""
 * {{ font-family: {t["font"]}; }}
 .card {{
   background-color: {css_rgba(card, a)};
   border: 1px solid {css_rgba(border, ba)};
-  border-radius: {0 if pixel else 28}px;
+  border-radius: 0;
 }}
 .card label {{ color: {css_rgba(t["text"])}; }}
 .card .weekday {{ color: {acc}; }}
@@ -163,7 +128,7 @@ def css(key):
 .card button.chip, .card combobox button {{
   background-color: {css_rgba(line, 0.06)};
   border: 1px solid {css_rgba(line, 0.16)};
-  border-radius: {0 if pixel else 9}px;
+  border-radius: 0;
 }}
 .card button.chip:hover {{ background-color: {css_rgba(line, 0.14)}; }}
 .card button.chip label, .card combobox button label {{ color: {css_rgba(t["text"])}; }}

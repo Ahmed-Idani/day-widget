@@ -3,7 +3,7 @@
 
 Today's tasks stacked by priority, unfinished tasks carried over to the
 next day, a progress ring, a streak of finished days, a history view,
-and four themes: Frosted, Midnight and the pixel-art Deep Desert and Night Shift.
+and two pixel-art themes: Deep Desert and Night Shift.
 
 Data: ~/.local/share/day-widget/data.json (override with DAY_WIDGET_DATA).
 Layout: day_core.py is the data model, themes.py the palettes, pixel.py the
@@ -22,8 +22,7 @@ os.environ.setdefault("GDK_BACKEND", "x11")
 import gi  # noqa: E402
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
-gi.require_version("PangoCairo", "1.0")
-from gi.repository import Gtk, Gdk, Gio, GLib, Pango, PangoCairo  # noqa: E402
+from gi.repository import Gtk, Gdk, Gio, GLib, Pango  # noqa: E402
 import cairo  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -44,7 +43,7 @@ SIZE_SCALE = {"s": 0.9, "m": 1.0, "l": 1.15}
 
 # Current look; DayWindow.apply_settings() updates these from the saved settings.
 T = themes.get(themes.DEFAULT)     # theme palette
-PX = 3                             # size of one "pixel" in the desert theme
+PX = 3                             # size of one art "pixel", in screen pixels
 SCALE = 1.0                        # text and ring size
 CARD_W = SIZE_W["m"]
 ANIM = True                        # animations on/off
@@ -57,8 +56,6 @@ def layout_css(k=1.0):
     return f"""
 window.day, window.day > box {{ background: transparent; }}
 .card {{ padding: {f(20)}px {f(20)}px {f(12)}px {f(20)}px; box-shadow: none; }}
-.weekday {{ font-size: {f(11)}px; font-weight: 700; letter-spacing: 1px; }}
-.bigdate {{ font-size: {f(25)}px; font-weight: 600; letter-spacing: -0.4px; }}
 .meta, .streak {{ font-size: {f(12)}px; }}
 .streak {{ font-weight: 600; }}
 list, list row, list row:hover, list row:selected, list row:focus {{
@@ -168,12 +165,11 @@ class PixelText(Gtk.DrawingArea):
 
 
 class Ring(Gtk.DrawingArea):
-    """Progress ring, animated. Smooth in Frosted/Midnight, blocky in Desert."""
+    """Progress ring made of pixel blocks, animated."""
 
-    def __init__(self, size, width, font="Ubuntu Sans Bold 10"):
+    def __init__(self, size):
         super().__init__()
         self.set_size_request(size, size)
-        self.width, self.font = width, font
         self.value = self.target = 0.0
         self.text = ""
         self.flash = 0.0
@@ -210,28 +206,7 @@ class Ring(Gtk.DrawingArea):
         full = self.target >= 0.999
         color = T["done"] if full else T["accent"]
         track, ta = T["track"]
-        if T["pixel"]:
-            self._draw_pixel(cr, W, H, v, color, track, ta)
-        else:
-            cx, cy = W / 2, H / 2
-            r = min(W, H) / 2 - self.width / 2 - 1
-            cr.set_line_width(self.width)
-            cr.set_line_cap(cairo.LINE_CAP_ROUND)
-            cr.set_source_rgba(*track, ta)
-            cr.arc(cx, cy, r, 0, 2 * math.pi)
-            cr.stroke()
-            if v > 0.002:
-                cr.set_source_rgb(*color)
-                cr.arc(cx, cy, r, -math.pi / 2, -math.pi / 2 + 2 * math.pi * v)
-                cr.stroke()
-            if self.text:
-                lay = PangoCairo.create_layout(cr)
-                lay.set_font_description(Pango.FontDescription(self.font))
-                lay.set_text(self.text, -1)
-                tw, th = lay.get_pixel_size()
-                cr.set_source_rgb(*T["text"])
-                cr.move_to(cx - tw / 2, cy - th / 2)
-                PangoCairo.show_layout(cr, lay)
+        self._draw_pixel(cr, W, H, v, color, track, ta)
         return False
 
     def _draw_pixel(self, cr, W, H, v, color, track, ta):
@@ -262,7 +237,7 @@ class Ring(Gtk.DrawingArea):
 
 
 class Check(Gtk.DrawingArea):
-    """Round checkbox (or a pixel box in Desert), tinted by priority."""
+    """Pixel checkbox, tinted by priority."""
 
     def __init__(self, prio, done, on_toggle, size=22):
         super().__init__()
@@ -285,50 +260,26 @@ class Check(Gtk.DrawingArea):
     def _draw(self, w, cr):
         W, H = w.get_allocated_width(), w.get_allocated_height()
         color = T["prio"][self.prio]
-        if T["pixel"]:
-            s = 2
-            n = 8                                   # box is 8×8 pixels
-            x0, y0 = (W - n * s) // 2, (H - n * s) // 2
-            cr.set_source_rgba(*color, 1)
-            if self.done:
-                pixel.stepped_rect(cr, x0, y0, n * s, n * s, s, steps=1)
-                cr.fill()
-                cr.set_source_rgba(*T["ground"], 1)
-                for c, r in ((1, 4), (2, 5), (3, 6), (4, 5), (5, 4), (6, 3), (6, 2)):
-                    cr.rectangle(x0 + c * s, y0 + (r - 1) * s, s, s)
-                cr.fill()
-            else:
-                for i in range(1, n - 1):
-                    for (c, r) in ((i, 0), (i, n - 1), (0, i), (n - 1, i)):
-                        cr.rectangle(x0 + c * s, y0 + r * s, s, s)
-                cr.fill()
-                if self.hover:
-                    cr.set_source_rgba(*color, 0.35)
-                    cr.rectangle(x0 + 2 * s, y0 + 2 * s, (n - 4) * s, (n - 4) * s)
-                    cr.fill()
-            return False
-        cx, cy, r = W / 2, H / 2, min(W, H) / 2 - 1.5
+        s = 2
+        n = 8                                   # box is 8×8 pixels
+        x0, y0 = (W - n * s) // 2, (H - n * s) // 2
+        cr.set_source_rgba(*color, 1)
         if self.done:
-            cr.set_source_rgb(*color)
-            cr.arc(cx, cy, r + 0.8, 0, 2 * math.pi)
+            pixel.stepped_rect(cr, x0, y0, n * s, n * s, s, steps=1)
             cr.fill()
-            cr.set_source_rgb(1, 1, 1)
-            cr.set_line_width(2)
-            cr.set_line_cap(cairo.LINE_CAP_ROUND)
-            cr.set_line_join(cairo.LINE_JOIN_ROUND)
-            cr.move_to(cx - r * 0.42, cy + r * 0.02)
-            cr.line_to(cx - r * 0.10, cy + r * 0.34)
-            cr.line_to(cx + r * 0.46, cy - r * 0.32)
-            cr.stroke()
+            cr.set_source_rgba(*T["ground"], 1)
+            for c, r in ((1, 4), (2, 5), (3, 6), (4, 5), (5, 4), (6, 3), (6, 2)):
+                cr.rectangle(x0 + c * s, y0 + (r - 1) * s, s, s)
+            cr.fill()
         else:
+            for i in range(1, n - 1):
+                for (c, r) in ((i, 0), (i, n - 1), (0, i), (n - 1, i)):
+                    cr.rectangle(x0 + c * s, y0 + r * s, s, s)
+            cr.fill()
             if self.hover:
-                cr.set_source_rgba(*color, 0.16)
-                cr.arc(cx, cy, r, 0, 2 * math.pi)
+                cr.set_source_rgba(*color, 0.35)
+                cr.rectangle(x0 + 2 * s, y0 + 2 * s, (n - 4) * s, (n - 4) * s)
                 cr.fill()
-            cr.set_source_rgba(*color, 0.95)
-            cr.set_line_width(1.6)
-            cr.arc(cx, cy, r, 0, 2 * math.pi)
-            cr.stroke()
         return False
 
 
@@ -686,21 +637,13 @@ class DayWindow(Gtk.ApplicationWindow):
         self.stack.add_named(self._build_settings(), "settings")
         self.stack.show_all()
 
-        pix = T["pixel"]
-        for a, b in ((self.weekday, self.px_weekday), (self.bigdate, self.px_bigdate),
-                     (self.hist_kicker, self.px_hist_kicker),
-                     (self.hist_title, self.px_hist_title),
-                     (self.set_kicker, self.px_set_kicker), (self.set_title, self.px_set_title)):
-            a.set_visible(not pix)
-            b.set_visible(pix)
         for scene in self.scenes.values():
             scene.stop()
-        if pix:
-            self.scene = self.scenes[T["scene"]]
-            if ANIM:
-                self.scene.start()
-                if announce:
-                    self.scene.arrive()
+        self.scene = self.scenes[T["scene"]]
+        if ANIM:
+            self.scene.start()
+            if announce:
+                self.scene.arrive()
         self.refresh(animate=False)
         if page == "history":
             self.show_history()
@@ -735,32 +678,25 @@ class DayWindow(Gtk.ApplicationWindow):
             box.attach(b, i % per_row, i // per_row, 1, 1)
         return box
 
-    def _heading(self, kicker, title, kicker_label_attr, title_attr):
-        """Kicker + title, both as a normal label and as pixel text."""
+    def _heading(self, kicker, title):
+        """Kicker + title in pixel text."""
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
-        k, t = label(kicker.upper(), "weekday"), label(title, "bigdate")
         pk, pt = PixelText(2, "accent"), PixelText(3, "text")
         pk.set_text(kicker)
         pt.set_text(title)
         pt.set_margin_top(4)
         pt.set_margin_bottom(3)
-        for wdg in (k, pk, t, pt):
-            wdg.set_no_show_all(True)
-            box.pack_start(wdg, False, False, 0)
-        setattr(self, kicker_label_attr, k)
-        setattr(self, "px_" + kicker_label_attr, pk)
-        setattr(self, title_attr, t)
-        setattr(self, "px_" + title_attr, pt)
+        box.pack_start(pk, False, False, 0)
+        box.pack_start(pt, False, False, 0)
         return box
 
     def _build_settings(self):
         st = self.store.settings
-        pix = T["pixel"]
         v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         head = Gtk.Box()
-        head.pack_start(self._heading("Preferences", "Settings", "set_kicker", "set_title"),
+        head.pack_start(self._heading("Preferences", "Settings"),
                         True, True, 0)
-        done = Gtk.Button(label="[ DONE ]" if pix else "Done")
+        done = Gtk.Button(label="[ DONE ]")
         done.get_style_context().add_class("link")
         done.set_valign(Gtk.Align.START)
         done.connect("clicked", lambda *_: self.stack.set_visible_child_name("today"))
@@ -771,7 +707,7 @@ class DayWindow(Gtk.ApplicationWindow):
         grip.connect("button-press-event", self._start_move)
         v.pack_start(grip, False, False, 0)
         self.set_gap = Gtk.Box()
-        self.set_gap.set_size_request(-1, T["gap"](PX) if pix else 12)
+        self.set_gap.set_size_request(-1, T["gap"](PX))
         v.pack_start(self.set_gap, False, False, 0)
 
         grid = Gtk.Grid(column_spacing=14, row_spacing=10)
@@ -780,8 +716,7 @@ class DayWindow(Gtk.ApplicationWindow):
                                   self.theme_key, "theme", per_row=2)),
             ("Size", self._chips([("s", "S"), ("m", "M"), ("l", "L")], st["size"], "size")),
             ("Animations", self._chips([(True, "On"), (False, "Off")], st["anim"], "anim")),
-            ("Pixels", self._chips([(2, "2"), (3, "3"), (4, "4")], st["pixel"], "pixel",
-                                   sensitive=pix)),
+            ("Pixels", self._chips([(2, "2"), (3, "3"), (4, "4")], st["pixel"], "pixel")),
             ("Time zone", self._tz_combo(st["tz"])),
         ]
         for i, (name, ctrl) in enumerate(rows):
@@ -796,7 +731,7 @@ class DayWindow(Gtk.ApplicationWindow):
         where = DATA_PATH.replace(home, "~", 1) if DATA_PATH.startswith(home) else DATA_PATH
         if SNAPSHOT:
             where = "~/.local/share/day-widget/data.json"
-        note = label(f"Pixels only change Desert and Robot.\nTasks are saved in {where}\n"
+        note = label(f"Tasks are saved in {where}\n"
                      f"Day {__version__}", "meta", "note")
         note.set_line_wrap(True)
         note.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
@@ -822,8 +757,7 @@ class DayWindow(Gtk.ApplicationWindow):
         return combo
 
     def _draw_card_bg(self, w, cr):
-        if T["pixel"]:
-            self.scene.draw(cr)
+        self.scene.draw(cr)
         return False
 
     def _horizon(self):
@@ -849,24 +783,20 @@ class DayWindow(Gtk.ApplicationWindow):
 
         head = Gtk.Box(spacing=12)
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
-        self.weekday = label("", "weekday")
-        self.bigdate = label("", "bigdate")
         self.px_weekday = PixelText(2, "accent")
         self.px_bigdate = PixelText(3, "text")
         self.px_bigdate.set_margin_top(4)
         self.px_bigdate.set_margin_bottom(3)
-        for wdg in (self.weekday, self.bigdate, self.px_weekday, self.px_bigdate):
-            wdg.set_no_show_all(True)
         metas = Gtk.Box(spacing=8)
         self.meta = label("", "meta")
         self.streak = label("", "streak")
         metas.pack_start(self.meta, False, False, 0)
         metas.pack_start(self.streak, False, False, 0)
-        for wdg in (self.weekday, self.px_weekday, self.bigdate, self.px_bigdate):
+        for wdg in (self.px_weekday, self.px_bigdate):
             texts.pack_start(wdg, False, False, 0)
         texts.pack_start(metas, False, False, 2)
         head.pack_start(texts, True, True, 0)
-        self.ring = Ring(round(54 * SCALE), 6.5 * SCALE, f"Ubuntu Sans Bold {round(10 * SCALE)}")
+        self.ring = Ring(round(54 * SCALE))
         self.ring.set_valign(Gtk.Align.CENTER)
         head.pack_end(self.ring, False, False, 0)
 
@@ -877,7 +807,7 @@ class DayWindow(Gtk.ApplicationWindow):
         self.today_head = grip
         v.pack_start(grip, False, False, 0)
         self.today_gap = Gtk.Box()
-        self.today_gap.set_size_request(-1, T["gap"](PX) if T["pixel"] else 7)  # the scene's strip
+        self.today_gap.set_size_request(-1, T["gap"](PX))  # the scene's strip
         v.pack_start(self.today_gap, False, False, 0)
 
         self.list = Gtk.ListBox()
@@ -912,18 +842,17 @@ class DayWindow(Gtk.ApplicationWindow):
         add.pack_end(clickable(self.prio_pick, self._cycle_new_prio), False, False, 0)
         v.pack_start(add, False, False, 0)
 
-        pix = T["pixel"]
         foot = Gtk.Box(spacing=2)
         foot.get_style_context().add_class("footer")
-        self.hist_btn = Gtk.Button(label="[ HISTORY ]" if pix else "History")
+        self.hist_btn = Gtk.Button(label="[ HISTORY ]")
         self.hist_btn.get_style_context().add_class("link")
         self.hist_btn.connect("clicked", lambda *_: self.show_history())
         foot.pack_start(self.hist_btn, False, False, 0)
-        gear = Gtk.Button(label="[ SETTINGS ]" if pix else "Settings")
+        gear = Gtk.Button(label="[ SETTINGS ]")
         gear.get_style_context().add_class("link")
         gear.connect("clicked", lambda *_: self.stack.set_visible_child_name("settings"))
         foot.pack_end(gear, False, False, 0)
-        self.entry.set_placeholder_text("> new task_" if pix else "New task")
+        self.entry.set_placeholder_text("> new task_")
         v.pack_start(foot, False, False, 0)
         return v
 
@@ -994,9 +923,6 @@ class DayWindow(Gtk.ApplicationWindow):
         self.store.ensure_today()
         tasks = self.store.tasks
         now = self.store.clock()
-        pix = T["pixel"]
-        self.weekday.set_text(now.strftime("%A").upper())
-        self.bigdate.set_text(f"{now.day} {now:%B}")
         self.px_weekday.set_text(now.strftime("%A"))
         self.px_bigdate.set_text(f"{now.day} {now:%B}")
         done, total = self.store.progress()
@@ -1004,16 +930,15 @@ class DayWindow(Gtk.ApplicationWindow):
         self.scene.progress = (done, total)
         # While tasks are open the ring already says "2/5": no "3 left" next to it.
         if not tasks:
-            self.meta.set_text(T["fresh"] if pix else "A fresh day")
+            self.meta.set_text(T["fresh"])
         elif left == 0:
-            self.meta.set_text(T["all_done"] if pix else "All done ✓")
+            self.meta.set_text(T["all_done"])
         else:
             self.meta.set_text("")
         self.meta.set_visible(bool(self.meta.get_text()))
-        self.empty.set_text(T["empty"] if pix
-                            else "Nothing planned yet.\nWhat matters today?")
+        self.empty.set_text(T["empty"])
         s = self.store.streak()
-        self.streak.set_text((f"◆ {s} days" if pix else f"🔥 {s}-day streak") if s >= 2 else "")
+        self.streak.set_text(f"◆ {s} days" if s >= 2 else "")
         self.streak.set_visible(s >= 2)
         self.ring.set_visible(bool(tasks))
         self.ring.set(done / total if total else 0.0, f"{done}/{total}" if total else "",
@@ -1030,13 +955,9 @@ class DayWindow(Gtk.ApplicationWindow):
         self.resize(1, 1)
 
     def _task_done(self):
-        """Celebrate a finished task (the pixel themes make a show of it)."""
+        """Celebrate a finished task: the scene makes a show of it."""
         done, total = self.scene.progress = self.store.progress()
         if not ANIM:
-            return
-        if not T["pixel"]:
-            if total and done == total:
-                self.ring.pulse()
             return
         if total and done == total:
             self.scene.day_done()
@@ -1175,18 +1096,8 @@ class DayWindow(Gtk.ApplicationWindow):
         w, h = a.width + 16, a.height
         surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
         cr = cairo.Context(surf)
-        if T["pixel"]:
-            cr.set_source_rgba(*T["ground"], 0.96)
-            pixel.stepped_rect(cr, 0, 0, w, h, PX, steps=2)
-        else:
-            card, _a = T["card"]
-            cr.set_source_rgba(*card, 0.96)
-            rad = 10
-            cr.new_sub_path()
-            cr.arc(w - rad, rad, rad, -math.pi / 2, 0)
-            cr.arc(w - rad, h - rad, rad, 0, math.pi / 2)
-            cr.arc(rad, h - rad, rad, math.pi / 2, math.pi)
-            cr.arc(rad, rad, rad, math.pi, 3 * math.pi / 2)
+        cr.set_source_rgba(*T["ground"], 0.96)
+        pixel.stepped_rect(cr, 0, 0, w, h, PX, steps=2)
         cr.fill()
         cr.translate(8, 0)
         box.draw(cr)
@@ -1208,21 +1119,11 @@ class DayWindow(Gtk.ApplicationWindow):
     def _build_history(self):
         v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         head = Gtk.Box()
-        self.back_btn = Gtk.Button(label="[ < TODAY ]" if T["pixel"] else "‹ Today")
+        self.back_btn = Gtk.Button(label="[ < TODAY ]")
         self.back_btn.get_style_context().add_class("link")
         self.back_btn.connect("clicked", lambda *_: self.stack.set_visible_child_name("today"))
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
-        self.hist_kicker = label("LOOKING BACK", "weekday")
-        self.hist_title = label("History", "bigdate")
-        self.px_hist_kicker = PixelText(2, "accent")
-        self.px_hist_kicker.set_text("Looking back")
-        self.px_hist_title = PixelText(3, "text")
-        self.px_hist_title.set_text("History")
-        self.px_hist_title.set_margin_top(4)
-        self.px_hist_title.set_margin_bottom(3)
-        for wdg in (self.hist_kicker, self.px_hist_kicker, self.hist_title, self.px_hist_title):
-            wdg.set_no_show_all(True)
-            texts.pack_start(wdg, False, False, 0)
+        texts.pack_start(self._heading("Looking back", "History"), False, False, 0)
         self.hist_meta = label("", "meta")
         texts.pack_start(self.hist_meta, False, False, 2)
         head.pack_start(texts, True, True, 0)
@@ -1235,7 +1136,7 @@ class DayWindow(Gtk.ApplicationWindow):
         self.hist_head = grip
         v.pack_start(grip, False, False, 0)
         self.hist_gap = Gtk.Box()
-        self.hist_gap.set_size_request(-1, T["gap"](PX) if T["pixel"] else 7)
+        self.hist_gap.set_size_request(-1, T["gap"](PX))
         v.pack_start(self.hist_gap, False, False, 0)
 
         self.hist_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -1268,7 +1169,7 @@ class DayWindow(Gtk.ApplicationWindow):
         done, kept, moved = self.store.day_stats(tasks)
         head = Gtk.Box(spacing=10)
         head.get_style_context().add_class("dayhead")
-        ring = Ring(20, 3.2)
+        ring = Ring(20)
         ring.set(done / kept if kept else 0.0, "", animate=False)
         head.pack_start(ring, False, False, 0)
         head.pack_start(label(nice_day(key), "dayname"), True, True, 0)
@@ -1285,10 +1186,7 @@ class DayWindow(Gtk.ApplicationWindow):
         items.get_style_context().add_class("dayitems")
         for t in sorted(tasks, key=lambda t: (not t["done"], t["prio"])):
             row = Gtk.Box(spacing=8)
-            if T["pixel"]:
-                mark = "■" if t["done"] else "□"
-            else:
-                mark = "●" if t["done"] else "○"
+            mark = "■" if t["done"] else "□"
             dot = Gtk.Label(xalign=0.5)
             dot.set_markup(f'<span foreground="{hexc(T["prio"][t["prio"]])}" size="small">'
                            f'{mark}</span>')
@@ -1390,7 +1288,7 @@ def snapshot(path, view="today", theme=None, event=None, delay=900):
 
 USAGE = """usage: day_widget.py [--version] [--snapshot OUT.png [today|history|settings]]
 
-Env: DAY_WIDGET_DATA=path/to/data.json  DAY_WIDGET_THEME=frosted|midnight|desert|nightshift
+Env: DAY_WIDGET_DATA=path/to/data.json  DAY_WIDGET_THEME=desert|nightshift
      DAY_WIDGET_SIZE=s|m|l  DAY_WIDGET_PIXEL=2|3|4  DAY_WIDGET_EVENT=worm|done
      (these override the saved settings in snapshots only)"""
 

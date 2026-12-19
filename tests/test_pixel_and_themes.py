@@ -133,15 +133,21 @@ SCENE_COLOURS = {
 
 
 def test_themes_share_the_same_keys():
-    base = set(themes.THEMES["frosted"])
+    base = set(themes.THEMES[themes.DEFAULT])
     for key, t in themes.THEMES.items():
-        assert base <= set(t), key
+        assert t["scene"] in SCENE_COLOURS, key       # every theme is a pixel scene
+        common = base - set(SCENE_COLOURS[themes.THEMES[themes.DEFAULT]["scene"]])
+        assert common <= set(t), (key, common - set(t))
         assert set(t["prio"]) == {1, 2, 3}, key
-        if t["pixel"]:
-            for k in ("scene", "gap", "fresh", "all_done", "empty", "ground"):
-                assert k in t, (key, k)
-            for k in SCENE_COLOURS[t["scene"]]:
-                assert k in t, (key, k)
+        for k in SCENE_COLOURS[t["scene"]]:
+            assert k in t, (key, k)
+
+
+@pytest.mark.parametrize("gone", ["frosted", "midnight"])
+def test_removed_themes_fall_back_to_the_default(gone):
+    """Frosted and Midnight were removed; people who picked them get Deep Desert."""
+    assert gone not in themes.THEMES
+    assert themes.get(gone) is themes.THEMES[themes.DEFAULT]
 
 
 def test_order_lists_every_theme_once():
