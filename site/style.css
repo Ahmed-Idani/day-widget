@@ -1,0 +1,277 @@
+/* Install page for Day. Colours from the Deep Desert theme in themes.py. */
+
+:root {
+  --ground: #1A100A;
+  --grain: #2A1A10;
+  --dune-far: #6B3220;
+  --dune-near: #3A1C10;
+  --sand: #EAD7AE;
+  --muted: #BCA987;
+  --spice: #F08A24;
+  --blue: #4FA3FF;
+  --p1: #F2662A;
+  --p2: #F0B13A;
+  --p3: #9C8B72;
+  --code-bg: #110A06;
+  --mono: "Ubuntu Mono", "DejaVu Sans Mono", ui-monospace, Menlo, Consolas, monospace;
+  --sans: "Ubuntu Sans", "Ubuntu", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --step: 4px;
+  /* stepped "pixel" corners, like the widget's card */
+  --corners: polygon(
+    calc(var(--step) * 3) 0, calc(100% - var(--step) * 3) 0,
+    calc(100% - var(--step) * 3) var(--step), calc(100% - var(--step) * 2) var(--step),
+    calc(100% - var(--step) * 2) calc(var(--step) * 2), calc(100% - var(--step)) calc(var(--step) * 2),
+    calc(100% - var(--step)) calc(var(--step) * 3), 100% calc(var(--step) * 3),
+    100% calc(100% - var(--step) * 3), calc(100% - var(--step)) calc(100% - var(--step) * 3),
+    calc(100% - var(--step)) calc(100% - var(--step) * 2), calc(100% - var(--step) * 2) calc(100% - var(--step) * 2),
+    calc(100% - var(--step) * 2) calc(100% - var(--step)), calc(100% - var(--step) * 3) calc(100% - var(--step)),
+    calc(100% - var(--step) * 3) 100%, calc(var(--step) * 3) 100%,
+    calc(var(--step) * 3) calc(100% - var(--step)), calc(var(--step) * 2) calc(100% - var(--step)),
+    calc(var(--step) * 2) calc(100% - var(--step) * 2), var(--step) calc(100% - var(--step) * 2),
+    var(--step) calc(100% - var(--step) * 3), 0 calc(100% - var(--step) * 3),
+    0 calc(var(--step) * 3), var(--step) calc(var(--step) * 3),
+    var(--step) calc(var(--step) * 2), calc(var(--step) * 2) calc(var(--step) * 2),
+    calc(var(--step) * 2) var(--step), calc(var(--step) * 3) var(--step));
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--sand);
+  font: 17px/1.6 var(--sans);
+  -webkit-text-size-adjust: 100%;
+}
+
+a { color: var(--spice); text-underline-offset: 3px; }
+a:hover { color: var(--p2); }
+:focus-visible { outline: 2px solid var(--spice); outline-offset: 3px; }
+
+code, kbd, pre { font-family: var(--mono); }
+code { font-size: 0.95em; color: var(--sand); background: var(--grain); padding: 0.05em 0.3em; }
+pre code { background: none; padding: 0; }
+kbd {
+  font-size: 0.85em;
+  border: 1px solid var(--dune-far);
+  border-bottom-width: 2px;
+  padding: 0 0.35em;
+  background: var(--grain);
+}
+
+.wrap { width: min(1040px, 100% - 40px); margin-inline: auto; }
+.small { font-size: 0.88rem; color: var(--muted); }
+.js-only { display: none !important; }
+.js .js-only { display: revert !important; }
+
+.skip { position: absolute; left: -999px; top: 8px; z-index: 2; background: var(--spice); color: var(--ground); padding: 6px 12px; }
+.skip:focus { left: 8px; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+
+/* ── pixel text (drawn by app.js with the font from pixel.py) ── */
+.px { font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.08em; line-height: 1; }
+.px svg { display: block; shape-rendering: crispEdges; overflow: visible; }
+.px path { fill: currentColor; }
+.title svg { filter: drop-shadow(4px 4px 0 var(--dune-near)); }
+
+/* ── hero: a desert at dusk, drawn on a canvas ── */
+.hero {
+  position: relative;
+  overflow: hidden;
+  /* the sky bands of Deep Desert; shown until the canvas is drawn */
+  background: linear-gradient(#140B24 0 18%, #2A1236 18% 36%, #4B1A3A 36% 54%, #7E2D33 54% 70%, #B5502A 70% 82%, var(--ground) 82%);
+  padding: 56px 0 72px;
+}
+.sky { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+.hero-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 40px;
+  align-items: center;
+}
+.kicker { color: var(--spice); margin: 0 0 14px; }
+.title { color: var(--sand); margin: 0 0 22px; font-size: 5rem; }
+.lead { font-size: 1.3rem; line-height: 1.5; max-width: 30ch; margin: 0 0 26px; text-shadow: 0 2px 0 var(--ground); }
+.lead strong { color: #fff3d6; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin: 0 0 14px; }
+.hero .small { color: var(--sand); text-shadow: 0 1px 0 var(--ground); }
+.hero-shot { margin: 0; padding: 6px; background: var(--dune-near); clip-path: var(--corners); }
+.hero-shot img { display: block; width: 360px; height: auto; max-width: 100%; clip-path: var(--corners); }
+
+.button {
+  display: inline-block;
+  background: var(--spice);
+  color: var(--ground);
+  font: 700 1.05rem/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  padding: 16px 30px;
+  clip-path: var(--corners);
+}
+.button:hover { background: var(--p2); color: var(--ground); }
+.link-button, .copy {
+  font: 700 1rem/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--spice);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.hero .link-button { color: var(--sand); text-shadow: 0 1px 0 var(--ground); }
+.hero .link-button:hover { color: #fff3d6; }
+
+/* ── sections ── */
+main section { margin-top: 64px; }
+h2.px { color: var(--spice); margin: 0 0 22px; font-size: 2rem; }
+h3 { font: 700 1.05rem/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--sand); margin: 34px 0 10px; }
+p { margin: 0 0 14px; }
+
+.card {
+  background: var(--grain);
+  padding: 34px 38px 30px;
+  clip-path: var(--corners);
+}
+#install { margin-top: -40px; position: relative; }
+
+/* OS picker */
+.os-picker { margin: 0 0 18px; }
+.os-detected { margin: 0 0 10px; color: var(--muted); }
+.os-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.os-label { font-size: 0.9rem; color: var(--muted); margin-right: 4px; }
+.os-switch button {
+  font: 700 0.9rem/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--sand);
+  background: transparent;
+  border: 2px solid var(--dune-far);
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.os-switch button:hover { border-color: var(--spice); }
+.os-switch button[aria-pressed="true"] { background: var(--spice); border-color: var(--spice); color: var(--ground); }
+
+/* commands */
+.command {
+  display: flex;
+  align-items: stretch;
+  background: var(--code-bg);
+  border-left: 4px solid var(--spice);
+  margin: 0 0 12px;
+}
+.command pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 16px 18px;
+  overflow-x: auto;
+  font-size: 0.98rem;
+  line-height: 1.5;
+}
+.command .copy {
+  background: none;
+  border: 0;
+  border-left: 2px solid var(--grain);
+  padding: 0 18px;
+  cursor: pointer;
+}
+.command .copy:hover { color: var(--p2); }
+.command .copy.done { color: var(--blue); }
+.read-first pre {
+  background: var(--code-bg);
+  padding: 14px 18px;
+  overflow-x: auto;
+  margin: 0 0 6px;
+}
+
+.steps { counter-reset: step; list-style: none; padding: 0; margin: 0 0 18px; }
+.steps li { counter-increment: step; position: relative; padding-left: 40px; margin: 0 0 12px; }
+.steps li::before {
+  content: counter(step);
+  position: absolute; left: 0; top: 0.1em;
+  width: 26px; height: 26px;
+  display: grid; place-items: center;
+  font: 700 0.9rem/1 var(--mono);
+  background: var(--dune-far);
+  color: var(--sand);
+}
+
+details { border-top: 2px solid var(--dune-near); padding: 12px 0; }
+details:last-child { border-bottom: 2px solid var(--dune-near); }
+summary { cursor: pointer; font-weight: 700; }
+summary::marker { color: var(--spice); }
+details[open] summary { margin-bottom: 8px; }
+.read-first { border: 0; padding: 0; margin-top: 6px; }
+.read-first summary { color: var(--spice); font-weight: 400; }
+
+/* features */
+.features {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 22px 40px;
+}
+.features li { padding-left: 18px; border-left: 3px solid var(--dune-far); }
+.features strong { display: block; color: #fff3d6; }
+.p1, .p2, .p3 { font: 700 1em var(--mono); }
+.p1 { color: var(--p1); }
+.p2 { color: var(--p2); }
+.p3 { color: var(--p3); }
+
+/* themes */
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.gallery figure { margin: 0; }
+.gallery img { display: block; width: 100%; height: auto; }
+.gallery figcaption { font-size: 0.92rem; color: var(--muted); margin-top: 10px; }
+.gallery figcaption strong { color: var(--sand); }
+.badge {
+  font: 700 0.72rem/1 var(--mono);
+  text-transform: uppercase;
+  color: var(--ground);
+  background: var(--spice);
+  padding: 2px 6px;
+  vertical-align: 2px;
+}
+
+.faq details p { color: var(--sand); }
+
+.footer { margin-top: 72px; padding: 26px 0 40px; border-top: 2px solid var(--dune-near); }
+.footer p { margin: 0 0 8px; }
+
+/* ── smaller screens ── */
+@media (max-width: 900px) {
+  .gallery { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 760px) {
+  .hero { padding: 36px 0 64px; }
+  .hero-grid { grid-template-columns: 1fr; gap: 28px; }
+  .hero-shot { justify-self: center; }
+  .hero-shot img { width: 300px; }
+  .lead { font-size: 1.15rem; }
+  .features { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  body { font-size: 16px; }
+  .wrap { width: calc(100% - 24px); }
+  .card { padding: 26px 18px 22px; }
+  .command { flex-direction: column; }
+  .command pre { white-space: pre-wrap; word-break: break-all; }
+  .os-label { flex-basis: 100%; }
+  .command .copy { border-left: 0; border-top: 2px solid var(--grain); padding: 12px 18px; text-align: left; }
+}
