@@ -53,7 +53,19 @@ sudo apt install python3-pyflakes
 python3 -m pyflakes *.py tests/*.py
 ```
 
-For every pull request, CI runs the whole suite on Ubuntu 22.04 and 24.04. It also installs Day on a fresh Ubuntu 24.04 and checks the shell scripts with `shellcheck`.
+What CI runs:
+
+- **Always** (seconds): pyflakes, `shellcheck` on the shell scripts, and the tests that need no screen.
+- **When code changes** (anything but docs): the whole suite on Ubuntu 22.04 and 24.04 with the real widget on a virtual screen, and a fresh install on Ubuntu 24.04. A pull request that only changes docs (`*.md`, `docs/`, `site/`, issue templates) skips these; they show as skipped, not failed. `.github/needs-gui.sh` decides.
+- **On `main`, on a release and when started by hand**: everything, always.
+
+A new push to a pull request cancels its older run. The GUI tests run in parallel (`python3-pytest-xdist`), except the hover test, which moves the mouse and runs alone:
+
+```bash
+sudo apt install python3-pytest-xdist
+xvfb-run -a python3 -m pytest -q -n auto -k "not hover_flicker"
+xvfb-run -a python3 -m pytest -q -k hover_flicker
+```
 
 ## Preview without touching your desktop
 

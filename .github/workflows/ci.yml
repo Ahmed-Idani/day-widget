@@ -3,30 +3,84 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:      # run everything by hand
   workflow_call:          # the Release workflow runs exactly these checks first
 
+# A new push to a pull request cancels its older run: nobody needs its result.
+# Runs on main and releases get a group of their own, so they are never cancelled.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  # Seconds. Runs for every change: lint and every test that needs no screen.
+  fast:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages (no GTK, no X server)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            python3-pytest python3-pyflakes python3-gi python3-cairo python3-yaml shellcheck
+      - name: Lint the Python code
+        run: /usr/bin/python3 -m pyflakes *.py tests/*.py
+      - name: Lint the shell scripts
+        run: shellcheck install.sh site/build.sh .github/*.sh
+      - name: Tests that need no screen
+        run: |
+          /usr/bin/python3 -m pytest -q -p no:cacheprovider tests/test_core.py \
+            tests/test_pixel_and_themes.py tests/test_nightshift.py tests/test_site.py \
+            tests/test_release.py tests/test_ci.py
+
+  # Decides if the slow jobs below are needed. Only a docs-only pull request skips them.
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      gui: ${{ steps.diff.outputs.gui }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2          # a pull request checks out a merge commit: HEAD^1 is the base
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}   # under workflow_call this is the caller's event (push)
+        run: |
+          files="$(git diff --name-only HEAD^1 HEAD || echo "diff failed")"
+          echo "$files"
+          gui="$(echo "$files" | bash .github/needs-gui.sh "$EVENT")"
+          echo "gui=$gui" | tee -a "$GITHUB_OUTPUT"
+
+  # The real widget on a virtual screen. 22.04 stays: it has caught real
+  # differences (fonts, GTK) that 24.04 did not.
   test:
+    needs: changes
+    if: needs.changes.outputs.gui == 'true'
     strategy:
       matrix:
         os: [ubuntu-24.04, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: System packages
+        # Keeps recommended packages: they include icon and image loaders the widget draws with.
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq python3-gi python3-gi-cairo gir1.2-gtk-3.0 \
-            python3-pytest python3-pyflakes xvfb xdotool fonts-ubuntu shellcheck
-      - name: Lint the Python code
-        run: /usr/bin/python3 -m pyflakes *.py tests/*.py
-      - name: Tests (with the real widget on a virtual screen)
-        run: xvfb-run -a /usr/bin/python3 -m pytest -q
-      - name: Lint the installer
-        run: shellcheck install.sh site/build.sh
+            python3-pytest python3-pytest-xdist xvfb xdotool fonts-ubuntu
+      - name: Tests, in parallel (with the real widget on a virtual screen)
+        run: xvfb-run -a /usr/bin/python3 -m pytest -q -p no:cacheprovider -n auto -k "not hover_flicker"
+      - name: Hover test, alone (it moves the real mouse pointer)
+        run: xvfb-run -a /usr/bin/python3 -m pytest -q -p no:cacheprovider -k hover_flicker
 
   install:
+    needs: changes
+    if: needs.changes.outputs.gui == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     container: ubuntu:24.04
     steps:
       - uses: actions/checkout@v4
