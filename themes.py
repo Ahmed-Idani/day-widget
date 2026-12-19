@@ -1,8 +1,8 @@
 """Colour themes. Each one is a palette plus the CSS built from it.
 
 Every theme is pixel art. Adding one: copy an entry, change the colours, give
-it a new key, and set "scene" to pick what is drawn behind it ("desert" or
-"nightshift").
+it a new key, and set "scene" to pick what is drawn behind it: a name in
+scenes.SCENES ("desert" or "nightshift").
 """
 
 

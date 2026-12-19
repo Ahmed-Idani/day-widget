@@ -32,11 +32,13 @@ Only one copy runs at a time. If the installed widget is open, quit it first (`p
 | `themes.py` | Colour themes and the CSS built from them. |
 | `look.py` | The current look (theme, pixel size, size, animations) built from the settings. No GTK. |
 | `pixel.py` | Pixel-art helpers: 5×7 font, shapes, dunes, worm path. Cairo only. |
-| `nightshift.py` | The Night Shift scene: Cron the robot, his rack, the city. Cairo and GLib only. |
-| `day_widget.py` | The GTK 3 widget: window, today / history / settings pages, the desert scene. |
+| `scenes.py` | Which scene each theme can use (`SCENES`), and how a UI runs a scene. No GTK. |
+| `desert.py` | The Deep Desert scene: stars, moons, dunes, the sandworm. No GTK. |
+| `nightshift.py` | The Night Shift scene: Cron the robot, his rack, the city. No GTK. |
+| `day_widget.py` | The GTK 3 widget: window, today / history / settings pages, the scene timer. |
 | `install.sh` | One-command installer / uninstaller. |
 | `site/` | The install page on GitHub Pages. `bash site/build.sh /tmp/site` puts it together; `.github/workflows/pages.yml` publishes it. |
-| `tests/` | `test_core.py` and `test_pixel_and_themes.py` need no screen; `test_ui_smoke.py` starts the real widget. |
+| `tests/` | `test_core.py`, `test_pixel_and_themes.py`, `test_look.py` and `test_scenes.py` need no screen; `test_ui_smoke.py` starts the real widget. |
 
 ## Tests
 
@@ -71,7 +73,7 @@ Views: `today`, `history`, `settings`. Also `DAY_WIDGET_SIZE=s|m|l`, `DAY_WIDGET
 
 1. Copy an entry in `THEMES` in `themes.py`, give it a new key, change the colours.
 2. Add the key to `ORDER`.
-3. `tests/test_pixel_and_themes.py` checks it has every colour it needs.
+3. `tests/test_pixel_and_themes.py` checks it has every colour it needs, and `tests/test_scenes.py` that its `"scene"` is in `SCENES` (`scenes.py`). A brand-new scene is a new module plus one line in `SCENES`.
 
 ## Pull requests
 
