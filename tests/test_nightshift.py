@@ -1,27 +1,38 @@
-"""Tests for the Night Shift robot (needs the GTK bindings' GLib, no display)."""
+"""Tests for the Night Shift robot (no GTK, no display)."""
 import os
 import sys
 
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-pytest.importorskip("gi")
-pytest.importorskip("cairo")
 import nightshift as ns  # noqa: E402
 import themes  # noqa: E402
+from look import look_from_settings  # noqa: E402
 
 
-class Card:
-    def get_allocated_width(self):
-        return 330
+class Host:
+    """What the UI gives a scene (see scenes.py)."""
+    _look = look_from_settings({"theme": "nightshift"})
 
-    def queue_draw(self):
-        pass
+    def look(self):
+        return self._look
+
+    def size(self):
+        return 330, 400
+
+    def horizon(self):
+        return 150
+
+    def ring_center(self):
+        return 280, 50
+
+    def now(self):
+        return 1000.0
 
 
 @pytest.fixture
 def scene():
-    return ns.NightScene(Card(), lambda: 150, lambda: ({}, 3, True))
+    return ns.NightScene(Host())
 
 
 @pytest.mark.parametrize("done, total, expected", [

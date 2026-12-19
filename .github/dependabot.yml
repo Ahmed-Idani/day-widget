@@ -1,0 +1,28 @@
+# Dependabot keeps what Day depends on up to date.
+# Security fixes come as soon as an advisory is published (repo setting).
+# The entries below add calm, weekly version updates on top.
+version: 2
+updates:
+  # The actions our workflows use (checkout, pages, …).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ["*"]          # one PR for all action bumps, not one each
+    commit-message:
+      prefix: "CI"
+
+  # Python packages in requirements.txt (PySide6, once the Qt UI lands).
+  # PySide6 is pinned on purpose: a new version can change how text renders,
+  # so its PR must regenerate the golden images on the reference system.
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "Deps"

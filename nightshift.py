@@ -2,22 +2,17 @@
 
 His rack has one lamp per task; finishing a task turns a lamp green. Cron looks
 around while there is work left, cheers when a task is done, and sleeps once the
-day is complete. Cairo and GLib only. Everything is drawn from rectangles on the
-pixel grid, so it works at every pixel size.
+day is complete. Cairo-style drawing only (see scenes.py for the calls a scene
+may use), no GTK, no GLib: the UI runs the frames. Everything is drawn from
+rectangles on the pixel grid, so it works at every pixel size.
 """
 import random
-
-from gi.repository import GLib
 
 import pixel
 
 CHEER_S, PARTY_S = 1.7, 3.4        # how long the robot celebrates, in seconds
 LAMPS = 8                          # the rack has room for this many
-
-
-def now_s():
-    return GLib.get_monotonic_time() / 1e6
-
+IDLE_MS, BUSY_MS = 250, 40         # frame interval while waiting / celebrating
 
 # ─────────────────────────── Cron, the robot ───────────────────────────
 
@@ -95,14 +90,15 @@ def lamp_count(done, total):
 class NightScene:
     """Draws the card background and runs the robot.
 
-    look() returns (theme, pixel size, animations on?). While nothing happens it only
-    redraws when the picture changes, about once a second.
+    While nothing happens it only redraws when the picture changes, about once
+    a second. The interface (host, start/stop, interval, tick, draw, events) is
+    in scenes.py.
     """
 
-    def __init__(self, card, horizon_fn, look):
-        self.card, self.horizon_fn, self.look = card, horizon_fn, look
+    def __init__(self, host):
+        self.host = host
         self.rng = random.Random(11)
-        self.t0 = now_s()
+        self.t0 = host.now()
         self.progress = (0, 0)
         self.stars = [(self.rng.random(), self.rng.random(), self.rng.randrange(5))
                       for _ in range(30)]
@@ -115,76 +111,62 @@ class NightScene:
         self.cheer_from = self.party_from = -99.0
         self.confetti = []                     # [x, y, vx, vy, colour index]
         self.active = False
-        self._timer = None
         self._fast = False
-        self._last = now_s()
+        self._last = host.now()
         self._shown = None
 
     def start(self):
         self.active = True
-        if self._timer is None:
-            self._timer = GLib.timeout_add(250, self._tick)
 
     def stop(self):
         self.active = False
-        if self._timer is not None:
-            GLib.source_remove(self._timer)
-            self._timer = None
+
+    def interval(self):
+        if not self.active:
+            return None
+        return BUSY_MS if self._fast else IDLE_MS
 
     # events
     def arrive(self):
-        self.cheer_from = now_s()
+        self.cheer_from = self.host.now()
         self._wake()
 
     def task_done(self):
-        self.cheer_from = now_s()
+        self.cheer_from = self.host.now()
         self._wake()
 
     def day_done(self):
-        self.party_from = now_s()
-        W = self.card.get_allocated_width()
+        self.party_from = self.host.now()
+        W, _H = self.host.size()
         self.confetti = [[self.rng.uniform(0, W), self.rng.uniform(-90, 0),
                           self.rng.uniform(-12, 12), self.rng.uniform(45, 95), i % 4]
                          for i in range(70)]
         self._wake()
 
     def _wake(self):
-        if self.active:                        # switch to fast frames right away
-            if self._timer is not None:
-                GLib.source_remove(self._timer)
-            self._last = now_s()
+        if self.active:                        # fast frames from now on (the UI asks
+            self._last = self.host.now()       # interval() again after an event)
             self._fast = True
-            self._timer = GLib.timeout_add(40, self._tick)
 
     def _busy(self, now):
         return now - self.cheer_from < CHEER_S or now - self.party_from < PARTY_S
 
-    def _tick(self):
-        if not self.active:
-            self._timer = None
-            return False
-        now = now_s()
+    def tick(self):
+        now = self.host.now()
         step, self._last = min(0.1, now - self._last), now
         if self._busy(now):
             for c in self.confetti:
                 c[0] += c[2] * step
                 c[1] += c[3] * step
-            self.card.queue_draw()
             return True
         was_busy, self.confetti = bool(self.confetti), []
         picture = self._picture(now)
-        if was_busy or picture != self._shown:
-            self.card.queue_draw()
-        if self._fast:                         # back to the quiet rhythm
-            self._fast = False
-            self._timer = GLib.timeout_add(250, self._tick)
-            return False
-        return True
+        self._fast = False                     # back to the quiet rhythm
+        return was_busy or picture != self._shown
 
     def _picture(self, now):
         """Everything that decides what the idle scene looks like right now."""
-        _theme, _px, anim = self.look()
-        t = now - self.t0 if anim else 1.0
+        t = now - self.t0 if self.host.look().anim else 1.0
         done, total = self.progress
         if now - self.party_from < PARTY_S:
             hop = int((now - self.party_from) * 6) % 2
@@ -200,12 +182,13 @@ class NightScene:
 
     # drawing
     def draw(self, cr):
-        T, s, _anim = self.look()
-        W, H = self.card.get_allocated_width(), self.card.get_allocated_height()
-        now = now_s()
+        look = self.host.look()
+        T, s = look.theme, look.px
+        W, H = self.host.size()
+        now = self.host.now()
         self._shown = self._picture(now)
         (face, arms, sit, lift), beat, (done, total) = self._shown
-        floor = pixel.snap(self.horizon_fn(), s)
+        floor = pixel.snap(self.host.horizon(), s)
         sill = floor - 4 * s
         asleep = face == "asleep" and total > 0
 

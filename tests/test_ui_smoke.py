@@ -137,3 +137,43 @@ def test_no_hover_flicker_anywhere_on_a_row(tmp_path, theme):
                          check=True, timeout=60, capture_output=True, text=True,
                          env=dict(os.environ, DAY_WIDGET_DATA=str(tmp_path / "d.json")))
     assert int(out.stdout.strip().splitlines()[-1]) <= 2
+
+
+TIMER_PROBE = """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+json.dump({"days": {}, "settings": {"theme": sys.argv[3], "anim": sys.argv[4] == "on"}},
+          open(sys.argv[2], "w"))
+import day_widget as w
+from gi.repository import GLib
+app = w.DayApp(unique=False)
+
+def go(_a):
+    app.do_activate()
+    win = app.win
+    def check():
+        win.store.add("Something", 2)
+        win.refresh()
+        win._task_done()                     # an event must not start a timer either
+        active = [n for n, s in win.scenes.items() if s.active]
+        print(win.frames._source is not None, ",".join(active) or "-")
+        app.quit()
+        return False
+    GLib.timeout_add(300, check)
+app.connect("activate", go)
+app.run([sys.argv[0]])
+"""
+
+
+@pytest.mark.parametrize("theme", ["desert", "nightshift"])
+@pytest.mark.parametrize("anim", ["on", "off"])
+def test_animations_off_runs_no_scene_timer(tmp_path, theme, anim):
+    data = tmp_path / "d.json"
+    out = subprocess.run([sys.executable, "-c", TIMER_PROBE, ROOT, str(data), theme, anim],
+                         check=True, timeout=30, capture_output=True, text=True,
+                         env=dict(os.environ, DAY_WIDGET_DATA=str(data)))
+    timer, active = out.stdout.split()
+    if anim == "on":
+        assert (timer, active) == ("True", theme)       # only the shown scene runs
+    else:
+        assert (timer, active) == ("False", "-")
