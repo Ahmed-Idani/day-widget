@@ -14,6 +14,7 @@ Python 3 + GTK 3 (PyGObject) + cairo. No pip dependencies, no build step. User d
 |---|---|---|
 | `day_core.py` | `Store`: days, tasks, carry-over, streak, history counts, settings, atomic saving | **No GTK imports.** Pure logic, fully unit-tested. Put logic here, not in the UI. |
 | `themes.py` | `THEMES` dict + CSS built from it | Every theme is a pixel scene and needs the same keys as `desert` (a test checks). |
+| `look.py` | `Look` (theme, pixel size, scale, card width, animations on?) built from the settings by `look_from_settings` | No GTK. The UI passes the current `Look` to whatever draws; no look globals. |
 | `pixel.py` | 5×7 pixel font, stepped shapes, dunes, worm path | Cairo only, no GTK. |
 | `nightshift.py` | The Night Shift scene: Cron the robot, his rack, the city | Cairo and GLib only, no GTK. |
 | `day_widget.py` | GTK window, today / history / settings pages, `DesertScene` animation | Thin UI over `Store`. |
@@ -53,7 +54,7 @@ Always set `DAY_WIDGET_DATA` to a temp file when experimenting: never touch the 
 
 - **Deep Desert is original, Dune-*inspired* art.** Never add Dune names (characters, houses, places, the franchise's terms in UI text), quotes, logos, film stills or music. Generic desert things (dunes, moons, sandworms, spice-coloured light) are fine.
 - Pixel themes use the 5×7 font from `pixel.py` and integer pixel steps; no anti-aliased curves in the desert.
-- Animations must respect the **Animations off** setting (`ANIM`), and idle CPU must stay near zero.
+- Animations must respect the **Animations off** setting (`Look.anim`), and idle CPU must stay near zero.
 - English only for now.
 
 ## Known pitfalls (learned the hard way)

@@ -30,6 +30,7 @@ Only one copy runs at a time. If the installed widget is open, quit it first (`p
 |---|---|
 | `day_core.py` | Data model: days, tasks, carry-over, streak, settings, saving. No GTK. |
 | `themes.py` | Colour themes and the CSS built from them. |
+| `look.py` | The current look (theme, pixel size, size, animations) built from the settings. No GTK. |
 | `pixel.py` | Pixel-art helpers: 5×7 font, shapes, dunes, worm path. Cairo only. |
 | `nightshift.py` | The Night Shift scene: Cron the robot, his rack, the city. Cairo and GLib only. |
 | `day_widget.py` | The GTK 3 widget: window, today / history / settings pages, the desert scene. |

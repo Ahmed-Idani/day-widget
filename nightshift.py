@@ -95,8 +95,9 @@ def lamp_count(done, total):
 class NightScene:
     """Draws the card background and runs the robot.
 
-    look() returns (theme, pixel size, animations on?). While nothing happens it only
-    redraws when the picture changes, about once a second.
+    look() returns the current look.Look (theme, pixel size, animations on?).
+    While nothing happens it only redraws when the picture changes, about once
+    a second.
     """
 
     def __init__(self, card, horizon_fn, look):
@@ -183,8 +184,7 @@ class NightScene:
 
     def _picture(self, now):
         """Everything that decides what the idle scene looks like right now."""
-        _theme, _px, anim = self.look()
-        t = now - self.t0 if anim else 1.0
+        t = now - self.t0 if self.look().anim else 1.0
         done, total = self.progress
         if now - self.party_from < PARTY_S:
             hop = int((now - self.party_from) * 6) % 2
@@ -200,7 +200,8 @@ class NightScene:
 
     # drawing
     def draw(self, cr):
-        T, s, _anim = self.look()
+        look = self.look()
+        T, s = look.theme, look.px
         W, H = self.card.get_allocated_width(), self.card.get_allocated_height()
         now = now_s()
         self._shown = self._picture(now)
