@@ -447,10 +447,12 @@ def test_toggle_twice_is_undo(path, clock):
 
 def test_order_open_first_then_priority_then_manual(path, clock):
     s = store(path, clock)
-    low = s.add("low", 3)
+    s.add("low", 3)
     high_a = s.add("high a", 1)
-    med = s.add("med", 2)
-    high_b = s.add("high b", 1)
+    s.add("med", 2)
+    s.add("high b", 1)
+    # same priority keeps the order they were added in
+    assert [t["title"] for t in s.ordered()] == ["high a", "high b", "med", "low"]
     s.toggle(high_a["id"])
     assert [t["title"] for t in s.ordered()] == ["high b", "med", "low", "high a"]
 
