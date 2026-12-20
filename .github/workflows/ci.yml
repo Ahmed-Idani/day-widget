@@ -25,7 +25,7 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends \
             python3-pytest python3-pyflakes python3-gi python3-cairo python3-yaml shellcheck
       - name: Lint the Python code
-        run: /usr/bin/python3 -m pyflakes *.py tests/*.py
+        run: /usr/bin/python3 -m pyflakes *.py day tests/*.py
       - name: Lint the shell scripts
         run: shellcheck install.sh site/build.sh .github/*.sh
       - name: Tests that need no screen
@@ -33,7 +33,8 @@ jobs:
           /usr/bin/python3 -m pytest -q -p no:cacheprovider tests/test_core.py \
             tests/test_pixel_and_themes.py tests/test_nightshift.py tests/test_site.py \
             tests/test_release.py tests/test_ci.py tests/test_look.py tests/test_scenes.py \
-            tests/test_updates.py
+            tests/test_updates.py tests/test_viewmodels.py tests/test_platform.py \
+            tests/test_architecture.py
 
   # Decides if the slow jobs below are needed. Only a docs-only pull request skips them.
   changes:
@@ -76,6 +77,33 @@ jobs:
         run: xvfb-run -a /usr/bin/python3 -m pytest -q -p no:cacheprovider -n auto -k "not hover_flicker"
       - name: Hover test, alone (it moves the real mouse pointer)
         run: xvfb-run -a /usr/bin/python3 -m pytest -q -p no:cacheprovider -k hover_flicker
+
+  # The Qt UI on Qt's offscreen screen, and the check that the Qt canvas draws
+  # the pixel art exactly like cairo. PySide6 comes from pip, into a venv that
+  # also sees Ubuntu's pycairo for that comparison.
+  qt:
+    needs: changes
+    if: needs.changes.outputs.gui == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: System packages (Qt's own libraries come with PySide6)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends python3-venv python3-cairo \
+            python3-pytest libegl1 libgl1 libxkbcommon0 libdbus-1-3 libgssapi-krb5-2 \
+            libfontconfig1 libglib2.0-0t64 fonts-ubuntu
+      - name: PySide6 (pinned here until requirements.txt exists)
+        run: |
+          /usr/bin/python3 -m venv --system-site-packages /tmp/qt
+          /tmp/qt/bin/pip install -q PySide6_Essentials==6.12.1
+          # Fail here, instead of every Qt test skipping itself, if a library is missing.
+          /tmp/qt/bin/python -c "import PySide6.QtWidgets, PySide6.QtTest, PySide6.QtNetwork, cairo"
+      - name: Qt tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: /tmp/qt/bin/python -m pytest -q -p no:cacheprovider -rs tests/test_qt_painter.py tests/test_qt_ui.py
 
   install:
     needs: changes

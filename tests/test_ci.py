@@ -47,7 +47,7 @@ def test_only_pull_requests_are_cancelled():
 
 def test_slow_jobs_depend_only_on_the_changes_job():
     jobs = _workflow("ci.yml")["jobs"]
-    for name in ("test", "install"):
+    for name in ("test", "install", "qt"):
         assert jobs[name]["needs"] == "changes", name
         assert jobs[name]["if"] == "needs.changes.outputs.gui == 'true'", name
     assert "fast" in jobs and "if" not in jobs["fast"]     # always runs
@@ -74,17 +74,24 @@ def test_fast_job_runs_test_files_that_exist():
 
 # Test files that need a real window; every other test file runs in the fast job.
 NEEDS_A_SCREEN = {"tests/test_ui_smoke.py", "tests/test_golden.py"}
+# Test files that need PySide6: they run in the qt job (elsewhere they skip themselves).
+NEEDS_QT = {"tests/test_qt_painter.py", "tests/test_qt_ui.py"}
+
+
+def _test_files(job):
+    run = " ".join(s.get("run", "") for s in _workflow("ci.yml")["jobs"][job]["steps"])
+    return set(re.findall(r"tests/test_\w+\.py", run))
 
 
 def test_every_test_file_runs_somewhere():
-    """A new test file must join the fast job (or this list), not be skipped by both."""
-    run = " ".join(s.get("run", "") for s in _workflow("ci.yml")["jobs"]["fast"]["steps"])
-    fast = set(re.findall(r"tests/test_\w+\.py", run))
+    """A new test file must join the fast or the qt job (or NEEDS_A_SCREEN), not be skipped."""
+    fast = _test_files("fast")
     every = {"tests/" + f for f in os.listdir(os.path.join(ROOT, "tests"))
              if re.fullmatch(r"test_\w+\.py", f)}
-    assert every - NEEDS_A_SCREEN == fast, (
-        f"not in the fast job: {sorted(every - NEEDS_A_SCREEN - fast)}; "
+    assert every - NEEDS_A_SCREEN - NEEDS_QT == fast, (
+        f"not in the fast job: {sorted(every - NEEDS_A_SCREEN - NEEDS_QT - fast)}; "
         f"listed but missing: {sorted(fast - every)}")
+    assert _test_files("qt") == NEEDS_QT
 
 
 @pytest.mark.parametrize("event", ["push", "workflow_call", "workflow_dispatch", "schedule"])

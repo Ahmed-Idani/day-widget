@@ -38,9 +38,12 @@ Only one copy runs at a time. If the installed widget is open, quit it first (`p
 | `updates.py` | Checks GitHub for a new release, downloads it, checks it and installs it. No GTK, no Qt. |
 | `MANIFEST.txt` | The files that get installed. Add new app files here, or they won't reach users. |
 | `day_widget.py` | The GTK 3 widget: window, today / history / settings pages, the scene timer. |
+| `day/viewmodels.py` | What the today page shows (dates, texts, rows in order). Both UIs build their page from it. No GTK, no Qt. |
+| `day/platform.py` | Per-OS facts: where the data file lives on Linux, Windows and macOS. |
+| `day/qt/` | The Qt UI (PySide6), the one that is replacing GTK: `app.py`, `window.py`, `today.py`, `widgets.py`, `painter.py`. Today page so far. |
 | `install.sh` | One-command installer / uninstaller. |
 | `site/` | The install page on GitHub Pages. `bash site/build.sh /tmp/site` puts it together; `.github/workflows/pages.yml` publishes it. |
-| `tests/` | `test_core.py`, `test_pixel_and_themes.py`, `test_look.py` and `test_scenes.py` need no screen; `test_ui_smoke.py` starts the real widget. |
+| `tests/` | `test_core.py`, `test_pixel_and_themes.py`, `test_look.py`, `test_scenes.py`, `test_viewmodels.py`, `test_platform.py` and `test_architecture.py` need no screen; `test_ui_smoke.py` starts the real widget; `test_qt_painter.py` and `test_qt_ui.py` need PySide6 and skip without it. |
 
 ## Tests
 
@@ -50,6 +53,15 @@ python3 -m pytest -q tests/test_core.py   # just the data model, instantly
 ```
 
 Please add a test for any bug you fix or edge case you handle.
+
+The Qt UI and its tests need PySide6, in a venv that also sees Ubuntu's pycairo (the canvas test draws with both):
+
+```bash
+python3 -m venv --system-site-packages /tmp/qt && /tmp/qt/bin/pip install PySide6_Essentials
+/tmp/qt/bin/python -m day.qt.app                                   # run it
+QT_QPA_PLATFORM=offscreen /tmp/qt/bin/python -m pytest -q tests/test_qt_painter.py tests/test_qt_ui.py
+DAY_WIDGET_DATA=/tmp/x.json /tmp/qt/bin/python -m day.qt.app --snapshot /tmp/x.png   # a picture
+```
 
 CI also checks the Python code with pyflakes. To run it yourself:
 
@@ -61,7 +73,7 @@ python3 -m pyflakes *.py tests/*.py
 What CI runs:
 
 - **Always** (seconds): pyflakes, `shellcheck` on the shell scripts, and the tests that need no screen.
-- **When code changes** (anything but docs): the whole suite on Ubuntu 22.04 and 24.04 with the real widget on a virtual screen, and a fresh install on Ubuntu 24.04. A pull request that only changes docs (`*.md`, `docs/`, `site/`, issue templates) skips these; they show as skipped, not failed. `.github/needs-gui.sh` decides.
+- **When code changes** (anything but docs): the whole suite on Ubuntu 22.04 and 24.04 with the real widget on a virtual screen, the Qt tests with PySide6 (job `qt`), and a fresh install on Ubuntu 24.04. A pull request that only changes docs (`*.md`, `docs/`, `site/`, issue templates) skips these; they show as skipped, not failed. `.github/needs-gui.sh` decides.
 - **On `main`, on a release and when started by hand**: everything, always.
 
 A new push to a pull request cancels its older run. The GUI tests run in parallel (`python3-pytest-xdist`), except the hover test, which moves the mouse and runs alone:
