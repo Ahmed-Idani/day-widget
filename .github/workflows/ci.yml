@@ -25,7 +25,7 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends \
             python3-pytest python3-pyflakes python3-gi python3-cairo python3-yaml shellcheck
       - name: Lint the Python code
-        run: /usr/bin/python3 -m pyflakes *.py tests/*.py
+        run: /usr/bin/python3 -m pyflakes *.py day tests/*.py
       - name: Lint the shell scripts
         run: shellcheck install.sh site/build.sh .github/*.sh
       - name: Tests that need no screen
@@ -33,7 +33,7 @@ jobs:
           /usr/bin/python3 -m pytest -q -p no:cacheprovider tests/test_core.py \
             tests/test_pixel_and_themes.py tests/test_nightshift.py tests/test_site.py \
             tests/test_release.py tests/test_ci.py tests/test_look.py tests/test_scenes.py \
-            tests/test_updates.py
+            tests/test_updates.py tests/test_viewmodels.py tests/test_platform.py
 
   # Decides if the slow jobs below are needed. Only a docs-only pull request skips them.
   changes:

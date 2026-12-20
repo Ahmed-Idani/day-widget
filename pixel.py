@@ -1,7 +1,9 @@
-"""Pixel-art helpers for the Deep Desert theme (cairo only, no GTK).
+"""Pixel-art helpers for every theme. No GTK, no Qt.
 
-A 5×7 bitmap font, stepped "pixel" shapes, dune silhouettes and the
-sandworm's flight path. Everything snaps to a grid of `s`-sized pixels.
+A 5×7 bitmap font, stepped "pixel" shapes, dune silhouettes, the sandworm's
+flight path, and the checkbox and progress ring both UIs draw. Everything
+snaps to a grid of `s`-sized pixels. Drawing goes through the calls in
+scenes.DRAW_CALLS only: a cairo context in GTK, day/qt/painter.py in Qt.
 """
 import math
 import unicodedata
@@ -179,3 +181,61 @@ def ring_blocks(cx, cy, r, count):
     """Centres of `count` blocks spaced round a circle, starting at 12 o'clock."""
     return [(cx + r * math.sin(2 * math.pi * i / count),
              cy - r * math.cos(2 * math.pi * i / count)) for i in range(count)]
+
+
+def draw_check(cr, W, H, color, done, hover, ground, s=2):
+    """The pixel checkbox in a W×H box: an 8×8 frame, filled with a tick when done.
+
+    color: the priority's colour; hover: tint an open box; ground: the tick's colour.
+    """
+    n = 8                                   # box is 8×8 pixels
+    x0, y0 = (W - n * s) // 2, (H - n * s) // 2
+    cr.set_source_rgba(*color, 1)
+    if done:
+        stepped_rect(cr, x0, y0, n * s, n * s, s, steps=1)
+        cr.fill()
+        cr.set_source_rgba(*ground, 1)
+        for c, r in ((1, 4), (2, 5), (3, 6), (4, 5), (5, 4), (6, 3), (6, 2)):
+            cr.rectangle(x0 + c * s, y0 + (r - 1) * s, s, s)
+        cr.fill()
+    else:
+        for i in range(1, n - 1):
+            for (c, r) in ((i, 0), (i, n - 1), (0, i), (n - 1, i)):
+                cr.rectangle(x0 + c * s, y0 + r * s, s, s)
+        cr.fill()
+        if hover:
+            cr.set_source_rgba(*color, 0.35)
+            cr.rectangle(x0 + 2 * s, y0 + 2 * s, (n - 4) * s, (n - 4) * s)
+            cr.fill()
+
+
+def draw_ring(cr, W, H, v, flash, text, px, color, track, track_alpha, text_color):
+    """The progress ring in a W×H box: blocks lit up to v (0..1), the text in the middle.
+
+    flash (0..1) makes the lit blocks glow (the end of the day); px is the art
+    pixel size. Small rings (under 30 px, the history list) use fewer, smaller
+    blocks and no text.
+    """
+    s = 2 if W < 30 else px
+    count = 12 if W < 30 else 20
+    r = min(W, H) / 2 - s * 1.5
+    blocks = ring_blocks(W / 2, H / 2, r, count)
+    lit = round(v * count)
+    for i, (bx, by) in enumerate(blocks):
+        on = i < lit
+        if on:
+            glow = 0.25 + 0.75 * flash
+            cr.set_source_rgba(*color, 1)
+            cr.rectangle(snap(bx - s, 1), snap(by - s, 1), 2 * s, 2 * s)
+            cr.fill()
+            if flash > 0:
+                cr.set_source_rgba(1, 0.9, 0.6, glow * 0.6)
+                cr.rectangle(snap(bx - s, 1), snap(by - s, 1), s, s)
+                cr.fill()
+        else:
+            cr.set_source_rgba(*track, track_alpha + 0.08)
+            cr.rectangle(snap(bx - s, 1), snap(by - s, 1), 2 * s, 2 * s)
+            cr.fill()
+    if text and W >= 30:
+        tw, th = text_size(text, 2)
+        draw_text(cr, text, round((W - tw) / 2), round((H - th) / 2), 2, (*text_color, 1))
