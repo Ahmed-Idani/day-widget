@@ -6,6 +6,9 @@ on:
   workflow_dispatch:      # run everything by hand
   workflow_call:          # the Release workflow runs exactly these checks first
 
+permissions:
+  contents: read
+
 # A new push to a pull request cancels its older run: nobody needs its result.
 # Runs on main and releases get a group of their own, so they are never cancelled.
 concurrency:
