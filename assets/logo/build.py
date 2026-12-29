@@ -7,6 +7,9 @@ CHOICE = 'camel'
 import os, sys
 from PIL import Image
 import art
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+sys.path += [ROOT, os.path.join(ROOT, 'day')]    # the app's 5x7 font, wherever it lives
+import pixel
 from art import Grid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -64,11 +67,38 @@ def app(idea, size):
 
 def tray(idea, state, n, body, light):
     """n: 16, 22 or 24 cells"""
-    rows = (getattr(idea, 'TRAY22', None) if n > 16 else None) or idea.TRAY
+    rows = n > 16 and idea.TRAY22 or idea.TRAY
     rows = rows[state]; g = Grid(n); d = (n-len(rows))//2; g.rows(rows, d, d, {'#': body, 's': light}); return g
+
+def wordmarks(idea):
+    """the sign and DAY; wide and square, letters for dark and for light grounds, and in one colour"""
+    sign = placed(idea, 32, 32)
+    for name, body, sun in (('light', 'FFF0CF', 'FFB24A'), ('dark', '3A1230', 'E0782A')):
+        w = art.word(body, sun, 2); wide = Grid(32+8+w.w, 32); wide.over(sign).over(w, 40, 4)
+        text(f'wordmark-wide-{name}.svg', svg(wide, 128)); save(f'wordmark-wide-{name}.png', wide, 4)
+        w = art.word(body, sun, 1); sq = Grid(64); sq.over(sign, 16, 6).over(w, 13, 45)
+        text(f'wordmark-square-{name}.svg', svg(sq, 512)); save(f'wordmark-square-{name}.png', sq, 8)
+        o = ONE[name]; m = idea.mono(o); m = m.crop(m.box()); w = art.word(o, None, 3)
+        one = Grid(m.w+10+w.w, max(m.h, w.h)); one.over(m, 0, one.h-m.h).over(w, m.w+10, one.h-w.h)
+        text(f'wordmark-one-colour-{name}.svg', svg(one))
+        text(f'sign-{name}.svg', svg(m.crop(m.box())))
+
+def android(idea):
+    """108 cells, the sign inside the safe circle of 66"""
+    m = idea.motif(64); b = m.box(); dx, dy = (108-b[2]-b[0])//2, (108-b[3]-b[1])//2
+    layers = {'foreground': Grid(108).over(m, dx, dy), 'background': idea.ground(108, b[3]+dy), 'monochrome': Grid(108).over(idea.mono('FFFFFF'), dx, dy)}
+    for k, g in layers.items(): text(f'android-{k}.svg', svg(g, 108)); save(f'android-{k}.png', g, 4, k == 'background')
+
+def social(idea):
+    """1200 x 630 for the repo and the site"""
+    g = idea.ground(126, 101, 240); m = idea.motif(64); g.over(m, 20, 101-m.box()[3])
+    g.over(art.word('2A0C20', '2A0C20', 3), 109, 33).over(art.word('FFF0CF', 'FFB24A', 3), 107, 31)
+    for x, y in pixel.text_cells('A CALM FOCUS TIMER'): g.px(109+x, 78+y, 'FFF0CF')
+    save('social-1200x630.png', g, 5, True)
 
 def main():
     idea = getattr(art, CHOICE)
+    wordmarks(idea); android(idea); social(idea)
     text('icon.svg', svg(placed(idea, 64, 64), 512)); text('icon-small.svg', svg(placed(idea, 32, 32), 32)); text('favicon.svg', svg(placed(idea, 16, 16), 16))
     ims = {s: app(idea, s) for s in SIZES}
     for s, im in ims.items(): im.save(os.path.join(HERE, f'icon-{s}.png'), optimize=True)

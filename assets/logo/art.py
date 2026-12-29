@@ -67,6 +67,16 @@ def sky(n, cols, w=None, seams=True):
             g.px(x, y, cols[nxt] if seams and n >= 48 and nxt != i and (x+y) % 2 else cols[i])
     return g
 
+# the letters of the wordmark: the A is a gate and the sun stands in it
+DAY_D = ["########...", "##########.", "###....####", "###.....###", "###.....###", "###.....###", "###.....###", "###.....###", "###.....###", "###....####", "##########.", "########..."]
+DAY_A = ["...#####...", ".#########.", "####...####", "###.....###", "###.sss.###", "###sssss###", "###sssss###", "###########", "###########", "###.....###", "###.....###", "###.....###"]
+DAY_Y = ["###.....###", "###.....###", "###.....###", "####...####", ".#########.", "..#######..", "....###....", "....###....", "....###....", "....###....", "....###....", "....###...."]
+
+def word(body, sun, k=1):
+    g = Grid(37*k, 12*k)
+    for i, l in enumerate((DAY_D, DAY_A, DAY_Y)): g.rows(l, i*13*k, 0, {'#': body, 's': sun}, k)
+    return g
+
 def dune(g, y, amp, lit, shade, rim=None, peak=.62):
     """one long back, one short steep side in the shade"""
     for x in range(g.w):
@@ -113,7 +123,7 @@ LOAD16 = {'idle': ["...ssss", "..s....s", ".s......s", ".s......s", ".s......s"]
           'running': ["...ssss", "..ssssss", ".ssssssss", ".ssssssss", ".ssssssss"],
           'paused': ["..ss..ss", "..ss..ss", "..ss..ss", "..ss..ss", "..ss..ss"]}
 STAND16 = ["..##....##......", "..#......#......", "..#......#......", "..#......#......"]
-WALK16 = ["..##....###.....", "..#.#...#.#.....", ".#..#..#...#....", ".#..#..#...#...."]
+WALK16 = ["..##....###.....", "..#......#.##...", ".#.......#..#...", ".#.......#......"]
 # on a break the sun is put down: only the camel's own small hump, legs folded
 REST16 = ["............##..", "............####", ".....##.....####", "....####....##..", "...######...##..", "..########.###..",
           ".#############..", "#############...", "#.##########....", "..####..####....", ".######..######."]
@@ -125,7 +135,7 @@ LOAD22 = {'idle': [".....sssss", "...ss.....ss", "...s.......s", "..s.........s"
           'running': [".....sssss", "...sssssssss", "...sssssssss", "..sssssssssss", "..sssssssssss", "..sssssssssss", "..sssssssssss"],
           'paused': ["...sss...sss"]*7}
 STAND22 = ["...###.....###........", "...##.......##........", "...##.......##........", "...##.......##........", "...##.......##........", "...##.......##........"]
-WALK22 = ["...###.....###........", "...####....####.......", "..##.##...##.##.......", "..##..##..##..##......", ".##...##.##...##......", ".##...##.##...##......"]
+WALK22 = ["...###.....###........", "...##.......####......", "..###.......##.##.....", "..##........##..##....", ".##.........##........", ".##.........##........"]
 REST22 = ["................###...", "................#####.", "................#####.", "......###.......###...", ".....#####......##....",
           "....#######.....##....", "...#########....##....", "..###########..###....", ".#################....", "##.##############.....",
           "#..#############......", "...#############......", "..######....#####.....", "..########...#######.."]
@@ -146,9 +156,9 @@ def camel64():
     for x in (8, 19, 27, 39): g.rect(x, 53, 5, 2, d)                                                              # soft wide feet
     g.poly([(7, 32), (9, 30), (38, 30), (43, 33), (43, 40), (37, 43), (30, 43), (20, 41), (12, 41), (8, 38)], d)
     g.poly([(36, 34), (43, 33), (46, 29), (47, 24), (47, 15), (51, 15), (52, 24), (51, 32), (48, 38), (42, 42), (34, 43)], d)   # neck
-    g.poly([(46, 13), (48, 11), (53, 11), (56, 14), (60, 15), (60, 19), (58, 20), (52, 19), (50, 21), (47, 21)], d)            # head
-    g.rect(46, 10, 2, 3, d); g.rect(6, 32, 2, 9, d); g.rect(5, 40, 2, 4, d)                                       # ear, tail
-    g.rect(53, 14, 2, 1, AMBER)
+    g.poly([(46, 14), (48, 12), (53, 12), (56, 14), (60, 15), (61, 17), (60, 20), (57, 20), (52, 19), (50, 21), (47, 21)], d)            # head
+    g.rect(45, 11, 2, 3, d); g.rect(47, 12, 1, 1, d); g.rect(6, 32, 2, 9, d); g.rect(5, 40, 2, 4, d)                                       # ear, tail
+    g.rect(50, 18, 8, 2, d); g.px(52, 14, HOT); g.rect(55, 14, 1, 6, 'B8321E'); g.rect(48, 20, 7, 1, 'B8321E'); g.px(55, 17, AMBER)            # eye and bridle
     g.rect(9, 30, 30, 2, AMBER); g.rect(9, 32, 30, 6, 'B8321E')                                                  # the cloth
     for x in range(10, 38, 4): g.rect(x+1, 33, 1, 1, AMBER); g.rect(x, 34, 3, 1, AMBER); g.rect(x+1, 35, 1, 1, AMBER)
     for x in range(9, 39, 2): g.px(x, 38, AMBER)
@@ -157,7 +167,13 @@ def camel64():
         if x: g.px(x, y, 'D8602C')                                                                                # sun on the neck
     return g
 
-class camel:
+class Idea:
+    TRAY22 = None
+    @classmethod
+    def mono(cls, col):
+        g = Grid(64); r = cls.TRAY['running']; g.rows(r, 8, 8, {'#': col, 's': col}, 3); return g
+
+class camel(Idea):
     letter, name, line = 'A', 'The camel carries the sun', 'The hump is the sun. While you focus, the camel walks and carries the day.'
     TRAY = {s: pad(camel_rows(LOAD16[s], WALK16 if s == 'running' else STAND16, HEAD16), 16, 16) for s in LOAD16}
     TRAY['break'] = pad(REST16, 16, 16)
@@ -183,6 +199,141 @@ class camel:
     @staticmethod
     def mono(col):
         """one colour, the sun cut free from the back"""
-        g = camel64(); g.rect(53, 14, 2, 1, None)
-        g.c = [[col if v and not 29 <= y <= 31 or v == DARK else None for v in r] for y, r in enumerate(g.c)]
+        g = camel64()
+        g.c = [[col if v and v != HOT and not 29 <= y <= 31 or v == DARK or (v and 20 < y < 29) else None for v in r] for y, r in enumerate(g.c)]
+        return g
+
+
+# ───────── B  the lamp in front ─────────
+def rows16(top, *mid):
+    return pad(top+list(mid), 16, 16)
+
+class lamp(Idea):
+    letter, name, line = 'B', 'The lamp in front', 'The first traveller carries the light. Focus lights the lamp, stopping puts it out.'
+    @staticmethod
+    def _t(inner):
+        t = [".########.......", ".#......#.......", ".#....#####.....", ".#...#######....", ".#..#.......#..."]
+        t += [".#..#"+r+"#..." for r in inner]+[".#..#.......#...", ".#...#######....", ".#....#####.....", ".#..............", ".#.............."]
+        return pad(t, 16, 16)
+    TRAY = {'idle': _t.__func__(["......."]*4), 'running': _t.__func__(["...s...", "..sss..", ".sssss.", "..sss.."]),
+            'paused': _t.__func__([".ss.ss."]*4), 'break': _t.__func__([".......", ".......", ".......", ".sssss."])}
+    @staticmethod
+    def ground(n, feet=None, w=None):
+        g = sky(n, NIGHT, w)
+        if n >= 32: stars(g, 'CFE0FF')
+        c = (g.w*.6, n*.52) if not w else (n*.47, n*.63)
+        g.disc(*c, n*.42, '4A3478'); g.disc(*c, n*.33, '6E4274')
+        dune(g, feet or round(n*.88), n//32, '1C1440', '120C2C', '6A5A9A' if n >= 32 else None)
+        return g
+    @staticmethod
+    def motif(n):
+        g = Grid(n); W, F = 'F0C48A', 'E07A3A'
+        if n < 32:
+            k = 1 if n == 16 else 2; L = 6 if n == 16 else 9; w = 7 if n == 16 else 11; x0, y0 = n//8, n//8; h = 5 if n == 16 else 7
+            b = round(n*.88)
+            g.rect(x0, y0, k, b-y0, W); g.rect(x0, y0, L+w//2-x0+1, k, W); g.rect(L+w//2, y0+k, 1, k, W)
+            y = y0+2*k; g.rect(L+2, y, w-4, 1, F); g.rect(L+1, y+1, w-2, 1, F)
+            g.rect(L, y+2, w, h, AMBER); g.rect(L+w//2-(k-1)-1, y+3, 2*k+1, h-2, HOT); g.rect(L, y+2+h, w, 1, F); g.rect(L+2, y+3+h, w-4, 1, F)
+            return g
+        u = n//32
+        g.rect(5*u, 5*u, 2*u, 23*u, W); g.rect(6*u, 4*u, 14*u, 2*u, W)
+        g.rect(19*u, 5*u, u, 3*u, W)
+        g.poly([(18*u, 8*u), (21*u, 8*u), (26*u, 12*u), (13*u, 12*u)], F); g.rect(12*u, 12*u, 15*u, u, F)
+        g.rect(13*u, 13*u, 13*u, 9*u, AMBER)
+        g.disc(19.5*u, 18*u, 4.3*u, SUN, 22*u); g.disc(19.5*u, 18.6*u, 2.6*u, HOT, 21*u); g.rect(19*u, 14*u, u, 3*u, HOT)
+        for x in (13, 25): g.rect(x*u, 13*u, u, 9*u, F)
+        g.rect(12*u, 22*u, 15*u, u, F); g.rect(14*u, 23*u, 11*u, u, 'A84A2A')
+        return g
+
+
+# ───────── C  the gate of sand ─────────
+class gate(Idea):
+    letter, name, line = 'C', 'The gate', 'The D of Day as a giant building of sand, lit from inside.'
+    @staticmethod
+    def _t(inner):
+        t = ["##.##.##........", "##########......", "###########.....", "###......###...."]
+        return pad(t+["##"+r+"##...." for r in inner]+["###......###....", "###########.....", "##########......"], 16, 16)
+    TRAY = {'idle': _t.__func__(["........"]*6), 'running': _t.__func__([".sssss..", ".ssssss.", ".ssssss.", ".ssssss.", ".ssssss.", ".sssss.."]),
+            'paused': _t.__func__([".ss..ss."]*6), 'break': _t.__func__(["........"]*3+[".ssssss.", ".ssssss.", ".sssss.."])}
+    @staticmethod
+    def ground(n, feet=None, w=None):
+        g = sky(n, ['35225C', '66306E', 'A54770', 'DE7568', 'F8B57C'], w)
+        dune(g, feet or round(n*.84), n//16, 'A05A56', '6A3650', 'FFD9A8' if n >= 32 else None)
+        return g
+    @staticmethod
+    def motif(n):
+        g = Grid(n); u = n/64; r = lambda v: round(v*u); T, S, L = 'FFDDA8', '4A2440', '8A3A2E'
+        x0, x1, y0, y1 = r(12), r(52), r(13), r(56); s = max(3, r(12)); c = r(12)
+        def D(dx, inset, col):
+            a, b, t, z, k = x0+inset+dx, x1-inset+dx, y0+inset, y1-inset, c-inset*.4
+            g.poly([(a, t), (b-k, t), (b, t+k), (b, z-k), (b-k, z), (a, z)], col)
+        if n >= 32: D(r(3), 0, S)
+        D(0, 0, T)
+        for x in range(x0, x1-c, max(2, r(8))): g.rect(x, y0-r(4), max(1, r(4)), r(4), T)
+        hole = Grid(n); inside = [(x0+s, y0+s), (x1-s-c*.35, y0+s), (x1-s, y0+s+c*.35), (x1-s, y1-s-c*.35), (x1-s-c*.35, y1-s), (x0+s, y1-s)]
+        g.poly(inside, L); hole.poly(inside, L)
+        if n >= 32: 
+            m = Grid(n); m.poly([(x+(r(2) if x < n/2 else -r(2)), y+(r(3) if y < n/2 else 0)) for x, y in inside], AMBER); g.over(m)
+            for y in range(y0+r(6), y1-r(4), r(8)): g.rect(x0+r(2), y, r(2), r(1), 'C8805A')
+            for x in range(x0+r(10), x1-c, r(8)): g.rect(x, y0+r(4), r(2), r(1), 'C8805A')
+        else: g.poly(inside, 'B8321E')
+        return g
+
+
+# ───────── D  the clock comes up like the sun ─────────
+class clock(Idea):
+    letter, name, line = 'D', 'The clock at sunrise', 'A giant clock stands half in the sand, and rises like the sun.'
+    TRAY = {'idle': rows16([".....######.....", "...##......##...", "..#..........#..", ".#............#.", ".#............#.", "#..............#", "#..............#", "................", "################"]),
+            'running': rows16([".....ssssss.....", "...ssss.sssss...", "..sssss.ssssss..", ".ssssss.sssssss.", ".ssssss.sssssss.", "sssssss....sssss", "ssssssssssssssss", "................", "################"]),
+            'paused': rows16([".....ssssss.....", "...ssssssssss...", "..sss..ss..sss..", ".ssss..ss..ssss.", ".ssss..ss..ssss.", "sssss..ss..sssss", "ssssssssssssssss", "................", "################"]),
+            'break': rows16([".....ssssss.....", "...ssssssssss...", "..ssssssssssss..", "................", "################"])}
+    @staticmethod
+    def ground(n, feet=None, w=None):
+        g = sky(n, DAY, w); u = 1 if n >= 64 else .5
+        if feet: g.rect(0, feet-round(16*u), g.w, n, 'E8A860'); g.rect(0, feet-round(4*u), g.w, n, 'B8743E')
+        return g
+    @staticmethod
+    def motif(n):
+        g = Grid(n); u = n/64; cx, cy, R = n/2, round(45*u), 25*u
+        g.disc(cx, cy, R, 'C8603A'); g.disc(cx, cy, R-max(1, 3*u), HOT)
+        for a in range(0, 181, 30 if n >= 32 else 90):
+            x, y = cx-math.cos(math.radians(a))*R*.74, cy-math.sin(math.radians(a))*R*.74
+            if n >= 24: k = max(1, round(2*u)); g.rect(math.floor(x-k/2+.5), math.floor(y-k/2+.5), k, k, 'C8603A')
+        k = max(1, round(3*u)); c = int(cx-k/2)
+        g.rect(c, cy-R*.62, k, R*.62, DARK); g.rect(c, cy-k-round(5*u), round(12*u)+k, k, DARK)
+        top = round(46*u)
+        for x in range(n):
+            h = round(math.sin(x/n*math.pi*1.25-.5)*4*u); g.rect(x, top-h, 1, n, 'E8A860'); g.rect(x, top-h, 1, max(1, u), 'FFE0A0')
+            s = round(56*u+math.sin(x/n*math.pi*1.4+2)*5*u); g.rect(x, s, 1, n, 'B8743E')
+        return g
+
+
+# ───────── E  the hourglass camp ─────────
+class tent(Idea):
+    letter, name, line = 'E', 'The hourglass camp', 'Time runs through the glass, and the sand below becomes the tent where you rest.'
+    @staticmethod
+    def _t(up, low):
+        t = ["############"]+["."+r+"." for r in up]+["."+r+"." for r in low]+["############"]
+        return pad(t, 16, 16)
+    TRAY = {'idle': _t.__func__(["#........#", "#........#", ".#......#.", "..#....#..", "...#..#..."], ["...#..#...", "..#....#..", ".#......#.", "#........#", "#........#"]),
+            'running': _t.__func__(["#........#", "#.ssssss.#", ".#.ssss.#.", "..#.ss.#..", "...#..#..."], ["...#ss#...", "..#.ss.#..", ".#.ssss.#.", "#.ssssss.#", "#........#"]),
+            'paused': _t.__func__(["#........#", ".#......#.", "..........", "..ss..ss..", "..ss..ss.."], ["..ss..ss..", "..ss..ss..", "..........", ".#......#.", "#........#"]),
+            'break': _t.__func__(["#........#", "#........#", ".#......#.", "..#....#..", "...#..#..."], ["...####...", "..######..", ".########.", "####..####", "####..####"])}
+    @staticmethod
+    def ground(n, feet=None, w=None):
+        g = sky(n, ['0F2A3E', '14384C', '1A4A5C', '22606C'], w)
+        if n >= 32: stars(g, 'BFF0E0')
+        return g
+    @staticmethod
+    def motif(n):
+        g = Grid(n); u = n/64; r = lambda v: round(v*u); W, G = 'F0C48A', '0A1C2C'
+        a, b, t, z, m = r(14), r(50), r(11), r(53), r(32); k = max(1, r(2)); q = max(1, r(3))
+        g.poly([(a+k, t), (b-k, t), (b-k, t+r(6)), (m+q, m), (b-k, z-r(6)), (b-k, z), (a+k, z), (a+k, z-r(6)), (m-q, m), (a+k, t+r(6))], G)
+        g.poly([(a+r(6), t+r(9)), (b-r(6), t+r(9)), (m+k, m), (m-k, m)], SUN)
+        g.rect(m-max(1, r(1)), m, 2*max(1, r(1)), r(10), SUN)
+        g.poly([(m, m+r(5)), (b-r(2), z), (a+r(2), z)], 'D8502C')
+        if n >= 32:
+            g.poly([(m, m+r(5)), (b-r(8), z), (a+r(8), z)], 'FFDDA8'); g.poly([(m, m+r(5)), (b-r(12), z), (a+r(12), z)], 'D8502C')
+        g.poly([(m, m+r(11)), (m+r(5), z), (m-r(5), z)], HOT)
+        for y in (t-r(4), z): g.rect(a-r(2), y, b-a+2*r(2), max(2, r(4)), W)
         return g
