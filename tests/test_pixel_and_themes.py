@@ -1,6 +1,7 @@
 """Tests for the pixel-art helpers and the themes (cairo only, no display)."""
 import os
 import sys
+import unicodedata
 
 import pytest
 
@@ -23,11 +24,22 @@ def test_every_glyph_is_5_by_7():
 @pytest.mark.parametrize("text, expected", [
     ("Wednesday", "WEDNESDAY"),
     ("mercredi", "MERCREDI"),
-    ("Décembre", "DECEMBRE"),          # accents stripped (French locale)
-    ("Août", "AOUT"),
-    ("Çarşamba", "CARSAMBA"),          # Turkish
+    ("Décembre", "DÉCEMBRE"),
+    ("De\u0301cembre", "DÉCEMBRE"),    # the accent as a character of its own
+    ("Août", "AOÛT"),
+    ("Çarşamba", "ÇARŞAMBA"),          # Turkish
+    ("ısı İzmir", "ISI İZMIR"),
+    ("Straße", "STRAẞE"),              # as long as before, not STRASSE
+    ("środa żółć", "ŚRODA ŻÓŁĆ"),
+    ("L’été…", "L'ÉTÉ..."),
+    ("Čapek, Å", "CAPEK, A"),          # an accent the font lacks is left out
     ("1/5", "1/5"),
-    ("日曜日", "???"),                   # scripts the font lacks become '?'
+    ("日曜日", 3 * pixel.UNKNOWN),       # letters it lacks become an empty box
+    ("سَلام", 4 * pixel.UNKNOWN),        # vowel marks are no letters of their own
+    ("👩\u200d💻", 2 * pixel.UNKNOWN),
+    ("a\tb\u00a0c", "A B C"),
+    ("\ud800", pixel.UNKNOWN),
+    (42, "42"),
     ("", ""),
     (None, ""),
 ])
@@ -38,7 +50,34 @@ def test_normalize(text, expected):
 def test_all_english_day_and_month_names_drawable():
     import calendar
     for name in list(calendar.day_name) + list(calendar.month_name)[1:]:
-        assert "?" not in pixel.normalize(name), name
+        assert pixel.UNKNOWN not in pixel.normalize(name), name
+
+
+ACCENTS = {
+    "French": "àâäæçéèêëîïôöœùûüÿ", "Spanish": "áéíóúüñ¿¡", "German": "äöüß",
+    "Portuguese": "áâãàçéêíóôõúü", "Turkish": "çğıİöşüâîû", "Polish": "ąćęłńóśźż"}
+
+
+@pytest.mark.parametrize("language", list(ACCENTS))
+def test_letters_with_accents_are_in_the_font(language):
+    for ch in ACCENTS[language] + ACCENTS[language].upper():
+        drawn = pixel.normalize(ch)
+        assert pixel.UNKNOWN not in drawn, ch
+        assert len(pixel.text_cells(ch)) >= 6, ch
+
+
+def test_no_two_characters_look_the_same():
+    looks = {}
+    for ch, rows in pixel.FONT.items():
+        looks.setdefault(tuple(rows), []).append(ch)
+    assert [c for c in looks.values() if len(c) > 1] == []
+
+
+def test_an_accent_changes_the_letter():
+    for accented in "ÁÀÂÄÃĄÇĆÉÈÊËĘĞÍÌÎÏİŁÑŃÓÒÔÖÕŚŞÚÙÛÜÝŸŹŻ":
+        plain = {"Ł": "L", "İ": "I"}.get(accented) or \
+            unicodedata.normalize("NFD", accented)[0]
+        assert pixel.FONT[accented] != pixel.FONT[plain], accented
 
 
 def test_text_size():
