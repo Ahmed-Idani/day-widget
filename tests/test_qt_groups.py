@@ -8,12 +8,14 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 pytest.importorskip("PySide6.QtWidgets")
 from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtWidgets import QApplication, QMenu  # noqa: E402
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 sys.path.insert(0, os.path.dirname(__file__))
+from day.teams import ALONE  # noqa: E402
 from day.account import OFFLINE, AccountError  # noqa: E402
-from day.qt.groups import GroupRow, GrowBar, MemberRow  # noqa: E402
+from day.qt.groups import GroupBlock  # noqa: E402
+from day.qt.widgets import Bar  # noqa: E402
 from day.qt.window import DayWindow  # noqa: E402
 from day_core import Store  # noqa: E402
 from test_teams import board  # noqa: E402
@@ -24,7 +26,7 @@ class Server:
 
     def __init__(self, token="t"):
         self.token, self.calls, self.fail = token, [], None
-        self.board = board(("ann", 90, 2), ("me", 30, 1), goal=600, owner=True)
+        self.boards = [board(("ann", 90, 2), ("me", 30, 1), goal=600, owner=True)]
 
     signed_in = property(lambda self: bool(self.token))
 
@@ -34,10 +36,9 @@ class Server:
             raise self.fail
         return {"id": "g"}
 
-    def exchange(self, totals, week, group=None):
+    def exchange(self, totals, week):
         self.call("PUT", "/totals", totals)
-        return {"me": {"nickname": "Nomad 1"}, "board": self.board,
-                "groups": [self.board] if self.board else []}
+        return {"me": {"nickname": "Nomad 1"}, "boards": self.boards}
 
     def sign_in(self, open_browser, cancelled):
         open_browser("https://server/auth/start")
@@ -81,23 +82,24 @@ def settle(win):
         QTest.qWait(15)
 
 
-def click(win, name):
-    QTest.mouseClick(win.page.links[name], Qt.MouseButton.LeftButton)
+def click(win, widget):
+    QTest.mouseClick(widget, Qt.MouseButton.LeftButton)
     settle(win)
 
 
-def open_group(win, i=0):
-    QTest.mouseClick(win.page.list.findChildren(GroupRow)[i], Qt.MouseButton.LeftButton)
+def groups(win):
+    layout = win.page.rows
+    found = [layout.itemAt(i).widget() for i in range(layout.count())]
+    return [w for w in found if isinstance(w, GroupBlock)]
+
+
+def choose(win, group, text):
+    """From the ⋯ menu of a group."""
+    click(win, group.more)
+    menu = win.page.findChildren(QMenu)[-1]
+    next(a for a in menu.actions() if text in a.text()).trigger()
+    menu.close()
     settle(win)
-
-
-def account(win):
-    QTest.mouseClick(win.page.other, Qt.MouseButton.LeftButton)
-    settle(win)
-
-
-def shown(win):
-    return {n for n, link in win.page.links.items() if link.isVisible()}
 
 
 def test_signed_out_nothing_is_sent_and_it_says_what_would_be(make):
@@ -105,56 +107,87 @@ def test_signed_out_nothing_is_sent_and_it_says_what_would_be(make):
     win = make(server)
     win.share()
     settle(win)
-    assert server.calls == [] and not win._share.isActive() and shown(win) == set()
-    assert win.page.sign_in.isVisible() and "minutes" in win.page.private.text()
+    assert server.calls == [] and not win._share.isActive()
+    assert win.page.sign_in.isVisible() and "Never your tasks" in win.page.private.text()
+    assert not any(b.isVisible() for b in (win.page.new, win.page.join, win.page.leave))
 
 
-def test_signing_in_shows_the_board(make):
+def test_signing_in_shows_everybody(make):
     win = make(Server(token=None))
     seen = []
     win.sign_in(seen.append)
     settle(win)
     assert seen == ["https://server/auth/start"] and win._share.isActive()
-    assert len(win.page.list.findChildren(GroupRow)) == 1 and not win.page.sign_in.isVisible()
-    open_group(win)
-    rows = win.page.list.findChildren(MemberRow)
-    assert len(rows) == 2 and win.page.scroll.height() > 40
-    assert "catch up with ann" in win.page.text.text() and not win.page.sign_in.isVisible()
+    assert not win.page.sign_in.isVisible() and win.page.new.isVisible()
+    assert [line.m.name for line in groups(win)[0].members] == ["ann", "You"]
+    assert win.page.scroll.height() > 40
 
 
-def test_join_create_goal_and_rename(make):
+def test_waiting_for_the_browser_can_be_cancelled(make):
+    win = make(Server(token=None))
+    win.signing_in = True
+    win.page.refresh()
+    assert "CANCEL" in win.page.sign_in.text()
+    click(win, win.page.sign_in)
+    assert not win.signing_in and "GOOGLE" in win.page.sign_in.text()
+
+
+def test_join_create_and_goal(make):
     server = Server()
     win = make(server)
-    for mode, text, call in (("join", "abcde-fghjk", ("POST", "/groups/join", {"invite": "abcde-fghjk"})),
-                             ("goal", "20", ("PATCH", "/groups/g", {"name": "Study", "goal": 1200})),
-                             ("new", "Exam", ("POST", "/groups", {"name": "Exam"})),
-                             ("rename", "Zed", ("PATCH", "/me", {"nickname": "Zed"}))):
-        if mode == "new":
-            QTest.mouseClick(win.page.back, Qt.MouseButton.LeftButton)
-        if mode == "rename":
-            account(win)
-        click(win, mode)
+    for begin, text, call in (
+            (lambda: click(win, win.page.join), "abcde-fghjk",
+             ("POST", "/groups/join", {"invite": "abcde-fghjk"})),
+            (lambda: click(win, win.page.new), "Exam", ("POST", "/groups", {"name": "Exam"})),
+            (lambda: choose(win, groups(win)[0], "goal"), "20",
+             ("PATCH", "/groups/g", {"name": "Study", "goal": 1200}))):
+        begin()
+        assert win.page.entry.hasFocus() and not win.page.new.isVisible()
         win.page.entry.setText(text)
-        QTest.mouseClick(win.page.enter, Qt.MouseButton.LeftButton)
-        settle(win)
+        click(win, win.page.enter)
         assert call in server.calls and win.page.mode is None and win.page.form.isHidden()
-        if mode in ("join", "new"):                     # straight into it, invite code and all
-            assert win.page.place == "board" and "invite" in shown(win)
+
+
+def test_a_goal_is_a_number_of_hours(make):
+    server = Server()
+    win = make(server)
+    choose(win, groups(win)[0], "goal")
+    win.page.entry.setText("a lot")
+    click(win, win.page.enter)
+    assert "hours" in win.page.problem.text() and win.page.entry.text() == "a lot"
+    assert not any(method == "PATCH" for method, _p, _b in server.calls)
+
+
+def test_only_the_owner_sets_the_goal(make):
+    server = Server()
+    server.boards = [board(("me", 30, 1))]
+    win = make(server)
+    click(win, groups(win)[0].more)
+    menu = win.page.findChildren(QMenu)[-1]
+    assert [a.text() for a in menu.actions()] == ["Leave the group"]
+    menu.close()
 
 
 def test_the_copied_code_is_already_there(make):
     win = make(Server())
     QApplication.clipboard().setText("abcde-fghjk")
-    click(win, "join")
+    click(win, win.page.join)
     assert win.page.entry.text() == "ABCDE-FGHJK"
-    click(win, "cancel")
-    assert win.page.form.isHidden() and "join" in shown(win)
+    click(win, win.page.cancel)
+    assert win.page.form.isHidden() and win.page.join.isVisible()
     QApplication.clipboard().setText("my secret diary")
-    click(win, "join")
+    click(win, win.page.join)
     assert win.page.entry.text() == ""
     QTest.keyClick(win.page.entry, Qt.Key.Key_Escape)
     settle(win)
     assert win.page.form.isHidden()
+
+
+def test_invite_copies_the_code(make):
+    win = make(Server())
+    button = groups(win)[0].invite
+    click(win, button)
+    assert QApplication.clipboard().text() == "ABCDE-FGHJK" and button.text() == "COPIED"
 
 
 def test_a_wrong_code_is_said(make):
@@ -167,7 +200,7 @@ def test_a_wrong_code_is_said(make):
             raise AccountError("No group has this code.", 404)
         return fine(method, path, body)
     server.call = call
-    click(win, "join")
+    click(win, win.page.join)
     win.page.entry.setText("nope")
     QTest.keyClick(win.page.entry, Qt.Key.Key_Return)
     settle(win)
@@ -178,45 +211,52 @@ def test_a_wrong_code_is_said(make):
 def test_offline_keeps_the_last_board(make):
     server = Server()
     win = make(server)
-    open_group(win)
     server.fail = AccountError(OFFLINE)
     win.share()
     settle(win)
-    assert win.page.problem.text() == OFFLINE and len(win.page.list.findChildren(MemberRow)) == 2
+    assert win.page.problem.text() == OFFLINE and len(groups(win)[0].members) == 2
 
 
-def test_leaving_and_deleting_take_two_clicks(make):
+def test_leaving_asks_first(make):
     server = Server()
     win = make(server)
-    open_group(win)
-    click(win, "leave")
-    assert ("DELETE", "/groups/g/members/me", None) not in server.calls
-    click(win, "leave")
-    assert ("DELETE", "/groups/g/members/me", None) in server.calls
-    assert win.page.place == "list"
-    account(win)
-    click(win, "delete")
-    assert server.signed_in
-    click(win, "delete")
-    assert not server.signed_in and win.club is None and win.page.sign_in.isVisible()
+    leave = ("DELETE", "/groups/g/members/me", None)
+    choose(win, groups(win)[0], "Leave")
+    assert win.page.text.text() == "Leave Study?" and leave not in server.calls
+    click(win, win.page.cancel)
+    assert leave not in server.calls and win.page.leave.isHidden()
+    choose(win, groups(win)[0], "Leave")
+    click(win, win.page.leave)
+    assert leave in server.calls and win.page.mode is None
 
 
 def test_no_group_yet(make):
     server = Server()
-    server.board = None
+    server.boards = []
     win = make(server)
-    assert "no group yet" in win.page.text.text() and shown(win) == {"new", "join"}
-    account(win)
-    assert shown(win) == {"rename", "out", "delete", "sync"}
+    assert win.page.text.text() == ALONE and win.page.new.isVisible() and win.page.join.isVisible()
 
 
-def test_bars_stand_still_with_animations_off(make):
-    for on in (True, False):
-        win = make(Server(), anim=on)
-        assert win.look.anim is on
-        win.page.refresh()
-        bars = win.page.list.findChildren(GrowBar)
-        assert {b.timer.isActive() for b in bars if b.isVisible()} == {on}
+def test_no_room_for_another_group(make):
+    server = Server()
+    server.boards = server.boards * 3
+    win = make(server)
+    assert len(groups(win)) == 3 and win.page.new.isHidden() and win.page.join.isHidden()
+
+
+def test_a_new_name_and_signing_out_in_the_settings(make):
+    server = Server()
+    win = make(server)
+    win.show_page("settings")
+    settle(win)
+    assert win.page.chips["name"].text() == "Nomad 1"
+    click(win, win.page.chips["name"])
+    win.page.entry.setText("Zed")
+    QTest.keyClick(win.page.entry, Qt.Key.Key_Return)
+    settle(win)
+    assert ("PATCH", "/me", {"nickname": "Zed"}) in server.calls and win.page.form.isHidden()
+    click(win, win.page.chips["in"])
+    assert not server.signed_in and win.club is None and win.page.chips["in"].text() == "SIGN IN"
 
 
 def test_a_picture_never_touches_the_network(tmp_path):
@@ -230,29 +270,14 @@ def test_a_picture_never_touches_the_network(tmp_path):
     win.close()
 
 
-def test_bars_can_be_compared_and_the_code_is_whole(make):
+@pytest.mark.parametrize("size", ["s", "l"])
+def test_long_names_fit_and_bars_can_be_compared(make, size):
     server = Server()
-    server.board = {**board(("ann", 6000, 2), ("me", 0, 1), goal=60_000, owner=True),
-                    "name": "W" * 40}
-    win = make(server)
-    open_group(win)
-    assert len({b.width() for b in win.page.list.findChildren(GrowBar)}) == 1
-    link = win.page.links["invite"]
-    assert link.text() == "COPY INVITE ABCDE-FGHJK" and link.width() >= link.sizeHint().width()
+    server.boards = [{**board(("W" * 24, 6000, 2), ("me", 0, 1), goal=60_000, owner=True),
+                      "name": "W" * 40}]
+    win = make(server, size=size)
+    g = groups(win)[0]
+    assert len({line.itemAt(1).widget().width() for line in g.members}) == 1
+    assert all(b.width() > 30 for b in g.findChildren(Bar))
+    assert g.invite.width() >= g.invite.sizeHint().width()
     assert win.page.width() == win.card.width() == win.look.card_w
-
-
-def test_all_groups_are_seen_and_each_one_opens(make):
-    server = Server()
-    first, second = (dict(server.board, id=i, name=n, people=2, place=2)
-                     for i, n in (("g1", "Study"), ("g2", "Work")))
-    server.exchange = lambda _t, _w, group=None: {
-        "me": {"nickname": "Nomad 1"}, "groups": [first, second],
-        "board": second if group == "g2" else first}
-    win = make(server)
-    assert [r.g.name for r in win.page.list.findChildren(GroupRow)] == ["Study", "Work"]
-    open_group(win, 1)
-    assert win.page.title.text == "Work" and len(win.page.list.findChildren(MemberRow)) == 2
-    QTest.mouseClick(win.page.back, Qt.MouseButton.LeftButton)
-    settle(win)
-    assert len(win.page.list.findChildren(GroupRow)) == 2

@@ -34,7 +34,7 @@ def test_only_minutes_and_counts_leave_the_computer(tmp_path):
     sent = teams.totals(store, TimeLog(str(tmp_path / "time.json")))
     assert [t["day"] for t in sent] == [f"2026-12-{d}" for d in range(24, 31)]
     assert sent[5] == {"day": "2026-12-29", "minutes": 90, "tasks": 0}
-    assert sent[6] == {"day": "2026-12-30", "minutes": 0, "tasks": 1}
+    assert sent[6] == {"day": "2026-12-30", "minutes": 0, "tasks": 0}   # no page shows them
     assert "secret" not in json.dumps(sent)
 
 
@@ -44,30 +44,36 @@ def test_a_week_starts_on_monday(day, monday):
     assert teams.week_of(day) == monday
 
 
-def test_places_and_shares():
-    v = teams.group_view(board(("ann", 120, 4), ("bob", 120, 0), ("me", 60, 1), ("cat", 0, 0)), WED)
-    assert [m.place for m in v.members] == ["1", "1", "3", "-"]
-    assert [m.frac for m in v.members] == [1, 1, 0.5, 0]
-    assert v.members[2].you and v.members[0].tasks == "4 done" and v.members[1].tasks == ""
-    assert v.invite == "ABCDE-FGHJK" and v.days_left == "5 days left" and v.goal == -1
+def club(*boards, **me):
+    return {"me": {"nickname": "Nomad 1", **me}, "boards": list(boards)}
 
 
-@pytest.mark.parametrize("people, goal, says", [
-    ([("me", 0, 0)], 0, "Send the invite code"),
-    ([("ann", 90, 0), ("me", 0, 0)], 0, "Track something"),
-    ([("ann", 200, 0), ("bob", 90, 0), ("me", 65, 0)], 0, "25m more and you catch up with bob."),
-    ([("me", 90, 0), ("bob", 30, 0)], 0, "You lead by 1h."),
-    ([("bob", 90, 0), ("me", 90, 0)], 0, "a tie"),
-    ([("ann", 90, 0), ("me", 30, 0)], 120, "reached the goal")])
-def test_the_line_that_makes_you_go_on(people, goal, says):
-    assert says in teams.group_view(board(*people, goal=goal), WED).nudge
+def test_everybody_in_a_group():
+    view = teams.groups_view(club(board(("ann", 120, 4), ("me", 60, 1), ("cat", 0, 0), owner=True)))
+    g = view.groups[0]
+    assert [(m.name, m.time, m.frac, m.you) for m in g.members] == \
+        [("ann", "2h", 1, False), ("You", "1h", 0.5, True), ("cat", "0m", 0, False)]
+    assert (g.invite, g.goal, g.together, g.owner) == ("ABCDE-FGHJK", -1, "", True)
+    assert (view.name, view.mine, view.room) == ("Nomad 1", "1h", True)
+
+
+def test_before_and_without_a_group():
+    assert teams.groups_view(None) == teams.GroupsView("", "", (), False)
+    view = teams.groups_view(club())
+    assert view.mine == "" and view.groups == () and view.room
+
+
+def test_room_for_one_more():
+    three = [board(("me", 0, 0))] * 3
+    assert not teams.groups_view(club(*three)).room
+    assert teams.groups_view(club(*three, limits={"groups": 20})).room
 
 
 def test_the_goal():
-    v = teams.group_view(board(("me", 90, 0), goal=600), WED)
-    assert v.goal == 0.15 and v.together == "1h 30m of 10h"
-    assert teams.group_view(board(("me", 900, 0), goal=600), WED).goal == 1
-    assert teams.group_view(board(("me", 0, 0)), dt.date(2027, 1, 3)).days_left == "last day of the week"
+    def of(*people, goal):
+        return teams.groups_view(club(board(*people, goal=goal))).groups[0]
+    assert (of(("me", 90, 0), goal=600).goal, of(("me", 90, 0), goal=600).together) == (0.15, "1h 30m of 10h")
+    assert of(("me", 900, 0), goal=600).goal == 1 and of(("me", 0, 0), goal=600).goal == 0
 
 
 @pytest.mark.parametrize("text, minutes", [("20", 1200), ("20h", 1200), (" 7,5 ", 450), ("0", 0),
@@ -77,24 +83,15 @@ def test_goals_as_people_write_them(text, minutes):
     assert teams.goal_minutes(text) == minutes
 
 
-def test_what_does_not_fit_is_cut():
-    long = {**board(("me", 59_999, 0), goal=60_000), "name": "The very long name of a study group"}
-    v = teams.group_view(long, WED)
-    assert v.name == "The very long.." and v.together == "999h of 1000h"
-    assert teams.group_view(board(("me", 0, 0)), WED).members[0].time == "0m"
-
-
-def test_all_groups_at_a_glance():
-    groups = [{"id": str(i), "name": "G", "goal": goal, "people": people, "minutes": 300, "place": place}
-              for i, (goal, people, place) in enumerate(((600, 5, 2), (0, 3, 0), (0, 1, 1), (0, 20, 11)))]
-    a, b, c, d = teams.group_cards(groups)
-    assert (a.about, a.time, a.goal) == ("you are 2nd of 5", "5h of 10h", 0.5)
-    assert (b.about, b.goal, c.about, d.about) == ("3 people", -1, "only you so far", "you are 11th of 20")
-    old = teams.group_cards([{"id": "g", "name": "G", "goal": 0}])[0]       # an older server
-    assert old.about == ""
-
-
 @pytest.mark.parametrize("text, code", [(" abcde-fghjk\n", "ABCDE-FGHJK"), ("ABCDEFGHJK", "ABCDEFGHJK"),
                                         ("my password", ""), ("", ""), (None, "")])
 def test_only_a_code_is_taken_from_the_clipboard(text, code):
     assert teams.code_in(text) == code
+
+
+def test_overlapping_time_is_sent_once(tmp_path):
+    (tmp_path / "data.json").write_text('{"settings": {"tz": "UTC"}}')
+    entry = {"title": "a", "task": None, "secs": 3600, "start": "2026-12-29T09:00:00+00:00"}
+    (tmp_path / "time.json").write_text(json.dumps({"entries": [entry, {**entry, "title": "b"}]}))
+    store = Store(str(tmp_path / "data.json"), clock=lambda: WED)
+    assert teams.totals(store, TimeLog(str(tmp_path / "time.json")))[5]["minutes"] == 60

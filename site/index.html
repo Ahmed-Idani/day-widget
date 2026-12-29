@@ -114,7 +114,7 @@ bash install.sh</code></pre>
     <section class="wrap show" aria-labelledby="track-title">
       <div class="show-text">
         <h3 id="track-title" class="px" data-px="4" data-px-small="3">Track your time</h3>
-        <p>Press <span class="p2">▶</span> on a task and the clock runs. Press it again and the time is kept. Forgot to start it? Type <code>biology 9:00-10:30</code> and it's there.</p>
+        <p>Press <span class="p2">▶</span> on a task and the clock runs. Press it again and the time is kept. Forgot to start or stop it? Click the entry and correct the times.</p>
         <div class="timer js-only">
           <button type="button" class="timer-button" aria-label="Pause"></button>
           <span class="timer-name">Reading this page</span>
@@ -123,25 +123,24 @@ bash install.sh</code></pre>
         <p class="small js-only">This one is real, but it lives only in this page. Nothing is saved or sent.</p>
       </div>
       <figure>
-        <img src="docs/desert-track.png" width="378" height="660" loading="lazy" decoding="async" alt="The track page: 3 hours 12 minutes tracked today, a running timer on Read chapter 7, and below it what was worked on today and yesterday, with times">
+        <img src="docs/desert-time.png" width="378" height="516" loading="lazy" decoding="async" alt="The time page: 2 hours 32 minutes today, a running timer on Read chapter 7, a bar for each of the last seven days, and what was done today">
       </figure>
     </section>
 
-    <section class="wrap" aria-labelledby="stats-title">
-      <h3 id="stats-title" class="px" data-px="4" data-px-small="3">See your week</h3>
-      <p class="wide">How many hours, on what, and at what time of the day. Give a task a guess like <code>~45m</code> and Day tells you how far off your guesses are.</p>
-      <figure class="window">
-        <picture>
-          <source media="(max-width: 560px)" srcset="docs/desert-stats-small.png" width="524" height="524">
-          <img src="docs/desert-stats.png" width="892" height="524" loading="lazy" decoding="async" alt="The statistics window: 16 hours 29 minutes in seven days, a bar for each day, hours per category, and short findings such as: tasks take 1.2 times what you estimate">
-        </picture>
+    <section class="wrap show show-left" aria-labelledby="stats-title">
+      <div class="show-text">
+        <h3 id="stats-title" class="px" data-px="4" data-px-small="3">See your week</h3>
+        <p>Seven bars, one for each day. Click a day to see what you did, or look at all seven to see how long each thing took.</p>
+      </div>
+      <figure>
+        <img src="docs/desert-week.png" width="378" height="615" loading="lazy" decoding="async" alt="Seven days: 16 hours 22 minutes, a bar for each day, and how long each thing took, from Statistics with 5 hours 55 to Read chapter 7 with 42 minutes">
       </figure>
     </section>
 
-    <section class="wrap show show-left" aria-labelledby="groups-title">
+    <section class="wrap show" aria-labelledby="groups-title">
       <div class="show-text">
         <h3 id="groups-title" class="px" data-px="4" data-px-small="3">Do it together</h3>
-        <p>Start a private group and send the code to your friends. Everybody sees who did how much this week, and you fill one goal together. It starts again on Monday.</p>
+        <p>Start a private group and send the code to your friends. Everybody sees who worked how long this week, and you fill one goal together. It starts again on Monday.</p>
         <p>It's made for exam weeks, and it works for a friendly race at work too:</p>
         <div class="board grow" role="group" aria-label="Example of a group at work">
           <p class="board-name">Backend team</p>
@@ -153,22 +152,21 @@ bash install.sh</code></pre>
             <li><span class="who">Ines</span> <span class="time">13h 10m</span><svg class="bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><path class="track" d="M0 0h100v4H0z"/><path class="fill" d="M0 0h70v4H0z"/></svg></li>
             <li><span class="who">Tom</span> <span class="time">10h 15m</span><svg class="bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><path class="track" d="M0 0h100v4H0z"/><path class="fill" d="M0 0h54v4H0z"/></svg></li>
           </ol>
-          <p class="nudge">45m more and you catch up with Mehdi.</p>
         </div>
         <p class="small">The names and hours in these pictures are made up.</p>
       </div>
       <figure>
-        <img src="docs/desert-groups.png" width="378" height="485" loading="lazy" decoding="async" alt="A group called Exam week: 42 of 45 hours together, 4 days left. Sara leads with 14 hours 20, then Nour, Yassine and Lina, each with a bar">
+        <img src="docs/desert-groups.png" width="378" height="385" loading="lazy" decoding="async" alt="A group called Exam week: 42 of 45 hours together. Sara worked 14 hours 20, then you, Yassine and Lina, each with a bar">
       </figure>
     </section>
 
     <section class="wrap card" aria-labelledby="privacy-title">
       <h2 id="privacy-title" class="px" data-px="5" data-px-small="4">Privacy</h2>
       <ul class="features">
-        <li><strong>No account needed.</strong> Tasks, time tracking and statistics all work without one. They stay in files on your computer, unless you turn on sync between your computers.</li>
+        <li><strong>No account needed.</strong> Tasks and time tracking work without one. They stay in files on your computer, unless you turn on sync between your computers.</li>
         <li><strong>Groups need one.</strong> You sign in with Google. Day never gets your email or your real name, you pick a nickname.</li>
-        <li><strong>What your group sees.</strong> Your nickname, your minutes, and how many tasks you finished.</li>
-        <li><strong>What it never sees.</strong> The names of your tasks. You can leave a group or delete the account at any time, inside Day.</li>
+        <li><strong>What your group sees.</strong> Your nickname and your minutes.</li>
+        <li><strong>What it never sees.</strong> Your tasks. You can leave a group or delete the account at any time, inside Day.</li>
       </ul>
     </section>
 

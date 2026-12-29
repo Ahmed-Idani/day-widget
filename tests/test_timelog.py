@@ -8,8 +8,8 @@ import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT)
-from day.timelog import (BEAT_EVERY, LONG_AFTER, TimeLog, duration,  # noqa: E402
-                         parse_span, path_beside, split_estimate)
+from day.timelog import (BEAT_EVERY, TimeLog, duration, parse_times,  # noqa: E402
+                         path_beside)
 
 TZ = dt.timezone(dt.timedelta(hours=1))
 START = dt.datetime(2026, 12, 29, 9, 0, tzinfo=TZ)
@@ -179,18 +179,6 @@ def test_a_misclick_leaves_nothing(open_log, clock):
     assert log.entries == []
 
 
-def test_a_forgotten_timer_is_noticed_and_can_be_corrected(open_log, clock):
-    log = open_log()
-    log.start("a")
-    clock.work(LONG_AFTER - 60, log)
-    assert not log.long_running
-    clock.work(3600, log)
-    assert log.long_running
-    log.pause()
-    assert log.edit(log.entries[0].id, secs=1800) is True
-    assert secs(open_log()) == [("a", 1800)]
-
-
 def test_an_entry_needs_a_name(open_log):
     log = open_log()
     assert log.start("  ") is False
@@ -341,23 +329,6 @@ def test_the_file_is_private(path, open_log):
     assert os.stat(path).st_mode & 0o777 == 0o600
 
 
-@pytest.mark.parametrize("text, want", [
-    ("call the bank ~30m", ("call the bank", 30)),
-    ("~2h write", ("write", 120)),
-    ("!!! write ~1h30 #work", ("!!! write #work", 90)),
-    ("write ~1h5m", ("write", 65)),
-    ("write ~45min", ("write", 45)),
-    ("write ~0m", ("write ~0m", None)),
-    ("write ~99h", ("write ~99h", None)),
-    ("about ~30 people", ("about ~30 people", None)),
-    ("a~30m", ("a~30m", None)),
-    ("x ~10m ~20m", ("x ~20m", 10)),
-    ("", ("", None)), (None, ("", None)),
-])
-def test_split_estimate(text, want):
-    assert split_estimate(text) == want
-
-
 @pytest.mark.parametrize("n, want", [(0, "<1m"), (59, "<1m"), (60, "1m"), (3599, "59m"),
                                      (3600, "1h 00m"), (3900, "1h 05m"), (-5, "<1m")])
 def test_duration(n, want):
@@ -365,15 +336,14 @@ def test_duration(n, want):
 
 
 @pytest.mark.parametrize("text, want", [
-    ("write 9:00-10:30", ("write", ((9, 0), (10, 30)))),
-    ("09:15 – 9:45 call  mum", ("call mum", ((9, 15), (9, 45)))),
-    ("write 25:00-26:00", ("write 25:00-26:00", None)),
-    ("score 3-2", ("score 3-2", None)),
-    ("write", ("write", None)), (None, ("", None)),
+    ("9:00-10:30", ((9, 0), (10, 30))), (" 09:15 – 9:45 ", ((9, 15), (9, 45))),
+    ("9-10", ((9, 0), (10, 0))), ("09.00-10.30", ((9, 0), (10, 30))), ("9h15-10h", None),
+    ("25:00-26:00", None), ("9:60-10:00", None), ("9:00", None), ("soon", None), ("", None),
+    (None, None), ("9:00-10:00 x", None), ("٩:٠٠-10:00", None),
 ])
-def test_parse_span(text, want):
-    title, span = parse_span(text)
-    assert (title, span and tuple((t.hour, t.minute) for t in span)) == want
+def test_times_as_people_write_them(text, want):
+    span = parse_times(text)
+    assert (span and tuple((t.hour, t.minute) for t in span)) == want
 
 
 def test_the_times_sit_next_to_the_tasks():
@@ -422,8 +392,7 @@ def test_renaming_what_runs(open_log, clock):
     log.start("write", "t1")
     clock.work(600, log)
     assert not log.rename_running("  ") and log.running["title"] == "write"
-    assert log.rename_running("write #work") and log.is_running("t1")       # only a tag more
-    assert log.rename_running("cook") and log.running["task"] is None       # something else
+    assert log.rename_running("cook") and log.is_running("t1")
     assert open_log().running["title"] == "cook"
     log.pause()
     assert secs(log) == [("cook", 600)]

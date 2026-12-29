@@ -4,14 +4,15 @@ All notable changes to Day. The format follows [Keep a Changelog](https://keepac
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-29
+
 ### Added
 - Try the new interface on an installed Day: `install.sh --new` adds **Day (new)** next to Day, with the same tasks. Day itself stays as it is and stays the default. Opening one closes the other, so they never write to your tasks at the same time.
-- Time tracking in the Qt interface: ▶ on a task or the new TRACK page, entries you can edit, `~30m` estimates and `#tags`.
-- Groups: sign in with Google, join with an invite code, and see the week's ranking and your goal together. Optional; only minutes and counts are sent.
-- History in the Qt interface: a calendar of your days, a mark for every task (done, moved on, open), and the time you tracked. Long histories open 14 days at a time.
-- Settings in the Qt interface, behind the gear on the first page.
+- The new interface has four pages, always one click away: TASKS, TIME, GROUPS and the settings.
+- Time tracking: ▶ on a task, or type what you're doing and click START. One thing runs at a time, and you can rename it while it runs. Click an entry to correct its name or times.
+- Your week on the same page: seven bars, what you did on a day, and how long each thing took.
+- Groups: sign in with Google, join with an invite code, and see who worked how long this week and your goal together. Optional; only a nickname and minutes are sent.
 - Sync: the same tasks and tracked time on all your computers. Off until you turn it on, because it sends the names of your tasks.
-- Statistics: a STATS page in the widget with your hours and categories, and a bigger window with when you work and planned against taken.
 
 ### Changed
 - The scenes stand still a minute after you last pointed at the widget. Deep Desert used about 5% of a CPU core all day.
@@ -59,5 +60,6 @@ First public version. It was never tagged as a release.
 - The cursor no longer twitches when moving over tasks.
 - The window comes to the front without GNOME warnings.
 
+[0.4.0]: https://github.com/Ahmed-Idani/day-widget/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Ahmed-Idani/day-widget/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Ahmed-Idani/day-widget/tree/57062be

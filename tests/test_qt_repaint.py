@@ -92,10 +92,10 @@ def assert_same_as_whole(win):
 
 
 @pytest.mark.parametrize("theme", ["desert", "nightshift"])
-@pytest.mark.parametrize("size, px", [("s", 2), ("m", 3), ("l", 4)])
+@pytest.mark.parametrize("size", ["s", "m", "l"])
 @pytest.mark.parametrize("event", [None, "task_done", "day_done", "arrive"])
-def test_partial_repaints_leave_the_same_pixels(make, theme, size, px, event):
-    win = make(theme=theme, size=size, pixel=px)
+def test_partial_repaints_leave_the_same_pixels(make, theme, size, event):
+    win = make(theme=theme, size=size)
     if event:
         getattr(win.scene, event)()
     before = contents(win)
@@ -161,17 +161,16 @@ def test_a_kept_picture_treats_odd_input_like_the_canvas():
 
 
 def test_nothing_is_left_over_after_a_change(make):
-    """Another theme, size, pixel size, page or progress: the old picture is not used again."""
+    """Another theme, size, page or progress: the old picture is not used again."""
     win = make(theme="desert")
     frames(win, 5, 0.25)
-    for key, value in (("theme", "nightshift"), ("size", "l"), ("pixel", 4),
-                       ("theme", "desert"), ("size", "s"), ("pixel", 2)):
+    for key, value in (("theme", "nightshift"), ("size", "l"), ("theme", "desert"), ("size", "s")):
         win.store.settings[key] = value
         win.apply_settings()
         settle(win)
         frames(win, 5, 0.25)
         assert_same_as_whole(win)
-    for page in ("track", "groups", "today"):
+    for page in ("time", "groups", "settings", "today"):
         win.show_page(page)
         for _ in range(3):
             QApplication.processEvents()

@@ -33,7 +33,7 @@ It installs the latest release into your home folder, adds **Day** to your apps 
 
 ## Trying the new interface
 
-The next Day has a new interface with [time tracking](#tracking-your-time), statistics and [groups](#groups). On Linux you can try it now, next to the Day you have:
+The next Day has a new, simpler interface with [time tracking](#tracking-your-time), your week at a glance and [groups](#groups). On Linux you can try it now, next to the Day you have:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash -s -- --new
@@ -68,11 +68,13 @@ curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install
 
 Tasks are always shown open first, then by priority, then in your own order.
 
+**In the [new interface](#trying-the-new-interface)** a task is important or it isn't: click the **!** on its row, or the one next to **ADD** before you add it. Click a task's name to change it.
+
 ## Days, carry-over and streaks
 
 - **A new day starts at midnight** in your time zone (see [Settings](#settings)).
 - **Nothing gets lost.** A task you didn't finish moves to the next day and shows how long it has been rolling, for example *↪ 3rd day*.
-- **Nothing rots.** After three days of rolling over, a task turns orange and offers **let go**: do it, or drop it. It stays in History either way.
+- **Nothing rots.** After three days of rolling over, a task turns orange and offers **let go**: do it, or drop it. It stays in History either way. (The new interface only turns the line orange; **×** deletes the task.)
 - **The ring** fills as you finish today's tasks.
 - **The streak** counts the days in a row on which you finished everything.
 
@@ -80,18 +82,19 @@ Tasks are always shown open first, then by priority, then in your own order.
 
 > In the [new interface](#trying-the-new-interface) only.
 
-Tasks are what you plan. Time entries are what you did. They work together, but one doesn't need the other.
+Four places at the bottom, on every page: **TASKS**, **TIME**, **GROUPS** and a gear for the settings. **▮▮** next to TIME means that something is running.
 
 | To… | Do this |
 |---|---|
-| Track a task | Click **▶** on it. Click **▮▮** to pause. Only one thing runs at a time. |
-| Track anything else | Open **[ TRACK ]**, type what you're doing, click **START**. Or pick one of today's tasks there. |
-| Change the name of what runs | Click the name. |
+| Time a task | Click **▶** on it. Click **▮▮** to pause. |
+| Time anything else | On **TIME**, type what you're doing and click **START**. |
+| Change the name of what runs | Click its name, or the pen. If it is a task, the task gets the new name too. |
 | Go on with something from before | Click **▶** on its entry. |
-| Add time you forgot to track | Type it with its times: `biology 9:00-10:30`. |
-| Correct an entry | Double-click it and change the name or the times. |
-| Sort your time into categories | Put a `#tag` in the name: `chapter 7 #biology`. You can add it later, by changing the name. |
-| Plan how long a task takes | Add it when you type the task: `lab report ~45m`, `~1h30`. |
+| Correct an entry | Click it, and change the name or the times. |
+| Add time you forgot to track | Start it, pause it after a few seconds, then click the entry and correct its times. |
+| Delete an entry | Hover over it and click **×**. |
+
+**One thing at a time.** While something runs, nothing else can be started: pause it first.
 
 **What happens to the time when…**
 
@@ -100,47 +103,43 @@ Tasks are what you plan. Time entries are what you did. They work together, but 
 - **the task moves to tomorrow:** its time goes on adding up.
 - **the computer sleeps, or Day closes:** the entry ends at the last full minute.
 
-Day never watches your keyboard or mouse, so it can't know that you walked away. After two hours without a pause the name of the running entry changes colour, in case you forgot it.
+Day never watches your keyboard or mouse, so it can't know that you walked away.
 
-**[ STATS ]** shows the last 7, 30 or 90 days: hours a day and your categories. **[ BIGGER ]** opens a window with more: when you work best, priorities, and what you planned against what it took. Point at anything to see its exact value. Day only draws a conclusion when there is enough to go on.
-
-**[ HISTORY ]** starts with a calendar: the stronger the colour, the more you finished that day. Click a day to go to it. Every day shows a mark for each task: a full block is done, an arrow moved to the next day, an empty one is still open.
+**Your week** is the seven bars on the TIME page. Click a day to see what you did on it: what you tracked, and the tasks you finished (**✓**). **7 DAYS** shows how long each thing took over the whole week. **◂** and **▸** go to older and newer weeks. Two entries at the same time count once in the totals.
 
 ## Groups
 
-Study or work next to each other: a private group sees who did how much this week. Open it with **[ GROUPS ]** on the TRACK page. You need an account for this and for [sync](#sync), and for nothing else.
+> In the [new interface](#trying-the-new-interface) only.
 
-- **Sign in with Google.** Your browser opens. Day learns neither your email nor your name; you start as "Nomad 1234" and can change that under **[ ACCOUNT ]**.
-- **NEW GROUP** makes one: **COPY INVITE** and send the code to your friends. **JOIN WITH A CODE** if you got one; the code you just copied is already filled in.
-- **All your groups** are on one page, with your place in each. Click one to see everybody. You can be in 3 groups, with up to 20 people each.
-- **The goal** is for everybody together, in hours a week. Who started the group sets it.
+Study or work next to each other: a private group sees who worked how long this week. You need an account for this and for [sync](#sync), and for nothing else.
+
+- **Sign in with Google** on the GROUPS page. Your browser opens. Day learns neither your email nor your name; you start as "Nomad 1234" and can change that in the settings.
+- **NEW GROUP** makes one. **INVITE** next to its name copies its code: send it to your friends. **JOIN WITH A CODE** if you got one; the code you just copied is already filled in.
+- **All your groups** are on one page, with everybody in them. You can be in 3 groups, with up to 20 people each.
+- **The goal** is for everybody together, in hours a week. Who started the group sets it, under **⋯**.
 - **The week** starts on Monday. Time from before you joined stays private.
-- **Leave this group** is under its ranking, **sign out** and **delete account** are under **[ ACCOUNT ]**. Deleting removes everything at once; the server's nightly backups forget it within 14 days.
+- **Leave a group** under **⋯**. **SIGN OUT** and **delete account** are in the settings. Deleting removes everything at once; the server's nightly backups forget it within 14 days.
 
 ## Sync
 
-> In the new Qt interface only.
+> In the [new interface](#trying-the-new-interface) only.
 
 The same tasks and tracked time on all your computers. It is **off until you turn it on**, because it sends more than groups do: your tasks and your tracked time, with their names, go to Day's server, and whoever runs it can read them. Your groups can't.
 
-- **Turn it on** on each computer: click the gear on the first page, sign in with the same account, open **ACCOUNT AND SYNC**, click **sync my computers**, read what is sent, click **yes, sync them**.
+- **Turn it on** on each computer: click the gear, sign in with the same account, click **On** next to **Same tasks on all my computers**, read what is sent, click **YES, SEND THEM**.
 - **When:** a few seconds after a change, at the start, and every five minutes. Offline, Day works as always and catches up later, even after weeks.
 - **Changed on both computers?** A tick here and a new name there both stay. If both changed the same thing, the later change wins. If you delete a task on one and change it later on the other, it stays.
 - **What stays on its computer:** settings, the window's place and a running timer. A time entry travels once you pause it.
 - **The first time,** the lists of both computers are put together. A task you had typed on both is there twice: delete one.
-- **turn sync off** stops it on this computer. The server keeps its copy, and turning it on again goes on from there.
-- **turn off and erase** also deletes the server's copy. Your computers keep all their tasks, and your other computers stop syncing too.
+- **Off** stops it on this computer. The server keeps its copy, and turning it on again goes on from there.
+- **erase the synced copy**, which appears once sync is off, deletes the server's copy. Your computers keep all their tasks, and your other computers stop syncing too.
 - **Your clock may be hours off.** If it is off by more than a day, sync waits until you set it right.
 
 ## History
 
 Click **[ HISTORY ]** to see every past day: what you did, and what moved on. Click a day to open or close it. **[ < TODAY ]** takes you back.
 
-In the new Qt interface, History also shows the time you tracked, for each day and for each task on it:
-
-- **A task that rolled over** is on every day it was open, marked **↪**. It counts once, on the day you finished it. Its time is shown on the day you worked on it; point at it to see all of it.
-- **other work** is time you tracked without a task, or on a task that wasn't planned for that day.
-- **show more** at the end of the list brings older days, 14 at a time.
+The [new interface](#trying-the-new-interface) has no History page: its TIME page shows the tasks you finished on each day. Nothing is deleted, and Day itself still shows all of it.
 
 ## Settings
 
@@ -155,6 +154,8 @@ Click **[ SETTINGS ]**, or the gear in the [new interface](#trying-the-new-inter
 | Time zone | System, or a common zone | System | Decides when "today" starts. |
 | Updates | On, Off | On | Checks once a day for a new version. See [Updates](#updates). |
 
+The new interface shows the first three, your account and [sync](#sync). A time zone or pixel size you chose before stays saved: it still uses the time zone, and always draws with pixel size 3.
+
 ## Updates
 
 While **Updates** is on, Day asks GitHub once a day whether a new version exists. If one does, **[ UPDATE ]** appears. Click it and Day downloads the new version, checks it is the genuine release (its checksum must match), installs it and restarts. Your tasks are never touched, and the previous version is kept in case something goes wrong.
@@ -166,8 +167,8 @@ Running Day from a copy of the source code (a `git clone`)? Update with `git pul
 ## Privacy and your data
 
 - **No account needed, no tracking.** Your tasks never leave your computer, unless you turn on [sync](#sync).
-- **If you sign in for groups,** Day sends your nickname, and for each of the last seven days your minutes and how many tasks you finished. Never what they are. Your group sees the same.
-- **If you turn on sync,** Day sends your tasks, time entries and estimates with their names. They are stored so that whoever runs the server can read them, and only your own account gets them back. **turn off and erase** deletes them at once; the server's nightly backups forget them within 14 days. Signing in alone never turns sync on.
+- **If you sign in for groups,** Day sends your nickname, and for each of the last seven days your minutes. Never your tasks, their names or how many you finished. Your group sees the same.
+- **If you turn on sync,** Day sends your tasks, time entries and estimates with their names. They are stored so that whoever runs the server can read them, and only your own account gets them back. **erase the synced copy** deletes them at once; the server's nightly backups forget them within 14 days. Signing in alone never turns sync on.
 - **Without an account, the only network traffic** is the daily update check while **Updates** is on, and the download when you click update. Nothing about you is sent: no id, no tasks, no usage data.
 - **Your time** is in `time.json` in the same folder, and what sync remembers in `sync.json`.
 - **Only you can read these files.** Other users of the computer can't.

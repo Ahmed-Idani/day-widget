@@ -7,12 +7,12 @@ Medium size in pixels, scaled for Small and Large with px(look, n).
 from PySide6.QtCore import QMimeData, QPoint, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QDrag, QFont, QFontMetrics, QPainter, QPalette
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QLineEdit, QScrollArea,
-                               QSizePolicy, QVBoxLayout, QWidget)
+                               QSizePolicy, QToolTip, QVBoxLayout, QWidget)
 
 import pixel
 from day import charts
-from day.qt.painter import Picture
-from day.viewmodels import LET_GO, LET_GO_HINT, prio_hint
+from day.qt.painter import PainterCanvas, Picture
+from day.viewmodels import IMPORTANT_HINT
 
 MIME = "application/x-day-task"
 
@@ -77,6 +77,8 @@ def plain_entry(look, entry):
     pal.setColor(QPalette.ColorRole.Highlight, qcolor(look.theme["accent"], 0.45))
     entry.setPalette(pal)
     entry.setMinimumHeight(px(look, 22))
+    # Inside a scroll area, which has a style sheet, the palette's Base is not used.
+    entry.setStyleSheet("QLineEdit { background: transparent; }")
     return entry
 
 
@@ -102,15 +104,23 @@ class Clickable(QLabel):
 
 
 class Button(Clickable):
-    """What a page wants you to do: a filled block with cut corners. strong: the first choice."""
+    """A filled block with cut corners. strong: what the page is for, or the choice that is on;
+    soft: another thing to do, or a choice that is off; flat: only the text, until pointed at."""
+    FILL = {"strong": (0.9, 1.0), "soft": (0.16, 0.28), "flat": (0.0, 0.16)}
 
-    def __init__(self, look, text, on_click, strong=True):
-        T = look.theme
-        super().__init__(look, text, 13, qcolor(T["ground"] if strong else T["accent"]), on_click,
-                         QFont.Weight.Bold)
-        self.look, self.strong, self.hover = look, strong, False
+    def __init__(self, look, text, on_click, kind="strong", tight=False):
+        super().__init__(look, text, 13, QColor(), on_click, QFont.Weight.Bold)
+        self.look, self.hover = look, False
+        self.set_kind(kind)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.setContentsMargins(px(look, 12), px(look, 7), px(look, 12), px(look, 7))
+        x, y = (8, 3) if tight else (12, 7)
+        self.setContentsMargins(px(look, x), px(look, y), px(look, x), px(look, y))
+
+    def set_kind(self, kind):
+        T, self.kind = self.look.theme, kind
+        set_color(self, muted(self.look, 0.55) if kind == "flat"
+                  else qcolor(T["ground"] if kind == "strong" else T["accent"]))
+        self.update()
 
     def enterEvent(self, _e):
         self.hover = True
@@ -121,15 +131,18 @@ class Button(Clickable):
         self.update()
 
     def paintEvent(self, e):
-        fill = (1.0 if self.hover else 0.9) if self.strong else 0.28 if self.hover else 0.16
         p = QPainter(self)
-        s, w, h = self.look.px, self.width(), self.height()
-        color = qcolor(self.look.theme["accent"], fill)
-        p.fillRect(s, 0, w - 2 * s, s, color)
-        p.fillRect(0, s, w, h - 2 * s, color)
-        p.fillRect(s, h - s, w - 2 * s, s, color)
+        cut_block(p, self, qcolor(self.look.theme["accent"], self.FILL[self.kind][self.hover]))
         p.end()
         super().paintEvent(e)
+
+
+def cut_block(p, widget, color):
+    """The widget's area without its corners."""
+    s, w, h = widget.look.px, widget.width(), widget.height()
+    p.fillRect(s, 0, w - 2 * s, s, color)
+    p.fillRect(0, s, w, h - 2 * s, color)
+    p.fillRect(s, h - s, w - 2 * s, s, color)
 
 
 class InputBox(QWidget):
@@ -152,11 +165,7 @@ class InputBox(QWidget):
 
     def paintEvent(self, _e):
         p = QPainter(self)
-        s, w, h = self.look.px, self.width(), self.height()
-        color = qcolor(self.look.theme["text"], 0.09)
-        p.fillRect(s, 0, w - 2 * s, s, color)
-        p.fillRect(0, s, w, h - 2 * s, color)
-        p.fillRect(s, h - s, w - 2 * s, s, color)
+        cut_block(p, self, qcolor(self.look.theme["text"], 0.09))
         p.end()
 
 
@@ -205,18 +214,20 @@ class Drawn(QWidget):
 
 
 class Elided(QWidget):
-    """One line of text that ends in … when it does not fit."""
+    """One line of text that ends in … when it does not fit. wide: it takes all the room."""
 
-    def __init__(self, text, qfont, color):
+    def __init__(self, text, qfont, color, wide=True):
         super().__init__()
         self.text, self.color = text, color
         self._fits = self._line = None
         self.setFont(qfont)
-        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored if wide else QSizePolicy.Policy.Maximum,
+                           QSizePolicy.Policy.Fixed)
         self.setFixedHeight(QFontMetrics(qfont).height())
 
     def set_text(self, text):
         self.text = text
+        self.updateGeometry()
         self.update()
 
     def set_color(self, color):
@@ -225,7 +236,7 @@ class Elided(QWidget):
 
     def sizeHint(self):
         fm = self.fontMetrics()
-        return QSize(fm.horizontalAdvance(self.text), fm.height())
+        return QSize(fm.horizontalAdvance(self.text) + 3, fm.height())
 
     def paintEvent(self, _e):
         if self._fits != (self.text, self.width()):         # kept: painted often, as Drawn is
@@ -240,19 +251,21 @@ class Elided(QWidget):
 
 
 class IconButton(Drawn):
-    """▶ or ▮▮. Faint until the pointer is near, never shown or hidden (see DeleteMark)."""
+    """▶, ▮▮, a gear or a pen. set_off(): there, but neither seen nor clicked. It is never
+    shown or hidden while the pointer may be on it (see DeleteMark)."""
 
-    def __init__(self, look, name, on_click, tip=""):
+    def __init__(self, look, name, on_click, tip="", lit=False):
         super().__init__()
-        self.look, self.name, self.on_click = look, name, on_click
-        self.near = self.hover = False
+        self.look, self.name, self.on_click, self.lit = look, name, on_click, lit
+        self.hover = self.off = False
         self.setFixedSize(22, 22)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setToolTip(tip)
 
-    def set_near(self, near):
-        self.near = near
-        self.update()
+    def set_off(self):
+        self.off = True
+        self.unsetCursor()
+        self.setToolTip("")
 
     def enterEvent(self, _e):
         self.hover = True
@@ -266,30 +279,106 @@ class IconButton(Drawn):
         e.accept()
 
     def mouseReleaseEvent(self, e):
-        if e.button() == Qt.MouseButton.LeftButton and self.rect().contains(e.position().toPoint()):
+        if not self.off and e.button() == Qt.MouseButton.LeftButton \
+                and self.rect().contains(e.position().toPoint()):
             self.on_click()
 
     def shows(self):
-        return self.name, self.near, self.hover
+        return self.name, self.off, self.hover, self.lit
 
     def draw(self, cr):
-        T = self.look.theme
-        lit = self.hover or self.name in ("pause", "gear")
-        charts.icon(cr, self.width(), self.height(), 2, self.name,
-                    T["accent"] if lit else T["text"], 1.0 if lit else 0.6 if self.near else 0.25)
+        if not self.off:
+            T, bright = self.look.theme, self.hover or self.lit
+            charts.icon(cr, self.width(), self.height(), 2, self.name,
+                        T["accent"] if bright else T["text"], 1.0 if bright else 0.55)
 
 
-def footer(look, links):
-    """The line of [ LINKS ] under a page: (layout, labels). links: [(text, on_click)]"""
-    line, labels = QHBoxLayout(), []
-    line.setContentsMargins(0, px(look, 10), 0, 0)
-    for i, (text, on_click) in enumerate(links):
-        if i:
-            line.addStretch(1)
-        labels.append(Clickable(look, text, 13, qcolor(look.theme["accent"]), on_click,
-                                QFont.Weight.Bold))
-        line.addWidget(labels[-1])
-    return line, labels
+class Bar(QWidget):
+    """A horizontal bar on its track. frac: 0..1"""
+
+    def __init__(self, look, frac, color):
+        super().__init__()
+        self.look, self.frac, self.color = look, frac, color
+        self.setFixedHeight(2 * look.px)
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        charts.hbar(PainterCanvas(p), self.width(), self.height(), self.look.px, self.frac,
+                    self.color, self.look.theme["text"])
+        p.end()
+
+
+class Chart(QWidget):
+    """Draws with a function from day/charts.py; says what is under the pointer and is clicked.
+
+    draw(canvas, w, h, hot) -> [(x, y, w, h, index)]
+    """
+
+    def __init__(self, height, draw, tip, on_click):
+        super().__init__()
+        self.draw, self.tip, self.on_click = draw, tip, on_click
+        self.hits, self.hot = [], -1
+        self.setFixedHeight(height)
+        self.setMouseTracking(True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        self.hits = self.draw(PainterCanvas(p), self.width(), self.height(), self.hot)
+        p.end()
+
+    def at(self, point):
+        return next((i for x, y, w, h, i in self.hits
+                     if x <= point.x() < x + w and y <= point.y() < y + h), -1)
+
+    def mouseMoveEvent(self, e):
+        hot = self.at(e.position())
+        if hot != self.hot:
+            self.hot = hot
+            self.update()
+        if hot >= 0:
+            QToolTip.showText(e.globalPosition().toPoint() + QPoint(0, 12), self.tip(hot), self)
+
+    def mousePressEvent(self, e):
+        e.accept()
+
+    def mouseReleaseEvent(self, e):
+        i = self.at(e.position())
+        if i >= 0 and e.button() == Qt.MouseButton.LeftButton:
+            self.on_click(i)
+
+    def leaveEvent(self, _e):
+        self.hot = -1
+        self.update()
+
+
+class Row(QWidget):
+    """A line of a list, with a thin line under it. It is no handle for moving the window."""
+
+    def __init__(self, look):
+        super().__init__()
+        self.look, self.hovered = look, False
+
+    def mousePressEvent(self, e):
+        e.accept()
+
+    def enterEvent(self, _e):
+        self.near(True)
+
+    def leaveEvent(self, _e):
+        self.near(False)
+
+    def near(self, near):
+        self.hovered = near
+
+    def paintEvent(self, e):
+        below = QRect(0, self.height() - 1, self.width(), 1)
+        if not e.region().intersects(below):
+            return                      # sand moved behind the text, not behind the line
+        line, la = self.look.theme["line"]
+        p = QPainter(self)
+        p.fillRect(below, qcolor(line, la))
+        p.end()
 
 
 def clear_scroll(look, scroll, inside):
@@ -462,23 +551,39 @@ class EditLine(QLineEdit):
 
 # ─────────────────────────── task row ───────────────────────────
 
-class TaskRow(QWidget):
+class Flag(Clickable):
+    """The ! of an important task: lit when it is on, faint when it could be."""
+
+    def __init__(self, look, on, faint, on_click):
+        super().__init__(look, "!", 15, QColor(), on_click, QFont.Weight.Bold)
+        self.look, self.on = look, on
+        self.setFixedWidth(px(look, 14))
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setToolTip(IMPORTANT_HINT)
+        self.show_faint(faint)
+
+    def show_faint(self, faint):
+        set_color(self, qcolor(self.look.theme["prio"][1]) if self.on
+                  else muted(self.look, 0.45 if faint else 0))
+
+
+class TaskRow(Row):
     """One task, from its row in the view model (day/viewmodels.TaskRowView).
 
     page: the TodayPage, which owns the store and rebuilds the rows.
     """
 
     def __init__(self, page, r):
-        super().__init__()
+        super().__init__(page.look)
         self.page, self.r = page, r
-        look = self.look = page.look
-        self._press = None
+        look, T = self.look, self.look.theme
+        self._press = self.flag = self.play = self.time = None
         self.setAcceptDrops(True)
         row = QHBoxLayout(self)
-        row.setContentsMargins(0, px(look, 9), 0, px(look, 9))
-        row.setSpacing(10)
+        row.setContentsMargins(0, px(look, 9), px(look, 6), px(look, 9))
+        row.setSpacing(px(look, 7))
 
-        self.check = Check(look, r.prio, r.done, self.toggle, round(22 * look.scale))
+        self.check = Check(look, 1 if r.important else 2, r.done, self.toggle, round(22 * look.scale))
         row.addWidget(self.check, 0, Qt.AlignmentFlag.AlignVCenter)
 
         texts = QVBoxLayout()
@@ -490,45 +595,30 @@ class TaskRow(QWidget):
             texts.addWidget(self.edit)
             QTimer.singleShot(0, self._focus_edit)
         else:
-            texts.addWidget(Elided(r.title, font(look, 14, strike=r.done),
-                                   muted(look, 0.40) if r.done else qcolor(look.theme["text"])))
+            self.name = Elided(r.title, font(look, 14, strike=r.done),
+                               muted(look, 0.40) if r.done else qcolor(T["text"]))
+            if r.editable:
+                self.name.setCursor(Qt.CursorShape.IBeamCursor)
+            texts.addWidget(self.name)
             if r.carried:
-                texts.addLayout(self._carried_line())
+                texts.addWidget(text_label(look, r.since, 11,
+                                           qcolor(T["accent"]) if r.stale else muted(look, 0.5)))
         row.addLayout(texts, 1)
 
-        if not r.done:
-            running = page.is_running(r.id)
-            self.play = IconButton(look, "pause" if running else "play",
-                                   lambda: page.track(r.id),
-                                   "Pause the timer" if running else "Track time on this")
-            row.addWidget(self.play, 0, Qt.AlignmentFlag.AlignVCenter)
-            mark = Clickable(look, r.mark, 13, qcolor(look.theme["prio"][r.prio]),
-                             lambda: page.cycle_prio(r.id), QFont.Weight.Bold)
-            mark.setToolTip(prio_hint(r.prio))
-            mark.setFixedWidth(mark.fontMetrics().horizontalAdvance("!!!") + 2)
-            mark.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            row.addWidget(mark, 0, Qt.AlignmentFlag.AlignVCenter)
-
-        self.hovered = False
         self.dele = DeleteMark(self, look, lambda: self.hovered and page.delete(r.id))
         row.addWidget(self.dele, 0, Qt.AlignmentFlag.AlignVCenter)
-
-    def _carried_line(self):
-        """'↪ from yesterday', '↪ 3rd day', then once stale: '↪ 4th day · let go'."""
-        look, r = self.look, self.r
-        line = QHBoxLayout()
-        line.setSpacing(4)
-        if not r.stale:
-            line.addWidget(text_label(look, r.carried, 11, muted(look, 0.5)))
-        else:
-            accent = qcolor(look.theme["accent"])
-            line.addWidget(text_label(look, r.carried, 11, accent))
-            go = Clickable(look, LET_GO, 11, accent, lambda: self.page.delete(r.id),
-                           QFont.Weight.Bold)
-            go.setToolTip(LET_GO_HINT)
-            line.addWidget(go)
-        line.addStretch(1)
-        return line
+        if not r.done:
+            self.flag = Flag(look, r.important, False, lambda: page.flag(r.id, not r.important))
+            row.addWidget(self.flag, 0, Qt.AlignmentFlag.AlignVCenter)
+            running = page.is_running(r.id)
+            if running:
+                self.time = text_label(look, "", 13, qcolor(T["accent"]), QFont.Weight.Bold)
+                row.addWidget(self.time, 0, Qt.AlignmentFlag.AlignVCenter)
+            self.play = IconButton(look, "pause" if running else "play", lambda: page.track(r.id),
+                                   "Pause" if running else "Start the timer", lit=running)
+            if page.busy and not running:
+                self.play.set_off()             # one thing at a time: pause the other first
+            row.addWidget(self.play, 0, Qt.AlignmentFlag.AlignVCenter)
 
     # rename
     def _focus_edit(self):
@@ -538,46 +628,27 @@ class TaskRow(QWidget):
     def finish_edit(self, keep):
         if self.page.editing != self.r.id:
             return                      # already finished (Enter, then focus moved away)
+        self.page.editing = None
         if keep:
             self.page.store.rename(self.r.id, self.edit.text())
-        self.page.editing = None
-        QTimer.singleShot(0, self.page.refresh)
-
-    def mouseDoubleClickEvent(self, e):
-        if e.button() == Qt.MouseButton.LeftButton and self.r.editable:
-            self.page.editing = self.r.id
-            QTimer.singleShot(0, self.page.refresh)
+        QTimer.singleShot(0, self.page, self.page.refresh)
 
     def toggle(self):
+        self.page.commit()
         if not self.page.store.toggle(self.r.id):
             return
         self.check.done = not self.r.done
         self.check.update()
         if self.check.done:
             self.page.task_done()
-        QTimer.singleShot(140, self.page.refresh)
+        QTimer.singleShot(140, self.page, self.page.refresh)
 
-    # hover: the × fades in
-    def enterEvent(self, _e):
-        self._near(True)
-
-    def leaveEvent(self, _e):
-        self._near(False)
-
-    def _near(self, near):
-        self.hovered = near
+    # hover: the × and the ! fade in
+    def near(self, near):
+        super().near(near)
         self.dele.refresh()
-        if not self.r.done:
-            self.play.set_near(near)
-
-    def paintEvent(self, e):
-        below = QRect(0, self.height() - 1, self.width(), 1)
-        if not e.region().intersects(below):
-            return                      # sand moved behind the text, not behind the line
-        line, la = self.look.theme["line"]
-        p = QPainter(self)
-        p.fillRect(below, qcolor(line, la))
-        p.end()
+        if self.flag:
+            self.flag.show_faint(near)
 
     # drag and drop: drop a task on another to move it there (and take its priority)
     def mousePressEvent(self, e):
@@ -585,8 +656,14 @@ class TaskRow(QWidget):
             self._press = e.position().toPoint()
         e.accept()                      # a row is not a handle for moving the window
 
-    def mouseReleaseEvent(self, _e):
-        self._press = None
+    def mouseReleaseEvent(self, e):
+        """A click on the name, that did not become a drag, changes it."""
+        pressed, self._press = self._press, None
+        if pressed is not None and self.r.editable and self.page.editing != self.r.id \
+                and self.name.geometry().contains(e.position().toPoint()):
+            self.page.commit()
+            self.page.editing = self.r.id
+            QTimer.singleShot(0, self.page, self.page.refresh)
 
     def mouseMoveEvent(self, e):
         if self._press is None or not e.buttons() & Qt.MouseButton.LeftButton:

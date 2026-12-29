@@ -30,7 +30,7 @@ class Account(Session):
     """Also in no group."""
 
     def exchange(self, *_a):
-        return {"me": {}, "groups": [], "board": None}
+        return {"me": {}, "boards": []}
 
     def sign_out(self):
         self.token = None
@@ -97,9 +97,13 @@ def titles(win):
     return [r.r.title for r in win.page.list.findChildren(TaskRow) if r.isVisible()]
 
 
-def click(win, name):
-    QTest.mouseClick(win.page.links[name], Qt.MouseButton.LeftButton)
+def click(widget):
+    QTest.mouseClick(widget, Qt.MouseButton.LeftButton)
     settle()
+
+
+def switch(win, on):
+    click(win.page.chips["sync", on])
 
 
 def test_a_change_reaches_the_other_window(make, server):
@@ -145,38 +149,42 @@ def test_nothing_is_sent_until_the_second_click(make, server):
     win = make("home", on=False)
     add(win, "secret")
     settle()
-    win.show_page("groups")
-    win.page.go("account")
+    win.show_page("settings")
     settle()
-    assert win.page.sync_text.isHidden() and win.page.links["erase"].isHidden()
-    click(win, "sync")
-    assert win.page.sync_text.text() == sync.ASK and win.page.sync_text.isVisible()
+    assert win.page.text.isHidden() and win.page.erase.isHidden()
+    switch(win, True)
+    assert win.page.text.text() == sync.ASK and win.page.text.isVisible()
+    click(win.page.no)
+    assert not win.syncing.sync.on and win.page.text.isHidden() and win.page.choice.isHidden()
+    switch(win, True)
+    win.show_page("today")                              # neither yes nor no: no
+    win.show_page("settings")
+    settle()
+    assert win.page.choice.isHidden() and not win.syncing.sync.on
     assert not any(path == "/sync" for _m, path, _b in win.account.sent)
-    click(win, "erase")                                 # "no"
-    assert not win.syncing.sync.on and win.page.sync_text.isHidden()
-    click(win, "sync")
-    click(win, "sync")
+    switch(win, True)
+    click(win.page.yes)
     assert win.syncing.sync.on and len(server.items()) == 1
-    assert "on" in win.page.sync_text.text()
+    assert win.page.chips["sync", True].kind == "strong" and win.page.text.isHidden()
 
 
 def test_turning_it_off_and_erasing(make, server):
     win = make("home")
     add(win, "a")
     settle()
-    win.show_page("groups")
-    win.page.go("account")
-    click(win, "sync")
+    win.show_page("settings")
+    settle()
+    switch(win, False)
     assert not win.syncing.sync.on and len(server.items()) == 1 and not win.syncing.regular.isActive()
     win.account.online = False
-    click(win, "erase")
-    assert win.page.links["erase"].text().startswith("sure?")
-    click(win, "erase")
-    assert "still on the server" in win.page.problem.text() and win.page.links["erase"].isVisible()
+    click(win.page.erase)
+    assert win.page.erase.text().startswith("sure?") and len(server.items()) == 1
+    click(win.page.erase)
+    assert "still on the server" in win.page.text.text() and win.page.erase.isVisible()
     win.account.online = True
-    click(win, "erase")
-    click(win, "erase")
-    assert server.items() == {} and win.page.links["erase"].isHidden() and win.page.problem.isHidden()
+    click(win.page.erase)
+    click(win.page.erase)
+    assert server.items() == {} and win.page.erase.isHidden() and win.page.text.isHidden()
     assert [t["title"] for t in win.store.tasks] == ["a"]
 
 
@@ -184,15 +192,13 @@ def test_deleting_the_account_turns_it_off(make, server):
     win = make("home")
     add(win, "a")
     settle()
-    win.show_page("groups")
-    win.page.go("account")
+    win.show_page("settings")
     settle()
-    win.club = {"groups": [], "board": None}
-    win.page.refresh()
-    click(win, "delete")
-    click(win, "delete")
+    click(win.page.delete)
+    assert server.users and win.page.delete.text().startswith("sure?")
+    click(win.page.delete)
     assert not win.syncing.sync.on and not win.syncing.sync.copy_left and server.users == {}
-    assert [t["title"] for t in win.store.tasks] == ["a"]
+    assert [t["title"] for t in win.store.tasks] == ["a"] and win.page.delete.isHidden()
 
 
 def test_done_elsewhere_stops_the_timer_here(make):
@@ -234,13 +240,14 @@ def test_a_picture_never_syncs(tmp_path, server):
 
 def test_signed_out_by_the_server(make, server, monkeypatch):
     win = make("home")
-    win.show_page("groups")
-    win.page.go("account")
+    win.show_page("settings")
+    settle()
 
     def refuse(*_a):
         raise sync.AccountError("Sign in again.", 401)
     monkeypatch.setattr(server, "call", refuse)
     win.syncing.go()
     settle()
-    assert win.page.problem.text() == "Sign in again." and win.page.sign_in.isVisible()
+    assert win.page.text.text() == "Sign in again." and win.page.text.isVisible()
+    assert win.page.chips["in"].text() == "SIGN IN"
     assert win.syncing.sync.on and not win.syncing.regular.isActive()

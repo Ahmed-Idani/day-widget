@@ -487,6 +487,15 @@ def test_rename_ignores_blank(path, clock):
     assert t["title"] == "new name"
 
 
+def test_set_priority(path, clock):
+    s = store(path, clock)
+    t = s.add("a")
+    assert s.set_prio(t["id"], 1)["prio"] == 1 and store(path, clock).tasks[0]["prio"] == 1
+    for bad in (0, 4, True, "1", None):
+        assert s.set_prio(t["id"], bad) is None
+    assert s.set_prio("nope", 1) is None and s.tasks[0]["prio"] == 1
+
+
 def test_cycle_priority_wraps(path, clock):
     s = store(path, clock)
     t = s.add("x", 1)

@@ -78,8 +78,6 @@ class Syncing(QObject):
         if changed:
             self.win.watch_timer()              # a task done elsewhere pauses its timer
             self.win.page.refresh(animate=False)
-            if self.win.stats is not None and self.win.stats.isVisible():
-                self.win.stats.refresh()
         if after:
             self._run(after)
             return
@@ -90,7 +88,7 @@ class Syncing(QObject):
             self._show()
 
     def _show(self):
-        if self.win.page_name == "groups":
+        if self.win.page_name == "settings":
             self.win.page.refresh(animate=False)
 
     # ── something changed here ──

@@ -247,9 +247,7 @@ h3.px { color: var(--sand); margin: 0 0 18px; font-size: 1.5rem; }
 .show-left { grid-template-columns: 378px minmax(0, 1fr); }
 .show-left figure { order: -1; }
 .show figure { margin: 0; }
-.show img, .window img { display: block; max-width: 100%; height: auto; margin-inline: auto; }
-.window { margin: 22px auto 0; width: fit-content; padding: 6px; background: var(--dune-near); clip-path: var(--corners); }
-.window img { clip-path: var(--corners); }
+.show img { display: block; max-width: 100%; height: auto; margin-inline: auto; }
 
 .js .timer.js-only { display: flex !important; }
 .timer {

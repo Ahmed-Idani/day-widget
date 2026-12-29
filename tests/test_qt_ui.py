@@ -23,6 +23,7 @@ import nightshift  # noqa: E402
 import themes  # noqa: E402
 from day.qt import widgets  # noqa: E402
 from day.qt.window import DayWindow, window_flags  # noqa: E402
+from day.viewmodels import ADD_PLACEHOLDER, FIRST_PLACEHOLDER  # noqa: E402
 from day_core import Store  # noqa: E402
 from look import SIZE_W  # noqa: E402
 
@@ -80,21 +81,46 @@ def task(title, prio=2, done=False, **kw):
     return {"id": title.replace(" ", "-"), "title": title, "prio": prio, "done": done, **kw}
 
 
-def test_add_a_task_with_its_priority(make):
-    win = make()
-    QTest.keyClicks(win.page.entry, "!!! call the bank")
-    QTest.keyClick(win.page.entry, Qt.Key.Key_Return)
-    assert [(t["title"], t["prio"]) for t in win.store.tasks] == [("call the bank", 1)]
-    assert win.page.entry.text() == ""
-    assert [r.r.title for r in rows(win)] == ["call the bank"]
+def click(widget):
+    QTest.mouseClick(widget, Qt.MouseButton.LeftButton)
+    QTest.qWait(20)
 
 
-def test_the_priority_picker_sets_the_next_task(make):
+def click_name(r):
+    """On the name of a row, as the pointer does it."""
+    QTest.mouseClick(r, Qt.MouseButton.LeftButton, pos=r.name.geometry().center())
+    QTest.qWait(20)
+
+
+def test_add_a_task(make):
     win = make()
-    QTest.mouseClick(win.page.prio_pick, Qt.MouseButton.LeftButton)       # !! → !
-    QTest.keyClicks(win.page.entry, "water plants")
+    assert win.page.entry.placeholderText() == FIRST_PLACEHOLDER
+    QTest.keyClicks(win.page.entry, "call the bank ~30m")
     QTest.keyClick(win.page.entry, Qt.Key.Key_Return)
-    assert win.store.tasks[0]["prio"] == 3
+    assert [(t["title"], t["prio"]) for t in win.store.tasks] == [("call the bank ~30m", 2)]
+    assert win.page.entry.text() == "" and win.page.entry.placeholderText() == ADD_PLACEHOLDER
+    QTest.keyClicks(win.page.entry, "read")
+    click(next(b for b in win.page.findChildren(widgets.Button) if b.text() == "ADD"))
+    assert [r.r.title for r in rows(win)] == ["call the bank ~30m", "read"]
+
+
+def test_the_mark_makes_the_next_task_important(make):
+    win = make()
+    click(win.page.important)
+    for text in ("rent", "plants"):
+        QTest.keyClicks(win.page.entry, text)
+        QTest.keyClick(win.page.entry, Qt.Key.Key_Return)
+    assert {t["title"]: t["prio"] for t in win.store.tasks} == {"rent": 1, "plants": 2}
+    assert not win.page.important.on                    # for one task only
+
+
+def test_the_tabs_go_everywhere(make):
+    win = make({0: [task("walk")]})
+    for name in ("time", "groups", "settings", "today"):
+        click(win.page.tabs[name])
+        assert win.page_name == name and win.page.tabs[name].here
+        assert sum(t.here for t in win.page.tabs.values()) == 1
+        assert win.page.width() == win.look.card_w
 
 
 def test_tick_a_task(make):
@@ -138,11 +164,12 @@ def test_night_shift(make):
     assert win.frames.interval == nightshift.BUSY_MS     # Cron cheers
 
 
-def test_change_priority(make):
-    win = make({0: [task("walk", prio=2)]})
-    mark = next(w for w in row(win, "walk").findChildren(widgets.Clickable) if w.text() == "!!")
-    QTest.mouseClick(mark, Qt.MouseButton.LeftButton)
-    assert win.store.tasks[0]["prio"] == 3
+def test_important_or_not(make):
+    win = make({0: [task("walk", prio=3)]})
+    click(row(win, "walk").flag)
+    assert win.store.tasks[0]["prio"] == 1 and row(win, "walk").flag.on
+    click(row(win, "walk").flag)
+    assert win.store.tasks[0]["prio"] == 2
 
 
 def test_delete_only_while_the_row_is_hovered(make):
@@ -157,31 +184,43 @@ def test_delete_only_while_the_row_is_hovered(make):
 
 def test_rename_and_cancel(make):
     win = make({0: [task("walk")]})
-    QTest.mouseDClick(row(win, "walk"), Qt.MouseButton.LeftButton)
-    QTest.qWait(20)
-    assert win.editing == "walk"
+    click_name(row(win, "walk"))
     edit = row(win, "walk").edit
-    edit.selectAll()
+    assert edit.hasFocus() and edit.selectedText() == "walk"
     QTest.keyClicks(edit, "long walk")
     QTest.keyClick(edit, Qt.Key.Key_Return)
     QTest.qWait(20)
-    assert win.store.tasks[0]["title"] == "long walk"
-    assert win.editing is None
-
-    QTest.mouseDClick(row(win, "long walk"), Qt.MouseButton.LeftButton)
-    QTest.qWait(20)
+    assert win.store.tasks[0]["title"] == "long walk" and win.editing is None
+    click_name(row(win, "long walk"))
     edit = row(win, "long walk").edit
-    QTest.keyClicks(edit, " nope")
+    QTest.keyClicks(edit, "nope")
     QTest.keyClick(edit, Qt.Key.Key_Escape)
     QTest.qWait(20)
     assert win.store.tasks[0]["title"] == "long walk"
     assert not hasattr(row(win, "long walk"), "edit")
 
 
+def test_a_name_being_typed_survives_everything_else(make):
+    """Another task, the timer or another page: what was typed is kept."""
+    win = make({0: [task("a"), task("b"), task("x"), task("y")]})
+    for old, new, away in (("a", "a0", lambda: click(row(win, "b").flag)),
+                           ("a0", "a1", lambda: win.page.delete("x")),
+                           ("a1", "a", lambda: (click(row(win, "y").check), QTest.qWait(160))),
+                           ("a", "a2", lambda: click_name(row(win, "b"))),
+                           ("b", "b2", lambda: win.page.track("a")),
+                           ("a2", "a3", lambda: win.show_page("time"))):
+        if win.page.editing != old:
+            click_name(row(win, old))
+        row(win, old).edit.setText(new)
+        away()
+        QTest.qWait(20)
+        assert new in [t["title"] for t in win.store.tasks]
+    assert win.log.running["title"] == "a3"
+
+
 def test_done_tasks_are_not_renamed(make):
     win = make({0: [task("walk", done=True)]})
-    QTest.mouseDClick(row(win, "walk"), Qt.MouseButton.LeftButton)
-    QTest.qWait(20)
+    click_name(row(win, "walk"))
     assert win.editing is None
 
 
@@ -200,24 +239,19 @@ def test_the_drag_picture_is_the_row_on_ground(make):
     assert (picture.width(), picture.height()) == (r.width() + 16, r.height())
 
 
-def test_carried_and_stale_tasks(make):
-    win = make({4: [task("passport", prio=1)], 1: [task("bug")]})
+def test_carried_tasks_say_since_when(make):
+    win = make({1: [task("bug"), task("passport", prio=1, **{"from": "2026-12-15"})]})
     assert "↪ from yesterday" in labels(row(win, "bug"))
-    assert {"↪ 5th day ·", "let go"} <= set(labels(row(win, "passport")))
-    go = next(w for w in row(win, "passport").findChildren(widgets.Clickable)
-              if w.text() == "let go")
-    QTest.mouseClick(go, Qt.MouseButton.LeftButton)
-    assert [t["title"] for t in win.store.tasks] == ["bug"]
+    assert "↪ 5th day" in labels(row(win, "passport"))
 
 
-def test_status_streak_and_empty_texts(make):
+def test_the_line_under_the_date(make):
     win = make()
-    assert win.page.meta.text() == themes.THEMES["desert"]["fresh"]
-    assert not win.page.empty.isHidden() and win.page.scroll.isHidden()
-    assert win.page.ring.isHidden()
-    win = make({2: [task("a", done=True)], 1: [task("b", done=True)], 0: [task("c", done=True)]})
-    assert win.page.meta.text() == themes.THEMES["desert"]["all_done"]
-    assert win.page.streak.text() == "◆ 3 days"
+    assert win.page.line.isHidden() and win.page.ring.isHidden()       # nothing to say
+    win = make({2: [task("a", done=True)], 1: [task("b", done=True)], 0: [task("c")]})
+    assert win.page.line.text() == "2 days in a row"
+    win = make({0: [task("c", done=True)]})
+    assert win.page.line.text() == themes.THEMES["desert"]["all_done"]
 
 
 def test_markup_in_a_title_is_shown_as_text(make):
@@ -230,17 +264,19 @@ def test_long_lists_scroll_and_long_titles_are_cut(make):
     win = make({0: [task(f"{i} " + "x" * 400, prio=i % 3 + 1) for i in range(60)]})
     QTest.qWait(20)
     assert win.width() == win.look.card_w
-    assert win.page.scroll.height() == 430
+    assert win.page.scroll.height() == 380
     assert win.height() < 800
 
 
 @pytest.mark.parametrize("theme", list(themes.THEMES))
 @pytest.mark.parametrize("size", list(SIZE_W))
-@pytest.mark.parametrize("px", [2, 3, 4])
-def test_sizes_and_pixels(make, theme, size, px):
-    win = make({0: [task("walk")]}, settings={"theme": theme, "size": size, "pixel": px})
+def test_sizes(make, theme, size):
+    """The old interface's pixel size is not used, and not lost."""
+    win = make({0: [task("walk")]}, settings={"theme": theme, "size": size, "pixel": 4})
     assert win.width() == SIZE_W[size]
-    assert win.page.gap.height() == themes.THEMES[theme]["gap"](px)
+    assert win.page.gap.height() == themes.THEMES[theme]["gap"](3)
+    win.set_setting("anim", False)
+    assert Store(win.store.path).settings["pixel"] == 4
 
 
 def test_a_removed_theme_opens_in_the_desert(make):
@@ -332,8 +368,11 @@ def test_snapshot(tmp_path, theme, event):
         assert json.loads((tmp_path / "d.json").read_text(encoding="utf-8")).get("pos") is None
 
 
-def test_snapshot_of_a_page_it_does_not_have_yet(tmp_path):
-    done = run(["--snapshot", str(tmp_path / "x.png"), "groups"], tmp_path)
+def test_snapshot_of_every_page_and_of_none(tmp_path):
+    for view in ("time", "groups", "settings"):
+        out = tmp_path / f"{view}.png"
+        assert run(["--snapshot", str(out), view], tmp_path).returncode == 0 and png_size(out)
+    done = run(["--snapshot", str(tmp_path / "x.png"), "history"], tmp_path)
     assert done.returncode == 2 and b"today" in done.stderr
 
 

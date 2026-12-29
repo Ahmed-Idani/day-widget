@@ -423,6 +423,15 @@ class Store:
             self.save()
         return t
 
+    def set_prio(self, tid, prio):
+        t = self.find(tid)
+        if not t or prio not in PRIORITIES or isinstance(prio, bool):
+            return None
+        if prio != t["prio"]:
+            t["prio"] = prio
+            self.save()
+        return t
+
     def cycle_prio(self, tid):
         t = self.find(tid)
         if t:

@@ -129,3 +129,20 @@ def test_the_view_runs_carry_over_first(tmp_path):
 def test_a_title_is_passed_on_as_it_is(tmp_path):
     store, look = make(tmp_path, {0: [task("a & <b>b</b>")]})
     assert today_view(store, look).rows[0].title == "a & <b>b</b>"
+
+
+def test_what_the_qt_page_shows_of_it(tmp_path):
+    store, look = make(tmp_path, {1: [task("passport", 1, **{"from": ago(5)})]})
+    view = today_view(store, look)
+    assert [(r.since, r.important) for r in view.rows] == [("↪ 6th day", True)]
+    store, look = make(tmp_path, {2: [task("a", done=True)], 1: [task("b", done=True)],
+                                  0: [task("c")]})
+    view = today_view(store, look)
+    assert view.praise == "2 days in a row"
+    store.toggle(view.rows[0].id)
+    assert today_view(store, look).praise == themes.THEMES["desert"]["all_done"]
+
+
+def test_no_praise_for_nothing(tmp_path):
+    store, look = make(tmp_path, {})
+    assert today_view(store, look).praise == ""

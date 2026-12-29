@@ -2,7 +2,7 @@
 
 A small widget for your Linux desktop that shows **what you have to do today**, most important first.
 
-**New, in preview:** [track your time, see where the week went, and race your friends](#new-in-preview) in a private group.
+**New, in preview:** [time your work, see where the week went](#new-in-preview), and do it together with friends.
 
 <p align="center">
   <img src="docs/demo.gif" width="380" alt="Deep Desert in action: a task is added, and a sandworm breaches the dunes each time one is ticked off; finishing the day sends a giant worm across the sky">
@@ -24,25 +24,21 @@ A small widget for your Linux desktop that shows **what you have to do today**, 
 
 ## New in preview
 
-I'm rebuilding Day with a new interface, and it can do more. It's a preview: it works, but expect a few rough edges. Linux only for now, Windows and macOS are in progress.
+I'm rebuilding Day with a new, simpler interface: tasks, time, groups. That's it. It's a preview: it works, but expect a few rough edges. Linux only for now, Windows and macOS are in progress.
 
 <p align="center">
-  <img src="docs/desert-track.png" width="32%" alt="The track page: a running timer, and what was worked on today and yesterday">
-  <img src="docs/desert-groups.png" width="32%" alt="A study group in Deep Desert: 42 of 45 hours together, and a ranking of four people">
-  <img src="docs/nightshift-groups.png" width="32%" alt="A group at work in Night Shift: 60 of 70 hours together, and a ranking of four people">
+  <img src="docs/desert-tasks.png" width="32%" alt="The tasks page: four tasks, and a timer running on the first">
+  <img src="docs/desert-time.png" width="32%" alt="The time page: a running timer, a bar for each of the last seven days, and what was done today">
+  <img src="docs/nightshift-groups.png" width="32%" alt="Two groups in Night Shift: a bar for everybody, and the goal of the first: 60 of 70 hours">
 </p>
 
-- **Track your time.** Press ▶ on a task and the clock runs. Forgot to start it? Type `biology 9:00-10:30`.
-- **See your week.** Hours a day, on what, at what time, and how far off your guesses are.
-- **Do it together.** A private group for exam week, or a friendly race at work: who did how much this week, and one goal for everybody. It starts again on Monday.
-
-<p align="center">
-  <img src="docs/desert-stats.png" width="80%" alt="The statistics window: hours a day, hours per category and short findings">
-</p>
+- **Track your time.** Press ▶ on a task and the clock runs. Forgot to start or stop it? Click the entry and correct the times.
+- **See your week.** Seven bars. Click a day to see what you did, or see how long each thing took.
+- **Do it together.** A private group for exam week, or a friendly race at work: who worked how long this week, and one goal for everybody. It starts again on Monday.
 
 The names and hours in these pictures are made up.
 
-**Privacy.** Tracking and statistics need no account. Groups do: you sign in with Google, and Day never gets your email or your real name. Your group sees your nickname, your minutes and how many tasks you finished. Never what they are. Sync between your own computers is off until you turn it on, because it does send the names of your tasks to Day's server.
+**Privacy.** Tracking needs no account. Groups do: you sign in with Google, and Day never gets your email or your real name. Your group sees your nickname and your minutes. Never your tasks. Sync between your own computers is off until you turn it on, because it does send the names of your tasks to Day's server.
 
 Try it:
 
@@ -68,7 +64,7 @@ Works on **Ubuntu 22.04 / 24.04** and other GNOME desktops (Debian, Fedora, Arch
 
 ### Try the new interface
 
-Day is getting a new interface (Qt) with time tracking, statistics and groups. You can try it next to the one you have:
+Day is getting a new interface (Qt) with time tracking, your week at a glance and groups. You can try it next to the one you have:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash -s -- --new

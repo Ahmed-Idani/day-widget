@@ -15,7 +15,7 @@ import uvicorn  # noqa: E402
 
 from day.account import Account, AccountError  # noqa: E402
 from day.sync import Sync, erase, exchange  # noqa: E402
-from day.teams import group_view, week_of  # noqa: E402
+from day.teams import groups_view, week_of  # noqa: E402
 from day.timelog import TimeLog  # noqa: E402
 from day_core import Store  # noqa: E402
 from server.app import create_app  # noqa: E402
@@ -69,12 +69,12 @@ def test_two_people_and_a_week(server):
     bob.call("POST", "/groups/join", {"invite": group["invite"]})
     ann.exchange(days, week_of(today))
     club = bob.exchange([{**days[0], "minutes": 30}], week_of(today))
-    view = group_view(club["board"], today)
+    view = groups_view(club).groups[0]
     assert [(m.name, m.you) for m in view.members][0] == ("ann", False) and view.members[1].you
     assert view.together == "2h of 2h" and view.goal == 1.0
     bob.delete()
     assert not bob.signed_in
-    assert len(ann.exchange(days, week_of(today))["board"]["members"]) == 1
+    assert len(ann.exchange(days, week_of(today))["boards"][0]["members"]) == 1
 
 
 def test_two_computers_of_one_person(server, tmp_path):

@@ -41,7 +41,7 @@ from day.platform import data_path  # noqa: E402
 from day.viewmodels import (today_view, prio_hint, next_prio_hint, PRIO_MARK,  # noqa: E402
                             ADD_HINT, ADD_PLACEHOLDER, LET_GO, LET_GO_HINT)
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 DATA_PATH = data_path()
 

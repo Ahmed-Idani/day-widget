@@ -605,15 +605,6 @@ class Sync:
         """Whether the server may still have something of this computer."""
         return self.who is not None
 
-    def words(self, asking=False):
-        """What the GROUPS page says: (text, first link, second link)."""
-        if asking:
-            return ASK, "yes, sync them", "no"
-        if self.on:
-            return self.problem or "Sync is on for this computer.", "turn sync off", \
-                "turn off and erase"
-        return self.problem, "sync my computers", "erase the synced copy" if self.copy_left else ""
-
     # ── one round: begin(), then exchange() and finish() until there is no next job ──
     @property
     def busy(self):

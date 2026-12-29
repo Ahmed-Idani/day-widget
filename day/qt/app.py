@@ -2,8 +2,6 @@
 
     python -m day.qt.app                         # from the repository root
     python -m day.qt.app --snapshot out.png      # render to a PNG and quit
-
-Settings are still missing (issue #2).
 """
 import datetime as dt
 import os
@@ -22,10 +20,10 @@ from day import onlyone
 from day.platform import data_path
 from day.qt.window import PAGES, DayWindow
 
-USAGE = """usage: python -m day.qt.app [--snapshot OUT.png [today|history|track|summary|settings|stats]]
+USAGE = """usage: python -m day.qt.app [--snapshot OUT.png [today|time|groups|settings]]
 
 Env: DAY_WIDGET_DATA=path/to/data.json  DAY_WIDGET_THEME=desert|nightshift
-     DAY_WIDGET_SIZE=s|m|l  DAY_WIDGET_PIXEL=2|3|4  DAY_WIDGET_EVENT=worm|done
+     DAY_WIDGET_SIZE=s|m|l  DAY_WIDGET_EVENT=worm|done
      DAY_WIDGET_TODAY=YYYY-MM-DD
      (these override the saved settings in snapshots only)"""
 
@@ -41,9 +39,8 @@ def snapshot(path, view="today"):
     The same environment overrides as day_widget.py --snapshot. Returns 0, or 2
     for a view this UI does not have yet.
     """
-    if view not in (*PAGES, "stats") or view == "groups":
-        print(f"the Qt UI can show today, history, track, summary, settings and stats, not {view!r}",
-              file=sys.stderr)
+    if view not in PAGES:
+        print(f"the Qt UI can show {', '.join(PAGES)}, not {view!r}", file=sys.stderr)
         return 2
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     clock = None
@@ -52,20 +49,12 @@ def snapshot(path, view="today"):
         clock = lambda: today      # noqa: E731
     app = QApplication.instance() or QApplication(sys.argv[:1])
     store = Store(data_path(), clock=clock)
-    overrides = {"theme": os.environ.get("DAY_WIDGET_THEME")}
-    for key, env in (("size", "DAY_WIDGET_SIZE"), ("pixel", "DAY_WIDGET_PIXEL")):
+    for key, env in (("theme", "DAY_WIDGET_THEME"), ("size", "DAY_WIDGET_SIZE")):
         if os.environ.get(env):
-            overrides[key] = int(os.environ[env]) if key == "pixel" else os.environ[env]
-    for key, value in overrides.items():
-        if value is not None:
-            store.settings[key] = value         # preview only: not validated or saved
+            store.settings[key] = os.environ[env]       # preview only: not validated or saved
     win = DayWindow(store, preview=True)
     win.show()
-    if view in PAGES:
-        win.show_page(view)
-    elif view == "stats":
-        win.show_stats()
-        win.stats.set_span(int(os.environ.get("DAY_WIDGET_SPAN", "7")))
+    win.show_page(view)
     event = os.environ.get("DAY_WIDGET_EVENT")
     if event == "worm":
         QTimer.singleShot(300, lambda: (win.scene.task_done(), win.frames.wake()))
@@ -74,10 +63,6 @@ def snapshot(path, view="today"):
                                         win.frames.wake()))
 
     def shoot():
-        if view == "stats":
-            win.stats.grab().save(path)
-            app.quit()
-            return
         w, h = win.card.width() + 80, win.card.height() + 80
         img = QImage(w, h, QImage.Format.Format_ARGB32_Premultiplied)
         p = QPainter(img)

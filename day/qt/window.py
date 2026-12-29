@@ -9,27 +9,23 @@ import os
 import sys
 import time
 
-from PySide6.QtCore import QEvent, QPoint, Qt, QTimer
-from PySide6.QtGui import QGuiApplication, QPainter, QRegion
+from PySide6.QtCore import QEvent, QPoint, Qt, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices, QGuiApplication, QPainter, QRegion
 from PySide6.QtWidgets import QLayout, QVBoxLayout, QWidget
 
-from look import look_from_settings
+from look import DEFAULT_PIXEL, look_from_settings
 from scenes import SCENES
 from day import teams
 from day.account import Account
 from day.qt.groups import GroupsPage, Net
-from day.qt.history import HistoryPage
 from day.qt.painter import Picture
 from day.qt.settings import SettingsPage
-from day.qt.stats import StatsWindow
-from day.qt.summary import SummaryPage
 from day.qt.syncing import Syncing
+from day.qt.timer import TimePage
 from day.qt.today import TodayPage
-from day.qt.track import TrackPage
 from day.timelog import BEAT_EVERY, TimeLog, path_beside
 
-PAGES = {"today": TodayPage, "history": HistoryPage, "track": TrackPage, "groups": GroupsPage,
-         "summary": SummaryPage, "settings": SettingsPage}
+PAGES = {page.name: page for page in (TodayPage, TimePage, GroupsPage, SettingsPage)}
 SHARE_EVERY = 10 * 60 * 1000        # a signed-in Day tells its groups this often
 
 
@@ -190,12 +186,10 @@ class DayWindow(QWidget):
         self.account = Account(os.path.join(os.path.dirname(os.path.abspath(store.path)),
                                             "account.json"))
         self.net = Net(self)
-        self.club = None                # what the server said last: me, groups, board
-        self.group = None               # id of the group to show; None: the first
+        self.club = None                # what the server said last: me and the groups' boards
         self.signing_in = False
         self.syncing = Syncing(self)
         self.page_name = "today"
-        self.stats = None               # the statistics window, once opened
         self._day = store.key
         self._owned = False
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -213,7 +207,7 @@ class DayWindow(QWidget):
         self.card_layout.setContentsMargins(0, 0, 0, 0)
 
         # Every scene is made once and keeps its state across settings changes.
-        self.look = look_from_settings(store.settings)
+        self.look = self._look()
         host = SceneHost(self)
         self.scenes = {name: make(host) for name, make in SCENES.items()}
         self.scene = self.scenes[self.look.theme["scene"]]
@@ -241,9 +235,13 @@ class DayWindow(QWidget):
     def editing(self):
         return self.page.editing if self.page else None
 
+    def _look(self):
+        # The old interface has a setting for the size of the art's pixels; this one doesn't.
+        return look_from_settings({**self.store.settings, "pixel": DEFAULT_PIXEL})
+
     def apply_settings(self, announce=False):
         """Read the saved settings and build the widget to match."""
-        look = self.look = look_from_settings(self.store.settings)
+        look = self.look = self._look()
         self.card.setFixedWidth(look.card_w)
         self._build_page()
         self.frames.stop()
@@ -255,12 +253,11 @@ class DayWindow(QWidget):
                 self.frames.wake()
         self.page.refresh(animate=False)
         self.card.update()
-        if self.stats is not None and self.stats.isVisible():
-            self.stats.refresh()
 
     # ── pages and the timer ──
     def _build_page(self):
         if self.page is not None:
+            self.page.commit()          # what is being typed is not lost
             self.card_layout.removeWidget(self.page)
             self.page.hide()
             self.page.deleteLater()
@@ -272,11 +269,7 @@ class DayWindow(QWidget):
         self.page_name = name
         self._build_page()
         self.page.refresh(animate=False)
-
-    def show_account(self):
-        self.show_page("groups")
-        if self.account.signed_in:
-            self.page.go("account")
+        self.page.arrive()
 
     def set_setting(self, key, value):
         if self.store.settings.get(key) == value and \
@@ -286,15 +279,6 @@ class DayWindow(QWidget):
             if key == "tz":
                 self._day = self.store.key
             self.apply_settings(announce=key == "theme")
-
-    def show_stats(self):
-        if self.stats is None:
-            self.stats = StatsWindow(self)
-        else:
-            self.stats.refresh()
-        self.stats.show()
-        self.stats.raise_()
-        self.stats.activateWindow()
 
     def watch_timer(self):
         """Beat while something is tracked, and only then."""
@@ -308,9 +292,8 @@ class DayWindow(QWidget):
         """The timer or an entry changed."""
         self._beat.stop()               # a new entry's minutes count from its own start
         self.watch_timer()
+        self.page.commit()
         self.page.refresh()
-        if self.stats is not None and self.stats.isVisible():
-            self.stats.refresh()
 
     # ── the account: nothing here runs before the user signs in ──
     def _watch_account(self):
@@ -323,19 +306,19 @@ class DayWindow(QWidget):
         self.syncing.watch()
 
     def share(self, wrong=""):
-        """Tell the groups the minutes of the last days, and get their boards."""
+        """Tell the groups the minutes of the last days, and get everybody's."""
         def then(club, problem):
             if club is not None:
                 self.club = club
             if not self.account.signed_in:
-                self.club = self.group = None
+                self.club = None
             self._watch_account()
             self.show_problem(wrong or problem)
         if not self.account.signed_in or self.preview:
             then(None, "")
             return
         days, week = teams.totals(self.store, self.log), teams.week_of(self.store.clock())
-        self.net.run(lambda: self.account.exchange(days, week, self.group), then)
+        self.net.run(lambda: self.account.exchange(days, week), then)
 
     def sign_in(self, open_browser):
         def then(_answer, problem):
@@ -345,9 +328,26 @@ class DayWindow(QWidget):
         self.signing_in = True
         self.net.run(lambda: self.account.sign_in(open_browser, lambda: not self.signing_in), then)
 
+    def toggle_sign_in(self):
+        """The button that signs in, stops waiting for the browser, or signs out."""
+        if self.signing_in:
+            self.signing_in = False
+        elif self.account.signed_in:
+            self.leave_account()
+        else:
+            self.sign_in(lambda url: QDesktopServices.openUrl(QUrl(url)))
+        self.show_problem("")
+
+    def leave_account(self, delete=False):
+        def then(_answer, problem):
+            if delete and not problem:
+                self.syncing.sync.erased()
+            self.share(problem)
+        self.net.run(self.account.delete if delete else self.account.sign_out, then)
+
     def show_problem(self, wrong):
-        """The answer to something the user did on the GROUPS page; "" if all went well."""
-        if self.page_name == "groups":
+        """The answer to something the user did with the account; "" if all went well."""
+        if self.page_name in ("groups", "settings"):
             self.page.wrong = wrong
             self.page.refresh()
 
@@ -359,11 +359,10 @@ class DayWindow(QWidget):
 
     def closeEvent(self, e):
         if not self.preview:
+            self.page.commit()
             self.log.beat()             # keep the last seconds; reopened soon, it goes on
             self.syncing.close()
         self.net.closing, self.signing_in = True, False
-        if self.stats is not None:
-            self.stats.close()
         super().closeEvent(e)
 
     def celebrate(self, done, total, day_done):

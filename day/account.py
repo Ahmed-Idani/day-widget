@@ -185,14 +185,12 @@ class Account:
         self.forget()
 
     # ── groups ──
-    def exchange(self, totals, week, group=None):
-        """Send the days, get the groups: {"me", "groups", "board" of `group` or the first}."""
+    def exchange(self, totals, week):
+        """Send the days, get everything about the groups: {"me", "boards"}."""
         self.call("PUT", "/totals", {"totals": totals})
         me, groups = self.call("GET", "/me"), self.call("GET", f"/groups?week={week}")
-        ids = [g["id"] for g in groups]
-        shown = group if group in ids else ids[0] if ids else None
-        board = self.call("GET", f"/groups/{shown}/board?week={week}") if shown else None
-        return {"me": me, "groups": groups, "board": board}
+        return {"me": me, "boards": [self.call("GET", f"/groups/{g['id']}/board?week={week}")
+                                     for g in groups]}
 
 
 def _detail(error):

@@ -1,4 +1,4 @@
-"""Counting time (day/analytics.py) and what the pages show (day/tracking.py). No screen."""
+"""Counting time (day/analytics.py) and the TIME page (day/tracking.py). No screen."""
 import datetime as dt
 import os
 import sys
@@ -44,34 +44,33 @@ def fill(log, entries):
 
 def test_an_entry_over_midnight_counts_for_both_days():
     parts = an.pieces([entry(1, 23, 90)], UTC)
-    assert [(p.day.day, p.hour, p.secs) for p in parts] == [(28, 23, 3600), (29, 0, 1800)]
+    assert [(p.day.day, p.secs) for p in parts] == [(28, 3600), (29, 1800)]
 
 
 def test_pieces_follow_the_chosen_time_zone():
     from zoneinfo import ZoneInfo
     parts = an.pieces([entry(0, 23, 30)], ZoneInfo("Asia/Tokyo"))
-    assert [(p.day, p.hour) for p in parts] == [(dt.date(2026, 12, 30), 8)]
+    assert [p.day for p in parts] == [dt.date(2026, 12, 30)]
 
 
-def test_pieces_lose_no_time_when_summer_time_starts():
+@pytest.mark.parametrize("zone, start", [
+    ("Europe/Paris", dt.datetime(2027, 3, 28, 0, 30, tzinfo=UTC)),       # 2:00 becomes 3:00
+    ("Europe/Paris", dt.datetime(2026, 10, 24, 21, 30, tzinfo=UTC)),     # 3:00 becomes 2:00
+    ("America/Havana", dt.datetime(2027, 3, 14, 3, 30, tzinfo=UTC)),     # there is no midnight
+    ("America/Havana", dt.datetime(2026, 11, 1, 2, 30, tzinfo=UTC))])
+def test_pieces_lose_no_time_when_the_clocks_change(zone, start):
     from zoneinfo import ZoneInfo
-    start = dt.datetime(2027, 3, 28, 0, 30, tzinfo=UTC)          # 1:30 in Paris, then 3:00
-    parts = an.pieces([Entry("e", "x", None, start, 7200)], ZoneInfo("Europe/Paris"))
-    assert sum(p.secs for p in parts) == 7200
-    assert [p.hour for p in parts] == [1, 3, 4]
+    parts = an.pieces([Entry("e", "x", None, start, 5 * 3600)], ZoneInfo(zone))
+    assert sum(p.secs for p in parts) == 5 * 3600
+    assert len({p.day for p in parts}) == len(parts) <= 2
 
 
 def test_every_sum_agrees():
-    entries = [entry(d, h, 50, f"t{d} #tag{d % 3}") for d in range(9) for h in (8, 13, 23)]
+    entries = [entry(d, h, 50, f"t{d % 3}") for d in range(9) for h in (8, 13, 23)]
     parts = an.pieces(entries, UTC)
-    first, last = TODAY - dt.timedelta(days=20), TODAY + dt.timedelta(days=1)
     whole = 9 * 3 * 50 * 60
-    assert an.total(parts) == whole
-    assert sum(s for _d, s in an.per_day(parts, first, last)) == whole
-    assert sum(s for _d, s in an.per_week(parts, first, last)) == whole
-    assert sum(s for _t, s in an.per_tag(parts)) == whole
-    assert sum(s for _t, s in an.per_tag(parts, keep=2)) == whole
-    assert sum(map(sum, an.heatmap(parts))) == whole
+    assert an.total(parts) == sum(s for _n, s in an.per_name(parts)) == whole
+    assert sum(s for _d, s in an.per_day(parts, TODAY - dt.timedelta(days=20), TODAY)) == whole
 
 
 def test_empty_days_are_there_too():
@@ -79,119 +78,73 @@ def test_empty_days_are_there_too():
     assert [s for _d, s in days] == [0, 3600, 0, 0]
 
 
-# ── categories ──
-
-@pytest.mark.parametrize("title, want", [
-    ("fix #Login #work", ("login", "work")), ("no tag", ()), ("issue #42", ()),
-    ("a#b", ()), ("#été plan", ("été",)), ("#work #WORK", ("work",)),
-])
-def test_tags(title, want):
-    assert an.tags_of(title) == want
+def test_no_minute_counts_twice():
+    entries = [entry(0, 9, 60, "a"), entry(0, 9, 60, "b"),
+               Entry("c", "c", None, at(0, 9, 30), 3600), entry(0, 12, 10, "d")]
+    assert [(e.start, e.secs) for e in an.merged(entries)] == [(at(0, 9), 5400), (at(0, 12), 600)]
+    inside = [entry(0, 9, 60, "long"), Entry("s", "short", None, at(0, 9, 10), 60)]
+    assert [e.secs for e in an.merged(inside)] == [3600] and an.merged([]) == []
 
 
-def test_small_categories_are_folded_together():
-    parts = an.pieces([entry(0, 8 + i, 10 * (i + 1), f"x #t{i}") for i in range(5)], UTC)
-    assert [t for t, _s in an.per_tag(parts, keep=3)] == ["#t4", "#t3", an.OTHER]
+def test_the_same_work_is_one_name():
+    parts = an.pieces([entry(1, 9, 20, "emails"), entry(0, 9, 10, "Emails"), entry(0, 11, 5, "x")], UTC)
+    assert an.per_name(parts) == [("Emails", 1800), ("x", 300)]
 
 
-# ── estimates ──
+# ── what the user does ──
 
-def done_task(i, title):
-    return an.Task(f"r{i}", title, 2, True, TODAY, TODAY, an.tags_of(title))
-
-
-def test_the_estimate_factor_needs_five_tasks():
-    tasks = {f"r{i}": done_task(i, "x") for i in range(5)}
-    entries = [entry(0, 8 + i, 45, "x", f"r{i}") for i in range(5)]
-    plans = {f"r{i}": 30 for i in range(5)}
-    pairs = an.estimate_pairs(tasks, entries, plans)
-    assert an.estimate_factor(pairs) == 1.5
-    assert an.estimate_factor(pairs[:4]) is None
+@pytest.mark.parametrize("text, on, title, prio", [
+    ("call", False, "call", 2), ("call", True, "call", 1), ("! call", False, "call", 1),
+    ("call !!!", False, "call", 1), ("!! call", False, "call", 1), ("wow!!!", False, "wow!!!", 2),
+    ("report ~30m #uni", False, "report ~30m #uni", 2)])
+def test_adding_a_task(world, text, on, title, prio):
+    task = tr.add_task(world[0], text, on)
+    assert (task["title"], task["prio"]) == (title, prio)
 
 
-def test_estimates_are_suggested_from_similar_tasks():
-    tasks = {f"r{i}": done_task(i, t) for i, t in enumerate(
-        ["weekly report", "weekly report", "report draft", "gym #sport", "run #sport", "swim #sport"])}
-    entries = [entry(0, 8 + i, m, "x", f"r{i}") for i, m in enumerate((40, 52, 61, 30, 31, 90))]
-    assert an.suggest_estimate("weekly report", tasks, entries) == 50
-    assert an.suggest_estimate("yoga #sport", tasks, entries) == 30
-    assert an.suggest_estimate("call the bank", tasks, entries) is None
+@pytest.mark.parametrize("text", ["", "  ", None, "!!!", "!"])
+def test_nothing_is_no_task(world, text):
+    assert tr.add_task(world[0], text) is None and world[0].tasks == []
 
 
-# ── findings ──
-
-def find(entries, days=None, estimates=None, span=7):
-    days = days or {}
-    roots = {t["id"]: t.get("was", t["id"]) for ts in days.values() for t in ts}
-    return {f.kind: f.text for f in an.findings(days, roots, entries, estimates or {},
-                                                TODAY - dt.timedelta(days=span - 1), TODAY, UTC)}
-
-
-def test_too_little_data_says_nothing():
-    assert find([]) == {} and find([entry(0, 9, 29)]) == {}
-    assert find([entry(0, 9, 45)]) == {}
-
-
-def test_the_trend_compares_with_the_days_before():
-    assert "50% more than the 7 days before" in find([entry(1, 9, 90), entry(8, 9, 60)])["trend"]
-    assert "about the same" in find([entry(1, 9, 62), entry(8, 9, 60)])["trend"]
-    assert "trend" not in find([entry(1, 9, 90), entry(8, 9, 59)])
-
-
-def test_priorities_rolling_tasks_and_categories():
-    def t(tid, title, prio, **kw):
-        return {"id": tid, "title": title, "prio": prio, "done": False, **kw}
-    old = (TODAY - dt.timedelta(days=5)).isoformat()
-    days = {old: [t("a", "Fix the bike", 1, moved=True)],
-            TODAY.isoformat(): [t("b", "Fix the bike", 1, was="a"), t("c", "Mail #work", 2)]}
-    found = find([entry(0, 9, 180, "Mail #work", "c"), entry(1, 9, 20, "read #fun")], days)
-    assert found["priority"] == "High priority (!!!) tasks got 0% of your time."
-    assert found["rolling"] == "“Fix the bike” has rolled over for 5 days and got no time."
-    assert found["category"] == "#work took 90% of your time."
-
-
-def test_best_hours_need_ten_entries_on_five_days():
-    many = [entry(d, h, 50) for d in range(5) for h in (9, 10)]
-    assert find(many)["hours"] == "100% of your work happens between 9:00 and 11:00."
-    assert "hours" not in find(many[:9])
-
-
-# ── the TRACK page ──
-
-def test_nothing_tracked_yet(world):
-    view = tr.track_view(*world)
-    assert view.today == "0m" and view.days == () and view.empty == tr.EMPTY
-    assert view.running == view.finding == view.week == ""
-
-
-def test_it_says_how_to_make_a_category_until_there_is_one(world):
+def test_one_thing_at_a_time(world):
+    """While something runs, nothing else can be started: not a task, a new name or an old entry."""
     store, log = world
-    log.start("read")
-    view = tr.track_view(store, log)
-    assert view.today == view.elapsed == "<1m"      # not "0m" next to a running timer
-    log.running["secs"] = 1200.0
-    assert tr.track_view(store, log).finding == tr.TAG_HINT
-    assert tr.stats_view(store, log, 7).tag_hint == tr.TAG_HINT
-    log.start("read #study")
-    log.running["secs"] = 1200.0
-    assert tr.track_view(store, log).finding != tr.TAG_HINT
-    assert tr.stats_view(store, log, 7).tag_hint == ""
+    a, b = store.add("a"), store.add("b")
+    old = log.add("old", at(0, 9), 600)
+    assert tr.toggle_task(store, log, a["id"]) is True
+    assert not tr.toggle_task(store, log, b["id"])
+    assert not tr.start_entry(store, log, "c") and not tr.again(log, old.id)
+    assert log.running["title"] == "a" and log.entries == [old]
+    assert tr.toggle_task(store, log, a["id"]) is False and log.running is None
+    assert tr.again(log, old.id) and log.running["title"] == "old"
 
 
-def test_a_task_with_an_estimate_from_start_to_done(world):
+def test_the_line_starts_and_finds_tasks(world):
     store, log = world
-    task = tr.add_task(store, log, "!!! write report ~30m", 2)
-    assert (task["title"], task["prio"], log.estimates) == ("write report", 1, {task["id"]: 30})
-    assert tr.toggle_task(store, log, task["id"]) is True
-    log.running["secs"] = 1200.0
-    assert tr.track_view(store, log).running == "write report"
-    assert tr.toggle_task(store, log, task["id"]) is False
-    row = tr.track_view(store, log).days[0].rows[0]
-    assert (row.title, row.length, row.note) == ("write report", "20m", "20m of 30m")
-    store.toggle(task["id"])
-    tr.follow(store, log)
-    assert tr.track_view(store, log).days[0].rows[0].note == "✓ 20m of 30m"
-    assert tr.toggle_task(store, log, task["id"]) is False and log.running is None
+    task = store.add("Call Mum")
+    assert not tr.start_entry(store, log, "  ") and log.running is None
+    assert tr.start_entry(store, log, "call  mum") and log.is_running(task["id"])
+    assert log.running["title"] == "Call Mum"
+    log.pause()
+    assert tr.start_entry(store, log, "report 9:00-10:30") and log.running["task"] is None
+    assert log.running["title"] == "report 9:00-10:30"          # only a name
+
+
+def test_a_task_that_runs_has_one_name(world):
+    """It was changed for the timer only, and came back when the list was read again."""
+    store, log = world
+    task = store.add("Lab report")
+    tr.toggle_task(store, log, task["id"])
+    for name in ("Lab report #uni", "Physics"):
+        assert tr.rename_running(store, log, name) and tr.follow(store, log) is False
+        assert log.running["title"] == store.tasks[0]["title"] == name
+        assert log.is_running(task["id"])
+    assert not tr.rename_running(store, log, "  ") and store.tasks[0]["title"] == "Physics"
+    log.pause()
+    assert not tr.rename_running(store, log, "x")
+    log.start("free")
+    assert tr.rename_running(store, log, "freer") and store.tasks[0]["title"] == "Physics"
 
 
 def test_deleting_a_task_keeps_the_time_under_its_name(world):
@@ -201,8 +154,8 @@ def test_deleting_a_task_keeps_the_time_under_its_name(world):
     log.running["secs"] = 600.0
     store.delete(task["id"])
     assert tr.follow(store, log) is True
-    row = tr.track_view(store, log).days[0].rows[0]
-    assert (row.title, row.length, row.note) == ("call mum", "10m", "")
+    row = tr.time_view(store, log).rows[0]
+    assert (row.title, row.length) == ("call mum", "10m") and log.entries[0].task is None
 
 
 def test_time_stays_together_while_a_task_rolls_over(tmp_path):
@@ -221,73 +174,116 @@ def test_time_stays_together_while_a_task_rolls_over(tmp_path):
     assert log.running is None
 
 
-def test_the_line_starts_adds_and_finds_tasks(world):
-    store, log = world
-    task = store.add("Call Mum")
-    assert tr.start_entry(store, log, "call mum") == "" and log.is_running(task["id"])
-    assert tr.start_entry(store, log, "reading #fun") == "" and log.running["task"] is None
-    assert tr.start_entry(store, log, "report 9:00-10:30") == ""
-    e = log.entries[0]
-    assert (e.title, e.start, e.secs) == ("report", at(0, 9), 5400)
-    assert tr.start_entry(store, log, "x 19:00-20:00") == "That is in the future."
-    assert tr.start_entry(store, log, "9:00-10:00") and tr.start_entry(store, log, " ") == ""
-
-
 def test_editing_an_entry(world):
     store, log = world
     e = log.add("report", at(0, 9), 5430)               # 9:00:00 to 10:30:30
     assert tr.edit_entry(store, log, e.id, "report 2", "9:00-10:30") == ""
     assert log.entries[0].secs == 5430                  # untouched times keep their seconds
-    assert tr.edit_entry(store, log, e.id, "report", "8:30-9:00") == ""
+    assert tr.edit_entry(store, log, e.id, "report", "8:30 - 9") == ""
     assert (log.entries[0].start, log.entries[0].secs) == (at(0, 8, 30), 1800)
-    assert tr.edit_entry(store, log, e.id, "report", "soon") != ""
-    assert tr.edit_entry(store, log, e.id, " ", "8:30-9:00") != ""
-    assert tr.edit_entry(store, log, e.id, "report", "17:00-9:00") == "That is in the future."
+    for times, wrong in (("soon", tr.NO_TIMES), ("10:00-9:00", tr.BACKWARDS),
+                         ("9:00-9:00", tr.BACKWARDS), ("17:00-19:00", tr.FUTURE),
+                         ("9:00-23:30", tr.FUTURE)):
+        assert tr.edit_entry(store, log, e.id, "report", times) == wrong
+    assert tr.edit_entry(store, log, e.id, " ", "8:30-9:00") == tr.NO_NAME
     assert tr.edit_entry(store, log, "nope", "a", "8:30-9:00") != ""
+    assert log.entries[0].secs == 1800
 
 
-def test_the_page_lists_days_newest_first(world):
+def test_an_entry_may_end_after_midnight(world):
     store, log = world
-    fill(log, [entry(1, 9, 60, "a"), entry(0, 9, 30, "b"), entry(0, 11, 15, "c")])
-    view = tr.track_view(store, log)
-    assert [(d.name, d.total, [r.title for r in d.rows]) for d in view.days] == \
-        [("Today", "45m", ["c", "b"]), ("Yesterday", "1h 00m", ["a"])]
-    assert view.today == "45m" and view.week == "1h 45m in 7 days"
-    assert view.bars == (0, 0, 0, 0, 0, 3600, 2700)
+    e = log.add("late", at(1, 22), 600)
+    assert tr.edit_entry(store, log, e.id, "late", "23:00-1:00") == ""
+    assert (log.entries[0].start, log.entries[0].secs) == (at(1, 23), 7200)
+    assert tr.edit_entry(store, log, e.id, "late", "10:00-9:00") == tr.BACKWARDS    # not 23 hours
 
 
-# ── the statistics window ──
+# ── the TIME page ──
 
-@pytest.mark.parametrize("span, bars", [(7, 7), (30, 30), (90, 13)])
-def test_statistics_for_each_span(world, span, bars):
+def test_nothing_yet(world):
+    view = tr.time_view(*world)
+    assert (view.total, view.bars, view.rows, view.names) == ("0m", (), (), ())
+    assert not view.older and not view.newer and view.running == ""
+
+
+def test_what_runs_counts(world):
     store, log = world
-    assert tr.stats_view(store, log, span).empty
-    fill(log, [entry(d, 9, 50, "a #work") for d in range(0, 80, 3)])
-    view = tr.stats_view(store, log, span)
-    assert view.empty == "" and len(view.bars) == bars and view.span == span
-    inside = len(range(0, min(span, 80), 3))
-    assert sum(b.secs for b in view.bars) == inside * 3000
-    assert view.tags[0].name == "#work" and view.tags[0].frac == 1
-    assert any(b.label for b in view.bars)
+    log.start("read")
+    view = tr.time_view(store, log)
+    assert view.total == view.elapsed == "<1m"          # not "0m" next to a running timer
+    log.running["secs"] = 1200.0
+    view = tr.time_view(store, log)
+    assert (view.running, view.total, view.rows) == ("read", "20m", ())
+    assert view.names[0].title == "read" and len(view.bars) == 7
 
 
-def test_a_year_of_entries_is_quick(world):
+def test_a_day_and_its_seven_days(world):
+    store, log = world
+    fill(log, [entry(1, 9, 60, "a"), entry(0, 9, 30, "b"), entry(0, 11, 15, "c"), entry(9, 9, 5, "z")])
+    view = tr.time_view(store, log)
+    assert view.total == "45m" and [r.title for r in view.rows] == ["c", "b"]
+    assert (view.day_name, view.week_name, view.picked) == ("Today", "7 days", 6)
+    assert [b.secs for b in view.bars] == [0, 0, 0, 0, 0, 3600, 2700]
+    assert view.bars[6].label == "TUE" and view.bars[6].tip == "Tue 29 Dec: 45m"
+    assert view.older and not view.newer
+    view = tr.time_view(store, log, week=True)
+    assert view.total == "1h 45m" and view.picked == -1
+    assert [(n.title, n.length, n.frac) for n in view.names] == \
+        [("a", "1h 00m", 1), ("b", "30m", 0.5), ("c", "15m", 0.25)]
+    view = tr.time_view(store, log, TODAY - dt.timedelta(days=9))
+    assert (view.total, view.day_name, view.week_name) == ("5m", "Sun 20 Dec", "16 - 22 Dec")
+    assert view.newer and not view.older and view.picked == 4
+    assert tr.time_view(store, log, TODAY + dt.timedelta(days=3)).day_name == "Today"
+
+
+def test_the_seven_days_over_a_new_year(tmp_path):
+    store = Store(str(tmp_path / "data.json"), clock=lambda: dt.date(2027, 1, 10))
+    log = TimeLog(str(tmp_path / "time.json"), now=lambda: NOW + dt.timedelta(days=12))
+    view = tr.time_view(store, log, dt.date(2027, 1, 2))
+    assert view.week_name == "28 Dec - 3 Jan" and view.newer
+
+
+def test_overlapping_entries_do_not_make_a_day_longer(world):
+    store, log = world
+    fill(log, [entry(0, 9, 60, "a"), entry(0, 9, 60, "b")])
+    view = tr.time_view(store, log)
+    assert view.total == "1h 00m" and view.bars[6].secs == 3600 and len(view.rows) == 2
+
+
+def test_finished_tasks_are_on_their_day(world):
+    store, log = world
+    day = (TODAY - dt.timedelta(days=1)).isoformat()
+    store.data["days"][day] = [
+        {"id": "a", "title": "call", "prio": 2, "done": True}, {"id": "b", "title": "read", "prio": 2, "done": True},
+        {"id": "c", "title": "gym", "prio": 2, "done": False, "moved": True},
+        {"id": "d", "title": "Mail", "prio": 2, "done": True}]
+    fill(log, [entry(1, 9, 30, "read", "b"), entry(1, 12, 30, "mail")])
+    view = tr.time_view(store, log, TODAY - dt.timedelta(days=1))
+    assert [(r.title, r.times) for r in view.rows] == \
+        [("mail", "12:00-12:30"), ("read", "9:00-9:30 · done"), ("call", "")]
+
+
+def test_only_tasks_and_no_timer(world):
+    store, log = world
+    store.toggle(store.add("walk")["id"])
+    view = tr.time_view(store, log)
+    assert view.total == "0m" and [r.title for r in view.rows] == ["walk"] and len(view.bars) == 7
+
+
+def test_five_years_of_entries_are_quick(world):
     import time
     store, log = world
-    log.entries = [entry(d, h, 50, f"t #c{h}") for d in range(365) for h in range(8, 18)]
+    log.entries = [entry(d, h, 50, f"t{h}") for d in range(1825, -1, -1) for h in range(8, 16)]
     start = time.perf_counter()
-    tr.track_view(store, log)
-    tr.stats_view(store, log, 90)
+    tr.time_view(store, log, week=True)
     assert time.perf_counter() - start < 2
 
 
-# ── the labels under the bars ──
+# ── the chart ──
 
-def test_labels_never_touch():
+def test_weekdays_never_touch():
     from day import charts
-    week = ["Mon", "Tue", "Wed"]
+    week = ["MON", "TUE", "WED"]
     assert charts.fit_labels(week, 60) == week
-    assert charts.fit_labels(week, 33) == ["Mo", "Tu", "We"]
-    assert charts.fit_labels(week, 5) == ["M", "T", "W"]
-    assert charts.fit_labels(["1/10", "8/10", "15/10", "22/10"], 40) == ["", "8/10", "", "22/10"]
-    assert charts.fit_labels(["", "9", ""], 1) == ["", "9", ""] and charts.fit_labels([], 9) == []
+    assert charts.fit_labels(week, 32) == ["MO", "TU", "WE"]
+    assert charts.fit_labels(week, 5) == ["M", "T", "W"] and charts.fit_labels([], 9) == []

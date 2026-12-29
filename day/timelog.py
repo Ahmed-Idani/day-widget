@@ -9,7 +9,7 @@ only when it has to (its task is done or gone, the computer slept, Day died).
 Everything is in time.json, next to data.json:
 
     {
-      "running": {"id": "0f…", "title": "write #work", "task": "a1b2c3d4",
+      "running": {"id": "0f…", "title": "write", "task": "a1b2c3d4",
                   "start": "2026-12-29T09:14:03+01:00",
                   "secs": 1260, "beat": "2026-12-29T09:35:03+01:00"},
       "entries": [{"id": "3c…", "title": "call mum", "task": null,
@@ -29,6 +29,8 @@ beat:  the last sign of life of a running entry. The UI calls beat() every
        BEAT_EVERY seconds. If a beat is more than MAX_GAP late, the computer
        slept or Day was not running, and the entry ends at the last beat.
        That needs no suspend or lock hooks, so it works the same on every OS.
+estimates: minutes planned per task. Day no longer asks for them; what is in the
+       file stays there, and is synced.
 gone:  deleted entries, and estimates (~), that the other computers don't know
        about yet. Only there once sync was turned on (see day/sync.py).
 """
@@ -42,7 +44,6 @@ from typing import NamedTuple
 
 BEAT_EVERY = 60                    # seconds between beats
 MAX_GAP = 180                      # a later beat than this means: nobody was working
-LONG_AFTER = 2 * 3600              # a timer running this long may have been forgotten
 MIN_ENTRY = 5                      # shorter ones are a misclick
 MAX_ENTRY = 24 * 3600
 MAX_TITLE = 500
@@ -50,8 +51,7 @@ MAX_ESTIMATE = 24 * 60             # minutes
 MAX_FILE = 32 * 1024 * 1024
 MAX_GONE = 10_000
 
-_ESTIMATE_RE = re.compile(r"~(?:(\d{1,2})h(\d{1,2})?m?|(\d{1,4})m(?:in)?)", re.I)
-_SPAN_RE = re.compile(r"(?<!\S)(\d{1,2}:\d\d)\s?[-–]\s?(\d{1,2}:\d\d)(?!\S)")
+_TIMES_RE = re.compile(r"\s*(\d{1,2})(?:[:.h](\d\d))?\s*[-–]\s*(\d{1,2})(?:[:.h](\d\d))?\s*", re.A)
 
 
 class Entry(NamedTuple):
@@ -74,46 +74,13 @@ def clean_title(text):
     return " ".join((text or "").split())[:MAX_TITLE]
 
 
-def same_work(a, b):
-    """Whether two names differ in their #tags only."""
-    return _without_tags(a) == _without_tags(b)
-
-
-def _without_tags(title):
-    return " ".join(w for w in title.split() if not w.startswith("#")) or title
-
-
-def parse_span(text):
-    """'write report 9:00-10:30' -> ('write report', (9:00, 10:30)); no times: (text, None)."""
-    m = _SPAN_RE.search(text or "")
-    if not m:
-        return clean_title(text), None
+def parse_times(text):
+    """'9:00-10:30', '9-10' or '9.00 – 10.30' -> (9:00, 10:30), else None."""
+    m = _TIMES_RE.fullmatch(text or "")
     try:
-        span = parse_clock(m[1]), parse_clock(m[2])
-    except ValueError:
-        return clean_title(text), None
-    return clean_title(text[:m.start()] + " " + text[m.end():]), span
-
-
-def parse_clock(text):
-    """'9:05' -> dt.time(9, 5), or ValueError."""
-    hour, minute = text.strip().split(":")
-    return dt.time(int(hour), int(minute))
-
-
-def split_estimate(text):
-    """'call the bank ~30m' -> ('call the bank', 30). Also ~2h, ~1h30. None without one."""
-    words, minutes = [], None
-    for word in (text or "").split():
-        m = _ESTIMATE_RE.fullmatch(word)
-        if m and minutes is None:
-            hours, extra, mins = m.groups()
-            value = int(hours) * 60 + int(extra or 0) if hours else int(mins)
-            if 0 < value <= MAX_ESTIMATE:
-                minutes = value
-                continue
-        words.append(word)
-    return " ".join(words), minutes
+        return (dt.time(int(m[1]), int(m[2] or 0)), dt.time(int(m[3]), int(m[4] or 0))) if m else None
+    except ValueError:                  # 25:00
+        return None
 
 
 def duration(secs):
@@ -312,8 +279,6 @@ class TimeLog:
         title = clean_title(title)
         if not self.running or not title:
             return False
-        if not same_work(title, self.running["title"]):
-            self.running["task"] = None         # as in edit()
         self.running["title"] = title
         self.save()
         return True
@@ -327,11 +292,6 @@ class TimeLog:
         if not self.running:
             return 0
         return int(self.running["secs"] + min(MAX_GAP, max(0.0, self._mono() - self._last)))
-
-    @property
-    def long_running(self):
-        """Started by hand, so it can be forgotten: worth a second look."""
-        return self.running_secs() >= LONG_AFTER
 
     # ── reading ──
     def everything(self):
@@ -365,7 +325,7 @@ class TimeLog:
                            secs=secs if secs is not None else old.secs)
         if not new.title or not self._possible(new.start, new.secs):
             return False
-        if not same_work(new.title, old.title):
+        if new.title != old.title:
             new = new._replace(task=None)       # it says something else than the task now
         self.entries.remove(old)
         self._insert(new)
