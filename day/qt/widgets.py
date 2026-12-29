@@ -4,14 +4,14 @@ the progress ring, the checkbox, clickable labels and the task row.
 Sizes follow the GTK layout (layout_css in day_widget.py): a number here is the
 Medium size in pixels, scaled for Small and Large with px(look, n).
 """
-from PySide6.QtCore import QMimeData, QPoint, QSize, Qt, QTimer
+from PySide6.QtCore import QMimeData, QPoint, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QDrag, QFont, QFontMetrics, QPainter, QPalette
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QLineEdit, QScrollArea,
                                QSizePolicy, QVBoxLayout, QWidget)
 
 import pixel
 from day import charts
-from day.qt.painter import PainterCanvas
+from day.qt.painter import Picture
 from day.viewmodels import LET_GO, LET_GO_HINT, prio_hint
 
 MIME = "application/x-day-task"
@@ -125,12 +125,33 @@ class DeleteMark(Clickable):
         set_color(self, muted(self.look, 0.35) if self.row.hovered else QColor(0, 0, 0, 0))
 
 
+class Drawn(QWidget):
+    """A widget of pixel art. draw(cr) paints it and shows() says what it depends on:
+    it is drawn again when that changes, and otherwise painted from the last time.
+    The scene moves behind these all the time, so they are painted often.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.picture, self._shown = Picture(), None
+
+    def paintEvent(self, e):
+        shows = (self.size(), self.shows())
+        if shows != self._shown:
+            self._shown = shows
+            self.picture.record(self.draw)
+        p = QPainter(self)
+        self.picture.paint(p, e.region())
+        p.end()
+
+
 class Elided(QWidget):
     """One line of text that ends in … when it does not fit."""
 
     def __init__(self, text, qfont, color):
         super().__init__()
         self.text, self.color = text, color
+        self._fits = self._line = None
         self.setFont(qfont)
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.setFixedHeight(QFontMetrics(qfont).height())
@@ -148,14 +169,18 @@ class Elided(QWidget):
         return QSize(fm.horizontalAdvance(self.text), fm.height())
 
     def paintEvent(self, _e):
+        if self._fits != (self.text, self.width()):         # kept: painted often, as Drawn is
+            self._fits = self.text, self.width()
+            self._line = self.fontMetrics().elidedText(self.text, Qt.TextElideMode.ElideRight,
+                                                       self.width())
         p = QPainter(self)
         p.setPen(self.color)
-        shown = self.fontMetrics().elidedText(self.text, Qt.TextElideMode.ElideRight, self.width())
-        p.drawText(self.rect(), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, shown)
+        p.drawText(self.rect(), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                   self._line)
         p.end()
 
 
-class IconButton(QWidget):
+class IconButton(Drawn):
     """▶ or ▮▮. Faint until the pointer is near, never shown or hidden (see DeleteMark)."""
 
     def __init__(self, look, name, on_click, tip=""):
@@ -185,13 +210,14 @@ class IconButton(QWidget):
         if e.button() == Qt.MouseButton.LeftButton and self.rect().contains(e.position().toPoint()):
             self.on_click()
 
-    def paintEvent(self, _e):
+    def shows(self):
+        return self.name, self.near, self.hover
+
+    def draw(self, cr):
         T = self.look.theme
         lit = self.hover or self.name == "pause"
-        p = QPainter(self)
-        charts.icon(PainterCanvas(p), self.width(), self.height(), 2, self.name,
+        charts.icon(cr, self.width(), self.height(), 2, self.name,
                     T["accent"] if lit else T["text"], 1.0 if lit else 0.6 if self.near else 0.25)
-        p.end()
 
 
 def footer(look, links):
@@ -255,7 +281,7 @@ def fill_list(scroll, inside, rows, widgets, max_h):
     scroll.setFixedHeight(min(inside.sizeHint().height(), max_h))
 
 
-class PixelText(QWidget):
+class PixelText(Drawn):
     """Text in the 5×7 pixel font (the date)."""
 
     def __init__(self, look, scale, color_key):
@@ -268,14 +294,15 @@ class PixelText(QWidget):
         self.setFixedSize(w + self.scale, h + self.scale)
         self.update()
 
-    def paintEvent(self, _e):
-        p = QPainter(self)
-        pixel.draw_text(PainterCanvas(p), self.text, 0, 0, self.scale,
+    def shows(self):
+        return self.text
+
+    def draw(self, cr):
+        pixel.draw_text(cr, self.text, 0, 0, self.scale,
                         (*self.look.theme[self.color_key], 1), shadow=(0, 0, 0, 0.35))
-        p.end()
 
 
-class Ring(QWidget):
+class Ring(Drawn):
     """The blocky progress ring, filling up smoothly."""
 
     def __init__(self, look, size):
@@ -311,18 +338,18 @@ class Ring(QWidget):
             self.value += d * 0.16
         self.update()
 
-    def paintEvent(self, _e):
+    def shows(self):
+        return self.value, self.target, self.flash, self.text
+
+    def draw(self, cr):
         T = self.look.theme
         track, ta = T["track"]
         color = T["done"] if self.target >= 0.999 else T["accent"]
-        p = QPainter(self)
-        pixel.draw_ring(PainterCanvas(p), self.width(), self.height(),
-                        max(0.0, min(1.0, self.value)), self.flash, self.text, self.look.px,
-                        color, track, ta, T["text"])
-        p.end()
+        pixel.draw_ring(cr, self.width(), self.height(), max(0.0, min(1.0, self.value)),
+                        self.flash, self.text, self.look.px, color, track, ta, T["text"])
 
 
-class Check(QWidget):
+class Check(Drawn):
     """The pixel checkbox, tinted by priority."""
 
     def __init__(self, look, prio, done, on_toggle, size):
@@ -347,12 +374,13 @@ class Check(QWidget):
         if e.button() == Qt.MouseButton.LeftButton and self.rect().contains(e.position().toPoint()):
             self.on_toggle()
 
-    def paintEvent(self, _e):
+    def shows(self):
+        return self.prio, self.done, self.hover
+
+    def draw(self, cr):
         T = self.look.theme
-        p = QPainter(self)
-        pixel.draw_check(PainterCanvas(p), self.width(), self.height(), T["prio"][self.prio],
+        pixel.draw_check(cr, self.width(), self.height(), T["prio"][self.prio],
                          self.done, self.hover, T["ground"])
-        p.end()
 
 
 class EditLine(QLineEdit):
@@ -483,10 +511,13 @@ class TaskRow(QWidget):
         if not self.r.done:
             self.play.set_near(near)
 
-    def paintEvent(self, _e):
+    def paintEvent(self, e):
+        below = QRect(0, self.height() - 1, self.width(), 1)
+        if not e.region().intersects(below):
+            return                      # sand moved behind the text, not behind the line
         line, la = self.look.theme["line"]
         p = QPainter(self)
-        p.fillRect(0, self.height() - 1, self.width(), 1, qcolor(line, la))
+        p.fillRect(below, qcolor(line, la))
         p.end()
 
     # drag and drop: drop a task on another to move it there (and take its priority)

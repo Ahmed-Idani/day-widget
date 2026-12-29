@@ -10,7 +10,7 @@ import sys
 import time
 
 from PySide6.QtCore import QEvent, QPoint, Qt, QTimer
-from PySide6.QtGui import QGuiApplication, QPainter
+from PySide6.QtGui import QGuiApplication, QPainter, QRegion
 from PySide6.QtWidgets import QLayout, QVBoxLayout, QWidget
 
 from look import look_from_settings
@@ -19,7 +19,7 @@ from day import teams
 from day.account import Account
 from day.qt.groups import GroupsPage, Net
 from day.qt.history import HistoryPage
-from day.qt.painter import PainterCanvas
+from day.qt.painter import Picture
 from day.qt.today import TodayPage
 from day.qt.track import TrackPage
 from day.timelog import BEAT_EVERY, TimeLog, path_beside
@@ -89,7 +89,7 @@ class SceneFrames:
 
     def _tick(self):
         if self.scene.tick():
-            self.card.update()
+            self.card.next_frame()
         self._set(self.scene.interval())
 
 
@@ -100,10 +100,22 @@ class Card(QWidget):
         super().__init__()
         self.win = win
         self._grab = None
+        self.picture = Picture()
 
-    def paintEvent(self, _e):
+    def next_frame(self):
+        """The scene moved on: repaint what changed, and nothing else."""
+        region = self.picture.record(self.win.scene.draw)
+        if region is None:
+            self.update()
+        elif not region.isEmpty():
+            self.update(region)
+
+    def paintEvent(self, e):
+        region = e.region()
+        if self.picture.now is None or region == QRegion(self.rect()):
+            self.picture.record(self.win.scene.draw)
         p = QPainter(self)
-        self.win.scene.draw(PainterCanvas(p))
+        self.picture.paint(p, region)
         p.end()
 
     def enterEvent(self, _e):
