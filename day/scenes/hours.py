@@ -34,17 +34,17 @@ _LOOKS = {
     "dawn": dict(
         sky="17143E 35225C 66306E A54770 DE7568 F8B57C",
         dune="C27C7C 99586E A05A66 74405A 6A3650 482440 351B34 221024",
-        rim="FFD9A8", clay="8A4E48 552E40 FFC090 AE6C5C", ink="FFE2B0 17143E",
+        rim="FFD9A8", clay="74403E 4C2A3A FFC090 8E5248", ink="FFE2B0 17143E",
         cloth="4A2440 28122A FFE3C0 2E1428 6A3E2A", moon="F4DCD8 C49AAC", air="E8B4B4", stars=0.4),
     "day": dict(
         sky="1D5874 2F7C8C 5FA7A0 9CCAAE DCDCB0 F8E8BE",
         dune="EBC68A CB9E6A E0AC68 B8824C C88C4C 98643A 8A5830 5C3820",
-        rim="FFF2CC", clay="965A32 66402A FFE0A4 B47444", ink="FFFFFF 1D4A64",
+        rim="FFF2CC", clay="784426 543220 FFE0A4 92562E", ink="FFFFFF 1D4A64",
         cloth="7A3A2C 4A2020 FFF6E0 6A4026 7A4A30", moon="F4F0E4 C8D0C8", air="FFFFFF", stars=0.0),
     "dusk": dict(
         sky="130A26 29113A 541840 8E2C3E CE5A30 F8A044",
         dune="A24A36 762E36 7E3428 541E26 54201C 34121A 2A1014 190A10",
-        rim="FFB066", clay="7E3E2A 4A2020 F0955A B0603A", ink="FFE2B0 0A0618",
+        rim="FFB066", clay="703626 441E1E F0955A 984E32", ink="FFE2B0 0A0618",
         cloth="341620 1A0810 FFE0B0 1E0A10 6A3E2A", moon="F3E0C4 C49A8E", air="E89A7C", stars=0.5),
 }
 _LOOKS = {name: {k: [rgb(c) for c in v.split()] if isinstance(v, str) else [(v,)]
@@ -88,6 +88,11 @@ def _way(hour, up, down):
     long = (down - up) % 24
     gone = (hour - up) % 24
     return gone / long if gone <= long else None
+
+
+def lamp(c, colour):
+    """The light in the walls: paler by day, or it would drown in the sun."""
+    return mix(colour, WHITE, 0.35 * (1 - c.stars))
 
 
 def lit(c, colour):

@@ -7,7 +7,7 @@ import random
 from functools import lru_cache
 
 from day.scenes.cells import blank, box, both, cut, grow, halo, join, move, span
-from day.scenes.hours import WHITE, mix, rgb
+from day.scenes.hours import WHITE, lamp, mix, rgb
 
 BLOCKS = {
     "0": "111101101101111", "1": "110010010010111", "2": "111001111100111",
@@ -115,8 +115,9 @@ def _worn(w, h):
     return light, dark
 
 
-def lane_colours(k, colour, light):
+def lane_colours(k, c, colour, light):
     """(the lane, its bright middle or None). A thin lane is bright all over."""
+    colour = lamp(c, colour)
     bright = mix(colour, WHITE, 0.75)
     if lane_width(k) < 3:
         return mix(colour, bright, light), None
@@ -160,16 +161,16 @@ def build(sheet, ch, x, y, k, c, colour, light=1.0):
     sheet.mask(front, c.wall)
     if k >= 6:
         spots, holes = _worn(w, h)
-        sheet.mask(both(front, spots), c.spots, 0.55)
+        sheet.mask(both(front, spots), c.spots, 0.4)
         sheet.mask(both(front, holes), c.side, 0.4)
-    sheet.mask(cut(front, move(front, 1, 0)), c.edge, 0.45)
-    sheet.mask(cut(front, move(front, 0, 1)), c.edge, 0.75)
+    sheet.mask(cut(front, move(front, 1, 0)), c.edge, 0.35)
+    sheet.mask(cut(front, move(front, 0, 1)), c.edge, 0.6)
     sheet.mask(cut(front, move(front, 0, -1)), c.side, 0.8)
     if k >= 6:                                          # the light on the walls
         near = grow(lane)
         sheet.mask(both(cut(near, lane), walls), colour, 0.45 * light)
         sheet.mask(both(cut(grow(near, True), near), walls), colour, 0.18 * light)
-    body, middle = lane_colours(k, colour, light)
+    body, middle = lane_colours(k, c, colour, light)
     sheet.mask(lane, body)
     if middle:
         inner = lane

@@ -369,7 +369,7 @@ def takedda(p):
 
 def fez(p):
     """Snow in the mountains, then home: a gate and a green roof."""
-    for x, top in ((8, 23), (22, 20)):
+    for x, top in ((9, 23), (21, 17)):
         for i in range(top):
             half = (top - i) * 5 // 9
             p.bars(rgb("8A8CB4"), (x - half, i, 2 * half + 1, 1))
