@@ -1,14 +1,19 @@
-"""The time tracker: how long you worked on each task. No GTK, no Qt.
+"""The time tracker: what you worked on, and for how long. No GTK, no Qt.
 
-One task runs at a time. It is started and paused by hand; it ends by itself
-only when it has to (the task is done or gone, the computer slept, Day died).
+An entry stands on its own: it has a name and a time, and may belong to a task.
+Tasks are what you plan, entries are what you did, so an entry outlives its task.
+
+One entry runs at a time. It is started and paused by hand; it ends by itself
+only when it has to (its task is done or gone, the computer slept, Day died).
 
 Everything is in time.json, next to data.json:
 
     {
-      "running": {"task": "a1b2c3d4", "start": "2026-12-29T09:14:03+01:00",
+      "running": {"id": "0f…", "title": "write #work", "task": "a1b2c3d4",
+                  "start": "2026-12-29T09:14:03+01:00",
                   "secs": 1260, "beat": "2026-12-29T09:35:03+01:00"},
-      "sessions": [{"task": "a1b2c3d4", "start": "2026-12-29T08:00:00+01:00", "secs": 1500}],
+      "entries": [{"id": "3c…", "title": "call mum", "task": null,
+                   "start": "2026-12-29T08:00:00+01:00", "secs": 1500}],
       "estimates": {"a1b2c3d4": 30}
     }
 
@@ -16,11 +21,12 @@ Why its own file: Day 0.3 and older drop fields they don't know when they save
 data.json, so going back to an older version would erase the times.
 
 task:  the id of the *first* copy of a task (Store.roots()), so its time stays
-       together while it rolls over from day to day.
-secs:  time worked. start + secs is when the session ended.
-beat:  the last sign of life of a running timer. The UI calls beat() every
+       together while it rolls over from day to day. null: no task.
+title: the entry's own name. It follows the task's name while there is one.
+secs:  time worked. start + secs is when the entry ended.
+beat:  the last sign of life of a running entry. The UI calls beat() every
        BEAT_EVERY seconds. If a beat is more than MAX_GAP late, the computer
-       slept or Day was not running, and the session ends at the last beat.
+       slept or Day was not running, and the entry ends at the last beat.
        That needs no suspend or lock hooks, so it works the same on every OS.
 """
 import datetime as dt
@@ -28,27 +34,58 @@ import json
 import os
 import re
 import time
+import uuid
 from typing import NamedTuple
 
 BEAT_EVERY = 60                    # seconds between beats
 MAX_GAP = 180                      # a later beat than this means: nobody was working
 LONG_AFTER = 2 * 3600              # a timer running this long may have been forgotten
-MIN_SESSION = 5                    # shorter ones are a misclick
-MAX_SESSION = 24 * 3600
+MIN_ENTRY = 5                      # shorter ones are a misclick
+MAX_ENTRY = 24 * 3600
+MAX_TITLE = 500
 MAX_ESTIMATE = 24 * 60             # minutes
 MAX_FILE = 32 * 1024 * 1024
 
 _ESTIMATE_RE = re.compile(r"~(?:(\d{1,2})h(\d{1,2})?m?|(\d{1,4})m(?:in)?)", re.I)
+_SPAN_RE = re.compile(r"(?<!\S)(\d{1,2}:\d\d)\s?[-–]\s?(\d{1,2}:\d\d)(?!\S)")
 
 
-class Session(NamedTuple):
-    task: str                      # root id
+class Entry(NamedTuple):
+    id: str
+    title: str
+    task: str                      # root id of its task, or None
     start: dt.datetime             # aware
     secs: int
 
     @property
     def end(self):
         return self.start + dt.timedelta(seconds=self.secs)
+
+
+def new_id():
+    return uuid.uuid4().hex
+
+
+def clean_title(text):
+    return " ".join((text or "").split())[:MAX_TITLE]
+
+
+def parse_span(text):
+    """'write report 9:00-10:30' -> ('write report', (9:00, 10:30)); no times: (text, None)."""
+    m = _SPAN_RE.search(text or "")
+    if not m:
+        return clean_title(text), None
+    try:
+        span = parse_clock(m[1]), parse_clock(m[2])
+    except ValueError:
+        return clean_title(text), None
+    return clean_title(text[:m.start()] + " " + text[m.end():]), span
+
+
+def parse_clock(text):
+    """'9:05' -> dt.time(9, 5), or ValueError."""
+    hour, minute = text.strip().split(":")
+    return dt.time(int(hour), int(minute))
 
 
 def split_estimate(text):
@@ -88,17 +125,19 @@ def _whole(value, low, high):
     return isinstance(value, int) and not isinstance(value, bool) and low <= value <= high
 
 
-def _clean_session(raw):
-    if not isinstance(raw, dict) or not isinstance(raw.get("task"), str) or not raw["task"]:
+def _clean_entry(raw):
+    if not isinstance(raw, dict) or not isinstance(raw.get("title"), str):
         return None
-    start = _moment(raw.get("start"))
-    if start is None or not _whole(raw.get("secs"), 1, MAX_SESSION):
+    title, start, task = clean_title(raw["title"]), _moment(raw.get("start")), raw.get("task")
+    if not title or start is None or not _whole(raw.get("secs"), 0, MAX_ENTRY):
         return None
-    return Session(raw["task"], start, raw["secs"])
+    eid = raw.get("id")
+    return Entry(eid if isinstance(eid, str) and eid else new_id(), title,
+                 task if isinstance(task, str) and task else None, start, raw["secs"])
 
 
 class TimeLog:
-    """Sessions of work, saved atomically (and privately) to one JSON file.
+    """Entries of work, saved atomically (and privately) to one JSON file.
 
     now():  the wall clock, aware. mono(): seconds that never jump.
     Both are for tests. The wall clock says when, mono says how long.
@@ -108,9 +147,9 @@ class TimeLog:
         self.path = path
         self._wall = now or (lambda: dt.datetime.now().astimezone())
         self._mono = mono or time.monotonic
-        self.sessions = []              # [Session], oldest first
+        self.entries = []               # [Entry], oldest first, without the running one
         self.estimates = {}             # root id -> minutes
-        self.running = None             # {"task", "start", "secs", "beat"} with datetimes
+        self.running = None             # {"id", "title", "task", "start", "secs", "beat"}
         self.recovered_from = None      # path of a backup made from an unreadable file
         self._last = self._mono()
         self._load()
@@ -140,19 +179,20 @@ class TimeLog:
             except OSError:
                 pass
             return
-        sessions = raw.get("sessions")
-        cleaned = map(_clean_session, sessions if isinstance(sessions, list) else [])
-        self.sessions = sorted((s for s in cleaned if s), key=lambda s: s.start)
+        entries = raw.get("entries")
+        seen = set()
+        for e in map(_clean_entry, entries if isinstance(entries, list) else []):
+            if e and e.secs:
+                self._insert(e._replace(id=new_id()) if e.id in seen else e)
+                seen.add(self.entries[-1].id if e.id in seen else e.id)
         estimates = raw.get("estimates")
         self.estimates = {k: v for k, v in (estimates if isinstance(estimates, dict) else {}).items()
                           if _whole(v, 1, MAX_ESTIMATE)}
         run = raw.get("running")
-        if isinstance(run, dict) and isinstance(run.get("task"), str) and run["task"]:
-            start, beat = _moment(run.get("start")), _moment(run.get("beat"))
-            if start and beat and _whole(run.get("secs"), 0, MAX_SESSION):
-                self.running = {"task": run["task"], "start": start, "secs": run["secs"],
-                                "beat": beat}
-                self._resume()
+        entry, beat = _clean_entry(run), _moment(run.get("beat")) if isinstance(run, dict) else None
+        if entry and beat:
+            self.running = {**entry._asdict(), "beat": beat}
+            self._resume()
 
     def _resume(self):
         """Day started with a timer running: a quick restart goes on, anything else ends it."""
@@ -166,12 +206,11 @@ class TimeLog:
 
     def save(self):
         run = self.running
-        data = {"sessions": [{"task": s.task, "start": s.start.isoformat(), "secs": s.secs}
-                             for s in self.sessions],
+        data = {"entries": [{**e._asdict(), "start": e.start.isoformat()} for e in self.entries],
                 "estimates": self.estimates}
         if run:
-            data["running"] = {"task": run["task"], "start": run["start"].isoformat(),
-                               "secs": int(run["secs"]), "beat": run["beat"].isoformat()}
+            data["running"] = {**run, "start": run["start"].isoformat(), "secs": int(run["secs"]),
+                               "beat": run["beat"].isoformat()}
         folder = os.path.dirname(os.path.abspath(self.path))
         os.makedirs(folder, mode=0o700, exist_ok=True)
         tmp = self.path + ".tmp"
@@ -189,19 +228,23 @@ class TimeLog:
         worked, self._last = mono - self._last, mono
         gap = (now - run["beat"]).total_seconds()
         # mono stands still during sleep on some systems and the wall clock can
-        # be set by hand, so either one being late ends the session.
-        if gap > MAX_GAP or worked > MAX_GAP or run["secs"] + worked > MAX_SESSION:
+        # be set by hand, so either one being late ends the entry.
+        if gap > MAX_GAP or worked > MAX_GAP or run["secs"] + worked > MAX_ENTRY:
             self._finish()
             return False
         run["secs"] += max(0.0, worked)
         run["beat"] = now
         return True
 
+    def _insert(self, entry):
+        self.entries.append(entry)
+        self.entries.sort(key=lambda e: e.start)
+
     def _finish(self):
         run, self.running = self.running, None
-        if run["secs"] >= MIN_SESSION:
-            self.sessions.append(Session(run["task"], run["start"], int(run["secs"])))
-            self.sessions.sort(key=lambda s: s.start)
+        if run["secs"] >= MIN_ENTRY:
+            self._insert(Entry(run["id"], run["title"], run["task"], run["start"],
+                               int(run["secs"])))
 
     def beat(self):
         """Call every BEAT_EVERY seconds. True while a timer runs."""
@@ -211,36 +254,39 @@ class TimeLog:
         self.save()
         return going
 
-    def start(self, task):
-        """Work on `task` (a root id) from now on. Another running task is paused."""
-        if self.running and self.running["task"] == task and self._advance():
-            return
+    def start(self, title, task=None):
+        """Work on this from now on. Whatever ran before is paused. False without a name."""
+        title = clean_title(title)
+        if not title:
+            return False
+        if task and self.is_running(task) and self._advance():
+            return True
         self.pause()
         now = self._now()
         self._last = self._mono()
-        self.running = {"task": task, "start": now, "secs": 0.0, "beat": now}
+        self.running = {"id": new_id(), "title": title, "task": task, "start": now,
+                        "secs": 0.0, "beat": now}
         self.save()
+        return True
 
     def pause(self):
-        """Stop the running timer, if any, and keep its time."""
+        """Stop the running entry, if any, and keep its time."""
         if self.running:
             if self._advance():
                 self._finish()
             self.save()
 
-    def toggle(self, task):
-        """The ▶ / ▮▮ button. Returns True if `task` runs now."""
-        if self.is_running(task):
-            self.pause()
-            return False
-        self.start(task)
-        return True
+    def again(self, eid):
+        """Go on with an old entry: a new one with the same name and task."""
+        e = self.find(eid)
+        return self.start(e.title, e.task) if e else False
 
     def is_running(self, task):
+        """Whether the running entry belongs to this task."""
         return bool(self.running) and self.running["task"] == task
 
     def running_secs(self):
-        """How long the running session has gone on. Changes nothing."""
+        """How long the running entry has gone on. Changes nothing."""
         if not self.running:
             return 0
         return int(self.running["secs"] + min(MAX_GAP, max(0.0, self._mono() - self._last)))
@@ -251,39 +297,55 @@ class TimeLog:
         return self.running_secs() >= LONG_AFTER
 
     # ── reading ──
-    def all_sessions(self):
-        """Every session, the running one included."""
+    def everything(self):
+        """Every entry, the running one included."""
         if not self.running:
-            return list(self.sessions)
-        now = Session(self.running["task"], self.running["start"], self.running_secs())
-        return self.sessions + ([now] if now.secs else [])
+            return list(self.entries)
+        run = {k: v for k, v in self.running.items() if k != "beat"}
+        return self.entries + [Entry(**{**run, "secs": self.running_secs()})]
 
-    def total(self, task):
-        return sum(s.secs for s in self.all_sessions() if s.task == task)
+    def find(self, eid):
+        return next((e for e in self.entries if e.id == eid), None)
 
-    # ── corrections ──
-    def shorten_last(self, task, secs):
-        """Make the last session of `task` `secs` long; 0 removes it. It can only get shorter.
+    # ── by hand ──
+    def add(self, title, start, secs, task=None):
+        """An entry after the fact. None if it has no name, no length, or ends in the future."""
+        title = clean_title(title)
+        if not title or not self._possible(start, secs):
+            return None
+        entry = Entry(new_id(), title, task, start, secs)
+        self._insert(entry)
+        self.save()
+        return entry
 
-        For the timer that was forgotten. A running session is paused first.
-        """
-        if not _whole(secs, 0, MAX_SESSION):
+    def edit(self, eid, title=None, start=None, secs=None):
+        """Change an entry; what is None stays. False (and no change) if it makes no sense."""
+        old = self.find(eid)
+        if old is None:
             return False
-        if self.is_running(task):
-            self.pause()
-        i = next((i for i in range(len(self.sessions) - 1, -1, -1)
-                  if self.sessions[i].task == task), None)
-        if i is None or secs >= self.sessions[i].secs:
+        new = old._replace(title=clean_title(title) if title is not None else old.title,
+                           start=start if start is not None else old.start,
+                           secs=secs if secs is not None else old.secs)
+        if not new.title or not self._possible(new.start, new.secs):
             return False
-        if secs:
-            self.sessions[i] = self.sessions[i]._replace(secs=secs)
-        else:
-            del self.sessions[i]
+        if new.title != old.title:
+            new = new._replace(task=None)       # it says something else than the task now
+        self.entries.remove(old)
+        self._insert(new)
         self.save()
         return True
 
-    def last_session(self, task):
-        return next((s for s in reversed(self.all_sessions()) if s.task == task), None)
+    def _possible(self, start, secs):
+        return (isinstance(start, dt.datetime) and start.tzinfo is not None
+                and _whole(secs, 1, MAX_ENTRY)
+                and start + dt.timedelta(seconds=secs) <= self._now() + dt.timedelta(minutes=1))
+
+    def delete(self, eid):
+        old = self.find(eid)
+        if old:
+            self.entries.remove(old)
+            self.save()
+        return old
 
     def set_estimate(self, task, minutes):
         """Minutes, or None to forget it."""
@@ -295,6 +357,35 @@ class TimeLog:
             return False
         self.save()
         return True
+
+    # ── tasks ──
+    def follow(self, titles, open_now):
+        """Keep up with the tasks. titles: {root id: name} of every task there is;
+        open_now: the root ids that can be worked on today. True if anything changed.
+
+        - done, dropped or deleted: its running entry is paused, the time stays;
+        - renamed: its entries take the new name;
+        - deleted: its entries keep their last name and stand alone from then on.
+        """
+        changed = False
+        if self.running and self.running["task"] and self.running["task"] not in open_now:
+            self.pause()
+            changed = True
+        for i, e in enumerate(self.entries):
+            if e.task is None:
+                continue
+            new = e._replace(title=titles[e.task]) if e.task in titles else e._replace(task=None)
+            if new != e:
+                self.entries[i], changed = new, True
+        run = self.running
+        if run and run["task"] and run["title"] != titles.get(run["task"], run["title"]):
+            run["title"], changed = titles[run["task"]], True
+        for gone in set(self.estimates) - set(titles):
+            del self.estimates[gone]
+            changed = True
+        if changed:
+            self.save()
+        return changed
 
 
 def path_beside(data_path):

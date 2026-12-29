@@ -9,7 +9,7 @@ import pytest
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT)
 from day.timelog import (BEAT_EVERY, LONG_AFTER, TimeLog, duration,  # noqa: E402
-                         path_beside, split_estimate)
+                         parse_span, path_beside, split_estimate)
 
 TZ = dt.timezone(dt.timedelta(hours=1))
 START = dt.datetime(2026, 12, 29, 9, 0, tzinfo=TZ)
@@ -52,18 +52,26 @@ def open_log(path, clock):
 
 
 def secs(log):
-    return [(s.task, s.secs) for s in log.sessions]
+    return [(e.title, e.secs) for e in log.entries]
+
+
+def running(log, title):
+    return bool(log.running) and log.running["title"] == title
+
+
+def spent(log, title):
+    return sum(e.secs for e in log.everything() if e.title == title)
 
 
 def test_start_work_pause(open_log, clock):
     log = open_log()
-    assert log.toggle("a") is True
+    assert log.start("a") is True
     clock.work(25 * 60, log)
-    assert log.running_secs() == log.total("a") == 1500
-    assert log.toggle("a") is False
+    assert log.running_secs() == spent(log, "a") == 1500
+    log.pause()
     assert secs(log) == [("a", 1500)] and log.running is None
-    assert log.sessions[0].start == START
-    assert log.sessions[0].end == START + dt.timedelta(minutes=25)
+    assert log.entries[0].start == START
+    assert log.entries[0].end == START + dt.timedelta(minutes=25)
 
 
 def test_only_one_task_runs(open_log, clock):
@@ -71,7 +79,7 @@ def test_only_one_task_runs(open_log, clock):
     log.start("a")
     clock.work(600, log)
     log.start("b")
-    assert not log.is_running("a") and log.is_running("b")
+    assert not running(log, "a") and running(log, "b")
     clock.work(300, log)
     log.pause()
     assert secs(log) == [("a", 600), ("b", 300)]
@@ -79,12 +87,12 @@ def test_only_one_task_runs(open_log, clock):
 
 def test_starting_the_running_task_again_changes_nothing(open_log, clock):
     log = open_log()
-    log.start("a")
+    log.start("write", "t1")
     clock.work(600, log)
-    log.start("a")
+    log.start("write", "t1")
     clock.work(600, log)
     log.pause()
-    assert secs(log) == [("a", 1200)]
+    assert secs(log) == [("write", 1200)]
 
 
 def test_paused_time_is_not_counted(open_log, clock):
@@ -96,7 +104,7 @@ def test_paused_time_is_not_counted(open_log, clock):
     log.start("a")
     clock.work(60, log)
     log.pause()
-    assert log.total("a") == 660
+    assert spent(log, "a") == 660
 
 
 @pytest.mark.parametrize("mono_runs", [False, True])
@@ -113,7 +121,7 @@ def test_sleep_ends_the_session_at_the_last_beat(open_log, clock, mono_runs, aft
     else:
         log.start("b")
     assert secs(log) == [("a", 600)]
-    assert log.is_running("b") == (after == "start other")
+    assert running(log, "b") == (after == "start other")
 
 
 def test_a_crash_keeps_the_time_until_the_last_beat(open_log, clock):
@@ -133,10 +141,10 @@ def test_a_quick_restart_goes_on(open_log, clock):
     clock.wall += dt.timedelta(seconds=40)
     clock.mono = 5.0                       # a reboot starts this clock again
     again = open_log()
-    assert again.is_running("a")
+    assert running(again, "a")
     clock.work(60, again)
     again.pause()
-    assert again.total("a") == 700
+    assert spent(again, "a") == 700
 
 
 def test_the_clock_set_back_does_not_lose_or_invent_time(open_log, clock):
@@ -146,7 +154,7 @@ def test_the_clock_set_back_does_not_lose_or_invent_time(open_log, clock):
     clock.wall -= dt.timedelta(hours=3)
     clock.work(600, log)
     log.pause()
-    assert log.total("a") == 1200
+    assert spent(log, "a") == 1200
 
 
 def test_summer_time_changes_nothing(path):
@@ -160,7 +168,7 @@ def test_summer_time_changes_nothing(path):
         mono[0] += 60
         assert log.beat()
     log.pause()
-    assert log.total("a") == 3600
+    assert spent(log, "a") == 3600
 
 
 def test_a_misclick_leaves_nothing(open_log, clock):
@@ -168,32 +176,110 @@ def test_a_misclick_leaves_nothing(open_log, clock):
     log.start("a")
     clock.work(3)
     log.pause()
-    assert log.sessions == []
+    assert log.entries == []
 
 
-def test_a_forgotten_timer_is_noticed_and_can_be_shortened(open_log, clock):
+def test_a_forgotten_timer_is_noticed_and_can_be_corrected(open_log, clock):
     log = open_log()
     log.start("a")
     clock.work(LONG_AFTER - 60, log)
     assert not log.long_running
     clock.work(3600, log)
     assert log.long_running
-    assert log.shorten_last("a", 1800) is True
-    assert secs(log) == [("a", 1800)] and log.running is None
-    assert log.shorten_last("a", 7200) is False      # it can't grow
-    assert log.shorten_last("zzz", 0) is False
-    assert log.shorten_last("a", 0) is True
-    assert log.sessions == []
+    log.pause()
+    assert log.edit(log.entries[0].id, secs=1800) is True
+    assert secs(open_log()) == [("a", 1800)]
 
 
-def test_shorten_only_touches_the_last_session_of_that_task(open_log, clock):
+def test_an_entry_needs_a_name(open_log):
     log = open_log()
-    for task in ("a", "a", "b"):
-        log.start(task)
-        clock.work(600, log)
-        log.pause()
-    log.shorten_last("a", 60)
-    assert secs(log) == [("a", 600), ("a", 60), ("b", 600)]
+    assert log.start("  ") is False
+    assert log.running is None
+
+
+def test_going_on_makes_a_new_entry(open_log, clock):
+    log = open_log()
+    log.start("write", "t1")
+    clock.work(600, log)
+    log.pause()
+    assert log.again(log.entries[0].id) is True
+    clock.work(60, log)
+    log.pause()
+    assert secs(log) == [("write", 600), ("write", 60)]
+    assert {e.task for e in log.entries} == {"t1"} and len({e.id for e in log.entries}) == 2
+    assert log.again("nope") is False
+
+
+def test_adding_and_editing_by_hand(open_log):
+    log = open_log()
+    early = START - dt.timedelta(hours=3)
+    e = log.add(" write  report ", early, 3600)
+    assert e.title == "write report"
+    assert log.add("late", START, 3600) is None              # ends in the future
+    assert log.add("x", early, 0) is None and log.add("", early, 60) is None
+    assert log.add("x", early.replace(tzinfo=None), 60) is None
+    assert log.edit(e.id, title="") is False
+    assert log.edit(e.id, secs=99 * 3600) is False
+    assert log.edit("nope", title="x") is False
+    assert log.edit(e.id, title="calls", start=early - dt.timedelta(hours=1), secs=60) is True
+    assert secs(open_log()) == [("calls", 60)]
+    assert log.delete(e.id).title == "calls" and open_log().entries == []
+
+
+def test_renaming_an_entry_cuts_it_loose_from_its_task(open_log):
+    log = open_log()
+    e = log.add("write", START - dt.timedelta(hours=1), 60, task="t1")
+    log.edit(e.id, secs=120)
+    assert log.entries[0].task == "t1"
+    log.edit(e.id, title="something else")
+    assert log.entries[0].task is None
+
+
+# ── entries and their tasks ──
+
+@pytest.fixture
+def tracked(open_log, clock):
+    """An hour on task t1 (30 planned), then t1 running again."""
+    log = open_log()
+    log.start("write", "t1")
+    clock.work(3600, log)
+    log.pause()
+    log.set_estimate("t1", 30)
+    log.start("write", "t1")
+    clock.work(600, log)
+    return log
+
+
+def test_a_finished_task_pauses_and_keeps_its_time(tracked):
+    assert tracked.follow({"t1": "write"}, set()) is True
+    assert tracked.running is None and spent(tracked, "write") == 4200
+    assert {e.task for e in tracked.entries} == {"t1"} and tracked.estimates == {"t1": 30}
+
+
+def test_a_deleted_task_leaves_its_time_behind(tracked, open_log):
+    tracked.follow({}, set())
+    for log in (tracked, open_log()):
+        assert log.running is None and secs(log) == [("write", 3600), ("write", 600)]
+        assert {e.task for e in log.entries} == {None} and log.estimates == {}
+
+
+def test_a_renamed_task_renames_its_entries(tracked, open_log):
+    tracked.follow({"t1": "write more"}, {"t1"})
+    assert tracked.running["title"] == "write more"
+    assert open_log().entries[0].title == "write more"
+
+
+def test_following_changes_nothing_when_nothing_happened(tracked):
+    assert tracked.follow({"t1": "write", "t2": "other"}, {"t1", "t2"}) is False
+    assert tracked.is_running("t1")
+
+
+def test_an_entry_without_a_task_runs_on_whatever_happens_to_tasks(open_log, clock):
+    log = open_log()
+    log.start("reading")
+    clock.work(60, log)
+    assert log.follow({}, set()) is False
+    assert running(log, "reading")
 
 
 def test_everything_survives_a_restart(open_log, clock):
@@ -203,7 +289,7 @@ def test_everything_survives_a_restart(open_log, clock):
     log.pause()
     log.set_estimate("a", 30)
     again = open_log()
-    assert again.sessions == log.sessions and again.estimates == {"a": 30}
+    assert again.entries == log.entries and again.estimates == {"a": 30}
 
 
 @pytest.mark.parametrize("bad", [0, -5, 99999, "30", True, 1.5])
@@ -225,21 +311,24 @@ def test_a_broken_file_is_kept_not_overwritten(path, open_log, text):
     with open(path, "w", encoding="latin-1") as f:
         f.write(text)
     log = open_log()
-    assert log.sessions == [] and log.recovered_from
+    assert log.entries == [] and log.recovered_from
     with open(log.recovered_from, encoding="latin-1") as f:
         assert f.read() == text
 
 
 def test_odd_entries_are_dropped_and_good_ones_kept(path, open_log):
-    good = {"task": "a", "start": START.isoformat(), "secs": 60}
+    good = {"id": "e1", "title": "a", "task": "t1", "start": START.isoformat(), "secs": 60}
     bad = [None, 5, {}, {**good, "secs": -1}, {**good, "secs": "60"}, {**good, "secs": True},
-           {**good, "secs": 10 ** 9}, {**good, "start": "yesterday"}, {**good, "task": ""},
-           {**good, "start": "2026-12-29T09:00:00"}, {**good, "task": 3}]
+           {**good, "secs": 10 ** 9}, {**good, "start": "yesterday"}, {**good, "title": " "},
+           {**good, "start": "2026-12-29T09:00:00"}, {**good, "title": 3}]
     with open(path, "w") as f:
-        json.dump({"sessions": bad + [good], "estimates": {"a": 30, "b": "x", "c": -1},
-                   "running": {"task": "a"}}, f)
+        json.dump({"entries": bad + [good, {**good, "task": 7}], "estimates": {"a": 30, "b": "x", "c": -1},
+                   "running": {"title": "a"}}, f)
     log = open_log()
-    assert secs(log) == [("a", 60)] and log.estimates == {"a": 30} and log.running is None
+    assert secs(log) == [("a", 60), ("a", 60)]
+    assert [e.task for e in log.entries] == ["t1", None]
+    assert len({e.id for e in log.entries}) == 2           # ids are unique
+    assert log.estimates == {"a": 30} and log.running is None
 
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX file modes")
@@ -273,6 +362,18 @@ def test_split_estimate(text, want):
                                      (3600, "1h 00m"), (3900, "1h 05m"), (-5, "<1m")])
 def test_duration(n, want):
     assert duration(n) == want
+
+
+@pytest.mark.parametrize("text, want", [
+    ("write 9:00-10:30", ("write", ((9, 0), (10, 30)))),
+    ("09:15 – 9:45 call  mum", ("call mum", ((9, 15), (9, 45)))),
+    ("write 25:00-26:00", ("write 25:00-26:00", None)),
+    ("score 3-2", ("score 3-2", None)),
+    ("write", ("write", None)), (None, ("", None)),
+])
+def test_parse_span(text, want):
+    title, span = parse_span(text)
+    assert (title, span and tuple((t.hour, t.minute) for t in span)) == want
 
 
 def test_the_times_sit_next_to_the_tasks():
