@@ -5,7 +5,11 @@ import hashlib
 import json
 import os
 import re
+import socket
+import sqlite3
 import sys
+import threading
+import time
 import urllib.parse
 
 import pytest
@@ -73,6 +77,21 @@ def finish(world, browser, q, sub="google-id-1"):
     return browser.get("/auth/callback", params={"state": q["state"][0], "code": sub})
 
 
+def together(*jobs):
+    """Everything at the same moment. The status codes."""
+    out, gate = [None] * len(jobs), threading.Barrier(len(jobs))
+
+    def go(i):
+        gate.wait()
+        out[i] = jobs[i]().status_code
+    threads = [threading.Thread(target=go, args=(i,)) for i in range(len(jobs))]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    return out
+
+
 # ── signing in with Google ──
 
 def sign_in(world, sub="google-id-1"):
@@ -116,6 +135,13 @@ def test_a_code_works_once_only_with_its_verifier_and_not_for_long(world):
     code = sign_in(world)
     world.time += 61
     assert world.http.post("/auth/token", json={"code": code, "verifier": VERIFIER}).status_code == 400
+
+
+def test_a_code_works_for_one_of_many_at_once(world):
+    code = sign_in(world)
+    codes = together(*[lambda: world.browser().post("/auth/token", json={"code": code, "verifier": VERIFIER})
+                       for _ in range(8)])
+    assert sorted(codes) == [200] + [400] * 7
 
 
 def test_a_sign_in_can_only_be_finished_in_the_browser_that_started_it(world):
@@ -210,7 +236,7 @@ def test_too_many_requests_are_slowed_down(world):
     assert codes == {404, 429}
 
 
-@pytest.mark.parametrize("name", ["x", " ", "a" * 25, "<script>", "a\u202eb", "a\nb\x00"])
+@pytest.mark.parametrize("name", ["x", " ", "a" * 25, "\u3164\u3164", "ann\uffa0", "<script>", "a\u202eb", "a\nb\x00"])
 def test_nicknames_are_plain(world, name):
     assert world.user("ann").patch("/me", json={"nickname": name}).status_code == 422
 
@@ -319,7 +345,89 @@ def test_a_day_counts_at_most_sixteen_hours(world):
     assert a.get(f"/groups/{tid}/board", params={"week": MONDAY}).json()["minutes"] == 960
 
 
+def test_who_is_removed_cannot_come_back_with_the_old_code(world):
+    a, b = world.user("ann"), world.user("bob")
+    g = a.post("/groups", json={"name": "Study"}).json()
+    b.post("/groups/join", json={"invite": g["invite"]})
+    a.delete(f"/groups/{g['id']}/members/{b.get('/me').json()['id']}")
+    assert b.post("/groups/join", json={"invite": g["invite"]}).status_code == 404
+    new = a.get("/groups").json()[0]["invite"]
+    b.post("/groups/join", json={"invite": new})
+    b.delete(f"/groups/{g['id']}/members/me")                         # leaving changes nothing
+    assert a.get("/groups").json()[0]["invite"] == new
+
+
+def test_nobody_in_a_group_can_pass_for_somebody_else(world):
+    a, b = world.user("Bob"), world.user("eve")
+    g = a.post("/groups", json={"name": "Study"}).json()
+    assert b.patch("/me", json={"nickname": "bob"}).status_code == 200    # not in a group together
+    assert b.post("/groups/join", json={"invite": g["invite"]}).status_code == 409
+    b.patch("/me", json={"nickname": "eve"})
+    assert b.post("/groups/join", json={"invite": g["invite"]}).status_code == 200
+    for twin in ("Bob", "b0b", "B\u043eb", "\u0412ob", "B.o.b", "B\u00f6b"):
+        assert b.patch("/me", json={"nickname": twin}).status_code == 409, twin
+    assert a.patch("/me", json={"nickname": "BOB"}).status_code == 200    # one's own name is fine
+    assert b.patch("/me", json={"nickname": "Bobby"}).status_code == 200
+
+
+@pytest.mark.parametrize("a, b", [("Nomad 1234", "Nomad 1243"), ("Ali", "Alia"), ("\u6797", "\u68ee"),
+                                  ("--", "++"), ("Omar", "Amar")])
+def test_different_names_stay_different(a, b):
+    from server.app import looks
+    assert looks(a) != looks(b)
+
+
+def test_a_lot_at_once_breaks_no_limit(world):
+    a = world.user("ann")
+    g = a.post("/groups", json={"name": "Study"}).json()
+    users = [world.user(f"user {i}") for i in range(24)]
+    codes = together(*[lambda u=u: u.post("/groups/join", json={"invite": g["invite"]}) for u in users])
+    assert sorted(codes) == [200] * 19 + [402] * 5
+    assert sorted(together(*[lambda i=i: a.post("/groups", json={"name": f"Group {i}"})
+                             for i in range(6)])) == [200] * 2 + [402] * 4
+
+
+def test_what_a_deleted_account_was_still_sending_is_refused(world):
+    for i in range(12):
+        world.app.state.limiter.hits.clear()
+        u = world.user(f"user {i}")
+        codes = together(lambda: u.delete("/me"),
+                         lambda: u.post("/sync", json={"since": 0, "changes": [item("t", 1, "x")]}),
+                         lambda: u.put("/totals", json={"totals": [{"day": MONDAY, "minutes": 1, "tasks": 1}]}),
+                         lambda: u.post("/groups", json={"name": "Study"}))
+        assert set(codes) <= {200, 401}, codes
+    con = sqlite3.connect(world.path)
+    for table in ("users", "items", "totals", "teams", "members", "sessions"):
+        assert con.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0, table
+
+
 # ── sync ──
+
+def test_an_impossible_cursor_is_refused(world):
+    assert world.user("ann").post("/sync", json={"since": 10 ** 30, "changes": []}).status_code == 422
+
+
+def test_a_page_stays_small_enough_for_the_app_to_read(world):
+    a = world.user("ann")
+    for start in range(0, 400, 80):
+        push(a, *[item(f"t{i}", 1000, "\u00e9" * 4000) for i in range(start, start + 80)], since=10 ** 9)
+    seen, cursor, more = [], 0, True
+    while more:
+        r = a.post("/sync", json={"since": cursor, "changes": []})
+        assert len(r.content) < 1_300_000
+        seen += [c["id"] for c in r.json()["changes"]]
+        cursor, more = r.json()["cursor"], r.json()["more"]
+    assert len(seen) == len(set(seen)) == 400
+
+
+def test_asking_for_news_does_not_wait_for_writers(world):
+    a = world.user("ann")
+    con = sqlite3.connect(world.path, isolation_level=None)
+    con.execute("BEGIN IMMEDIATE")
+    began = time.monotonic()
+    assert push(a)["changes"] == [] and time.monotonic() - began < 2
+    con.execute("ROLLBACK")
+
 
 def item(iid, changed, body, kind="task"):
     return {"kind": kind, "id": iid, "changed": changed, "body": body}
@@ -396,6 +504,97 @@ def test_huge_and_unmeasured_bodies_are_refused(world):
     assert a.post("/sync", content=iter([b"x"])).status_code == 413
 
 
+def test_strangers_cannot_send_much(world):
+    big = b"x" * (17 * 1024)
+    for path in ("/auth/token", "/nothing"):
+        assert world.http.post(path, content=big).status_code == 413
+    assert world.http.post("/sync", content=big).status_code == 401
+    assert world.user("ann").put("/totals", content=big).status_code == 413
+
+
+def test_a_body_that_never_ends_is_dropped(world, monkeypatch):
+    import uvicorn
+    from server import app
+    monkeypatch.setattr(app, "BODY_SECS", 0.3)
+    run = uvicorn.Server(uvicorn.Config(world.app, host="127.0.0.1", port=0, log_level="error"))
+    thread = threading.Thread(target=run.run, daemon=True)
+    thread.start()
+    while not run.started:
+        time.sleep(0.01)
+    with socket.create_connection(run.servers[0].sockets[0].getsockname(), 5) as s:
+        s.sendall(b"POST /auth/token HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n\r\n{")
+        assert s.recv(100).startswith(b"HTTP/1.1 408")
+    run.should_exit = True
+    thread.join(5)
+
+
+def test_exports_are_few(world):
+    a = world.user("ann")
+    assert [a.get("/me/export").status_code for _ in range(6)] == [200] * 5 + [429]
+
+
+def test_when_google_hangs_everybody_else_goes_on(world, monkeypatch):
+    wait = threading.Event()
+    real = world.exchange
+    app = create_app({"DAY_ENV": "production", "DAY_DB": str(world.path), "DAY_URL": "https://day.test",
+                      "DAY_SECRET": "s" * 40, "GOOGLE_CLIENT_ID": "client", "GOOGLE_CLIENT_SECRET": "hush"},
+                     clock=lambda: world.time, exchange=lambda *a: wait.wait(20) and real(*a))
+    world.app = app
+    monkeypatch.setattr(app.state.limiter, "full", lambda *_a: False)
+    signing = []
+    for _ in range(50):
+        browser = world.browser()
+        signing.append((browser, world.start(browser)))
+    threads = [threading.Thread(target=finish, args=(world, *x)) for x in signing]
+    for t in threads:
+        t.start()
+    began = time.monotonic()
+    assert world.browser().get("/health").status_code == 200 and time.monotonic() - began < 5
+    wait.set()
+    for t in threads:
+        t.join()
+
+
+def test_a_limit_is_for_a_network_not_an_address(world):
+    from server.app import network
+    assert network("2001:db8:1:2::1") == network("2001:db8:1:2:ffff::9") != network("2001:db8:1:3::1")
+    assert network("203.0.113.9") == "203.0.113.9" == network("::ffff:203.0.113.9") != network("203.0.113.8")
+
+
+def test_the_limiter_does_not_go_through_all_it_knows_every_time():
+    from server.app import Limiter
+    limiter = Limiter()
+    limiter.hits = {f"k{i}": (time.monotonic(), 1) for i in range(60_000)}
+    limiter.full("a", 1)
+    swept = limiter.swept
+    limiter.full("b", 1)
+    assert limiter.swept == swept > 0
+    limiter.hits, limiter.swept = {k: (-100.0, 1) for k in limiter.hits}, -100.0
+    limiter.full("c", 1)
+    assert list(limiter.hits) == ["c"]
+
+
+def test_a_visitor_cannot_pick_his_own_address():
+    """With the settings of the Dockerfile, and a proxy that adds to the header."""
+    from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
+    text = open(os.path.join(os.path.dirname(__file__), "..", "Dockerfile"), encoding="utf-8").read()
+    trusted = re.search(r'"--forwarded-allow-ips", "([^"]+)"', text)[1]
+
+    def seen(client, header):
+        got = {}
+
+        async def app(scope, _r, _s):
+            got.update(scope)
+        coroutine = ProxyHeadersMiddleware(app, trusted)(
+            {"type": "http", "client": (client, 1), "headers": [(b"x-forwarded-for", header)]}, None, None)
+        with pytest.raises(StopIteration):
+            coroutine.send(None)
+        return got["client"][0]
+    assert seen("172.18.0.2", b"203.0.113.9") == "203.0.113.9"
+    assert seen("172.18.0.2", b"9.9.9.9, 203.0.113.9") == "203.0.113.9"
+    assert seen("203.0.113.9", b"9.9.9.9") == "203.0.113.9"
+
+
 def test_answers_are_never_cached_or_framed(world):
     h = world.http.get("/health").headers
     assert h["cache-control"] == "no-store" and "frame-ancestors 'none'" in h["content-security-policy"]
@@ -412,8 +611,45 @@ def test_backups_are_whole_private_and_few(world):
         last = backup(str(world.path), now=dt.datetime(2026, 12, 1 + i))
     kept = sorted(last.parent.iterdir())
     assert len(kept) == 14 and last == kept[-1] and last.stat().st_mode & 0o077 == 0
-    import sqlite3
     assert sqlite3.connect(last).execute("SELECT body FROM items").fetchone()[0] == "keep me"
+
+
+def test_half_a_backup_is_no_backup(world, monkeypatch):
+    from server import backup
+    first = backup.backup(str(world.path), now=dt.datetime(2026, 12, 1))
+
+    def full(_part, _target):
+        raise OSError("no space left")
+    monkeypatch.setattr(backup.os, "replace", full)
+    with pytest.raises(OSError):
+        backup.backup(str(world.path), now=dt.datetime(2026, 12, 2))
+    assert list(first.parent.iterdir()) == [first]
+
+
+def test_a_day_of_releases_does_not_push_out_the_nights_before(world):
+    from server.backup import backup
+    night = backup(str(world.path), now=dt.datetime(2026, 12, 1, 3))
+    for i in range(20):
+        backup(str(world.path), now=dt.datetime(2026, 12, 2, 10, i))
+    assert night.exists() and len(list(night.parent.iterdir())) == 15
+
+
+def test_deleted_means_gone_from_the_files_too(world):
+    reader = sqlite3.connect(world.path)                 # keeps the write-ahead log alive
+    reader.execute("SELECT count(*) FROM users").fetchall()
+    a = world.user("ann")
+    push(a, item("t1", 1000, "my secret plan"))
+    a.delete("/me")
+    assert b"my secret plan" not in b"".join(
+        p.read_bytes() for p in world.path.parent.iterdir() if p.is_file())
+    reader.close()
+
+
+def test_made_up_methods_do_not_fill_the_numbers(world):
+    for i in range(5):
+        world.http.request(f"MADE-UP-{i}", "/health")
+    text = world.app.state.metrics.text()
+    assert "MADE-UP" not in text and 'route="/health",method="other",status="405"} 5' in text
 
 
 def test_the_numbers_for_the_dashboard(world):
