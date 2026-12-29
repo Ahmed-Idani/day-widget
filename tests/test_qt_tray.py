@@ -152,6 +152,8 @@ def test_the_time_is_right_when_the_menu_opens(make):
     win.log.running["secs"] = 120.0
     icon.menu.aboutToShow.emit()
     assert lines(icon)[0] == "write · 2m"
+    choose(icon, "write · 2m")
+    assert win.page_name == "time" and win.log.running
 
 
 def test_start_something_new_and_the_settings(make):

@@ -154,7 +154,6 @@ class Tray(QObject):
                     self.menu.addSeparator()
                     continue
                 line = self.menu.addAction("")
-                line.setEnabled(bool(item.action))
                 # Later: it may change this very menu.
                 line.triggered.connect(lambda _on=False, i=item: QTimer.singleShot(
                     0, self, lambda: self.do(i.action, i.arg)))
@@ -195,9 +194,10 @@ class Tray(QObject):
             win.present()
             if action == "settings":
                 win.show_page("settings")
-            elif action == "new":
+            elif action in ("time", "new"):
                 win.show_page("time")
-                win.page.entry.setFocus()
+                if action == "new":
+                    win.page.entry.setFocus()
 
     # ── the bar can go away: switched off, restarted, or the screen is locked ──
     def _bar_changed(self):

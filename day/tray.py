@@ -29,7 +29,7 @@ class Now:
 
 @dataclass(frozen=True)
 class Item:
-    """A line of the menu. Without an action it is only text; without text, a separator."""
+    """A line of the menu. Without text it is a separator."""
     text: str = ""
     action: str = ""
     arg: str = ""
@@ -107,7 +107,8 @@ def tooltip(now):
 
 def menu(now, recent, visible):
     """The Items of the menu, top to bottom. visible: whether Day is on the desktop."""
-    timer = [Item(headline(now))] if now.state != IDLE else []
+    # Desktops draw a line that does nothing very pale, so this one opens the page.
+    timer = [Item(headline(now), "time")] if now.state != IDLE else []
     if now.state == RUNNING:
         timer.append(Item("Pause", "pause"))
     elif now.state == PAUSED:

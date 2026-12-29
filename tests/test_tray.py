@@ -133,9 +133,9 @@ ALWAYS = ["", "show", "hide", "settings", "", "remove", "quit"]
 @pytest.mark.parametrize("now, recent, expected", [
     (Now(), (), ["new", *ALWAYS]),
     (Now(), (("a", "x"), ("b", "y")), ["start", "start", "new", *ALWAYS]),
-    (Now(RUNNING, "w", 60), (("a", "x"),), ["", "pause", "stop", *ALWAYS]),
-    (Now(PAUSED, "w", 60), (("a", "x"),), ["", "resume", "stop", "", "start", *ALWAYS]),
-    (Now(BREAK, "", 60), (("a", "x"),), ["", "stop", *ALWAYS]),
+    (Now(RUNNING, "w", 60), (("a", "x"),), ["time", "pause", "stop", *ALWAYS]),
+    (Now(PAUSED, "w", 60), (("a", "x"),), ["time", "resume", "stop", "", "start", *ALWAYS]),
+    (Now(BREAK, "", 60), (("a", "x"),), ["time", "stop", *ALWAYS]),
 ])
 def test_the_menu_holds_only_what_fits(now, recent, expected):
     assert actions(tray.menu(now, recent, True)) == expected
