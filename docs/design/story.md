@@ -1,69 +1,50 @@
-# The story
+# The journeys of Ibn Battuta
 
-You walk only while you focus. One hour of focus is one hour of road. 20 places, 80 hours.
+Ibn Battuta was born in Tangier in 1304. He travelled for almost thirty years, and then told his journeys to a writer. In Day you travel with him. You move only while you focus: one hour of focus is one hour of road.
 
-## Deep Desert
+**Daily goal.** Fires appear in the dark: people have come out to meet the caravan, as they did for him before Walata.
 
-**The world.** Nobody remembers its name. Once it was green. Tall lamps stood in a ring, and a giant worm followed their light, round and round. Its tunnels carried water everywhere. Then the lamps went out. The worm lost its way, and the land dried. Today people only know the sand, and they fear the worm. You see one last light, far in the east.
+**Seven goals reached** (not in a row, a missed day costs nothing). One rare night, the giant Rukh flies across the moon.
 
-**Who walks.** You, in a long cloak and a mask, with a lamp. Two friends. A sled with a sail that floats over the sand. Later a small machine (place 4) and an old woman (place 13). There are no animals from Earth. The only animal is the worm.
+**A day without focus.** The caravan rests by the fire. Nothing is lost.
 
-**Daily goal.** You walked far enough for the worm to see your lamp. It rises. In the first places it stays far away. Later it comes close.
+## Desert: from Sijilmasa to Mali and home, 1352 to 1354
 
-**Seven goals reached** (not in a row, a missed day costs nothing). One rare night: the two moons meet, stars fall, flowers open in the sand, or the worm brings its young.
+His last journey. 20 places, 80 hours.
 
-**A day without focus.** The caravan sits by the fire. Nothing is lost.
+| | Hours | Place | Line in Day | What he tells |
+|---|---|---|---|---|
+| 1 | 0 | Sijilmasa | The last town before the sand. We buy camels, and food for four months. | February 1352. The food was for the camels. |
+| 2 | 1 | The Open Sand | No road here. The wind takes a hill and puts it somewhere else. | He saw no track, only sand that moves. |
+| 3 | 3 | Taghaza | A town built of salt, even the mosque. The roofs are camel skins. | They arrived after 25 days. |
+| 4 | 5 | The Salt Mine | The people who cut the salt are not free. I can leave. They cannot. | Only enslaved people lived there, to dig the salt. |
+| 5 | 8 | The Rain Pools | Ten nights without a well. But it rained, and we find water everywhere. | Pools were rare there. They were lucky. |
+| 6 | 11 | The Lost Man | One of us went away and never came back. Now we stay together. | After that he never rode ahead or fell behind. |
+| 7 | 14 | Tisarahla | Water under the sand. We rest three days and mend our waterskins. | Every caravan stopped there. |
+| 8 | 18 | The Messenger | One man rides ahead, alone, to say we are coming. Everything depends on him. | If he died on the way, the caravan could die too. |
+| 9 | 22 | The Guide | Our guide can hardly see. Nobody knows this road better. | One eye was blind, the other was sick. |
+| 10 | 26 | The Fires | The seventh night. Fires in the dark! They came to meet us. | The people of Walata came out to them. |
+| 11 | 30 | Walata | Two months of sand are over. Watermelons grow in the shade of small palms. | He found the town very hot. |
+| 12 | 35 | The Great Trees | One tree, and our whole caravan rests in its shade. | Very old trees on the road to Mali, probably baobabs. |
+| 13 | 40 | The Weaver | I look into a hollow tree. A man sits inside, making cloth. | He was surprised too. |
+| 14 | 45 | The Great River | That little boat by the river bank is moving. It is a crocodile. | On the Niger. He thought it was the Nile. |
+| 15 | 50 | The King's Poets | The king's poets come in, dressed as birds. | At the court of Mansa Sulayman, in Mali. |
+| 16 | 56 | The Gift | I hoped for gold. I got three breads, beef and sour milk. I laughed. | The welcome gift, in 1352. |
+| 17 | 62 | The Moonlit River | Moonlight. Sixteen huge animals. Elephants? No. They walk into the river. | They were hippos. He left Mali in February 1353. |
+| 18 | 68 | Timbuktu | From here I travel by boat, cut out of one single tree. | Down the Niger to Gao, stopping at a village every night. |
+| 19 | 74 | Takedda | A letter from the Sultan, far away in Fez: come home. | Near the copper mines. He bought two camels and left. |
+| 20 | 80 | Fez | Snow in the mountains, then home. I tell my story, and somebody writes it. | The writer was Ibn Juzayy. We still read the book today. |
 
-| | Hours | Place | Line |
-|---|---|---|---|
-| 1 | 0 | The Last Well | The well is dry. Far in the east, a light blinks. We go. |
-| 2 | 1 | The Old Posts | Metal posts stand in a row. Somebody walked this way before us. |
-| 3 | 3 | The Glass Eye | A glass eye, big as a house. Something once burned behind it. |
-| 4 | 5 | The Small Machine | Something ticks under the sand. We dig. It has legs, and it follows us. |
-| 5 | 8 | The First Oasis | One pool, three trees. The water is warm, as if something just passed below. |
-| 6 | 11 | The Wide Track | Its track, wide as a river. It was here this morning. It let us pass. |
-| 7 | 14 | The Red Storm | Storm. We sit close, around one lamp. Something very big circles us. |
-| 8 | 18 | The Dark Towers | Forty towers, all dark. The small machine knocks on each one, and waits. |
-| 9 | 22 | The Buried Town | Only roofs. On a wall, children painted a worm with a garden on its back. |
-| 10 | 26 | The Old Skin | An empty skin, long as a street. It is still growing. |
-| 11 | 30 | The Glass Plain | Lightning turned the sand to glass. Below us, a shadow follows our lamp. |
-| 12 | 35 | The Map Room | A map of lights on the floor: towers in a ring, one road between them. |
-| 13 | 40 | The Old Woman | An old woman walks towards us. "You saw my light," she says. "Good." |
-| 14 | 45 | The Dry Harbour | Ships on dry land. So the sea was real. |
-| 15 | 50 | The First Lamp | The small machine knows what to do. One tower lights up again. |
-| 16 | 56 | The Visitor | The sand lifts. The worm swims round the light, slowly, like a moth. |
-| 17 | 62 | The Wet Tunnel | We walk in its tunnel. The walls are wet. The worm brings the water. |
-| 18 | 68 | The Ring | Tower after tower, we light the road. Behind us, things begin to grow. |
-| 19 | 74 | The Last Light | The light we followed, almost out. She kept it alone for forty years. |
-| 20 | 80 | The Rain | We light it again. The worm comes home. It rains. Far away, somebody looks up. |
+## The other three
 
-**After the end.** That somebody is the next traveller. A new crossing starts, and the desert is a little greener each time.
+I write their 20 places after the desert is approved.
 
-## Night Shift
+**Sea.** India to China and back, 1341 to 1347. A storm at Calicut breaks the ships, he becomes a judge in the Maldives, and one morning the sailors see a mountain that flies.
 
-**The world.** Cron looks after a huge empty building, at night. Everybody left years ago. One night an old screen says "hello?". A cable leads to whoever wrote it. Cron follows the cable, and turns on the lights on his way.
+**Forest.** Ceylon, 1344. He climbs Adam's Peak, through a forest with monkeys, leeches and rubies, holding on to iron chains.
 
-**Daily goal.** The night train rushes past the windows, all lit up. **Seven goals reached:** one rare night, the whole city turns on its lights.
+**The Book of Wonders.** Not a real journey: the creatures people believed in then, drawn like a page of an old painted book. The Rukh leads the way.
 
-| | Hours | Place | Line |
-|---|---|---|---|
-| 1 | 0 | The Server Room | Three in the morning. An old screen says: hello? Nobody works here but Cron. |
-| 2 | 1 | The Long Corridor | The cable goes left. Cron has never gone left. |
-| 3 | 3 | The Kitchen | Forty cups, all clean. Cron washes them every night, just in case. |
-| 4 | 5 | The Lost Vacuum | A small vacuum robot drives in circles. Now it drives behind Cron. |
-| 5 | 8 | The Roof Garden | Plants on the roof, all alive. Somebody waters them. It isn't Cron. |
-| 6 | 11 | The Lift | The lift has one button without a number. The cable goes there. |
-| 7 | 14 | The Power Cut | Everything goes dark. Only one small screen still says: hello? |
-| 8 | 18 | The Archive | A million tapes. One is still warm. It plays somebody laughing. |
-| 9 | 22 | The Mail Room | Letters for everybody who left. One has Cron's name on it. |
-| 10 | 26 | The Quiet Office | The letter says: keep the lights on, Cron. We are coming back. |
-| 11 | 30 | The Flooded Cellar | The cellar is under water. Small lights swim there. They know the way. |
-| 12 | 35 | The Cable Room | All cables end here, except one. It goes under the street. |
-| 13 | 40 | The Old Guard | An old guard robot opens the gate. "She writes to me too," he says. |
-| 14 | 45 | The Empty Station | A station under the city. The clock is right. No train comes. |
-| 15 | 50 | The Keyboard | Cron finds a keyboard. He types: hello. He is good at waiting. |
-| 16 | 56 | The Night Train | A train stops, the first in years. It knows where Cron is going. |
-| 17 | 62 | The Other Side | Another tower. Every window is dark, except one. |
-| 18 | 68 | The Stairs | Ninety floors. Behind Cron, one lamp after another goes on. |
-| 19 | 74 | The Same Room | The same room, the same screen. A small robot sleeps at the keyboard. |
-| 20 | 80 | Two Windows | She wakes up and writes: hello, Cron. In the morning, people come back. |
+## Where the facts come from
+
+His own book, in the English translation of H. A. R. Gibb ([excerpts](https://sourcebooks.fordham.edu/source/1354-ibnbattuta.asp)) and, for Ceylon, of [Samuel Lee](https://franpritchett.com/00generallinks/ibnbatuta/09ceylon.html). The way home: [UC Berkeley](https://orias.berkeley.edu/node/176) and [Aramco World](https://archive.aramcoworld.com/issue/200004/the.longest.hajj.the.journeys.of.ibn.battuta.part.3-from.traveler.to.memoirist.china.mali.and.home.htm). The Rukh: [Maidens and Manuscripts](https://maidensandmanuscripts.com/2019/07/22/ibn-battuta-and-the-roc/). The lines in Day are our own words, not quotes. Historians doubt some parts of his book, so Day says "he tells", not "it is true".
