@@ -66,6 +66,7 @@ button.danger{background:var(--red)}
 .say{border:2px solid var(--link);padding:.7rem 1rem;margin:1rem 0}.wrong{border-color:var(--red)}
 table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:.35rem .6rem .35rem 0;border-bottom:2px solid var(--line);
 vertical-align:top;overflow-wrap:anywhere}
+@media(max-width:30rem){header strong{flex-basis:100%}}
 """
 _SHA = base64.b64encode(hashlib.sha256(STYLE.encode()).digest()).decode()
 HEADERS = {
