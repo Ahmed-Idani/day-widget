@@ -1,30 +1,21 @@
 # Day
 
-A small widget for your Linux desktop that shows **what you have to do today**, most important first.
-
-**New, in preview:** [time your work, see where the week went](#new-in-preview), and do it together with friends.
+A small pixel-art widget for your Linux desktop: **today's tasks, a timer, and your week at a glance.**
 
 <p align="center">
-  <img src="docs/demo.gif" width="380" alt="Deep Desert in action: a task is added, and a sandworm breaches the dunes each time one is ticked off; finishing the day sends a giant worm across the sky">
+  <img src="docs/demo.gif" width="378" alt="Day in action: a task is added, a timer starts on another one, the time page shows seven bars for the week, and a sandworm breaches the dunes each time a task is ticked off">
+  <br><sub>The new interface. <a href="#new-in-preview">Get it with <code>--new</code></a>; without it you get the one before.</sub>
 </p>
 
-<p align="center">
-  <img src="docs/desert.png" width="40%" alt="Deep Desert theme (default)">
-  <img src="docs/nightshift.png" width="40%" alt="Night Shift theme">
-</p>
-
-- **Today's tasks, stacked by priority.** `!!!` high, `!!` medium, `!` low.
-- **Nothing gets lost, nothing rots.** Whatever you don't finish moves to tomorrow and shows how long it's been rolling (*↪ 3rd day*). After 3 days it turns orange with a one-click **let go**: do it or drop it (it stays in History).
-- **Progress ring + streak.** The ring fills as you tick tasks; finish every task several days in a row to build a streak.
-- **History.** Every past day, with what you did and what moved on.
-- **A Dune-inspired desert.** The default theme, **Deep Desert**, is pixel art straight out of the dune sea: two moons, drifting sand, and a sandworm that breaches every time you finish a task.
-- **A robot on the night shift.** In **Night Shift**, the second pixel-art theme, a small robot called Cron minds the server room and cheers when you finish a task.
-- **Lives on the desktop.** It stays behind your windows, remembers where you put it and starts when you log in.
-- **Works without an account.** Your tasks are one JSON file on your computer.
+- **Today's tasks**, most important first. What you don't finish moves to tomorrow (*↪ 3rd day*).
+- **A ring and a streak.** The ring fills as you tick tasks. Finish everything several days in a row to build a streak.
+- **Two pixel-art themes.** In **Deep Desert** a sandworm breaches when you finish a task. In **Night Shift** a small robot called Cron cheers.
+- **Lives on the desktop**, behind your windows, and starts when you log in.
+- **No account needed.** Your tasks are one JSON file on your computer.
 
 ## New in preview
 
-I'm rebuilding Day with a new, simpler interface: tasks, time, groups. That's it. It's a preview: it works, but expect a few rough edges. Linux only for now, Windows and macOS are in progress.
+New in 0.4.0: a simpler interface with four pages: tasks, time, groups, settings. It's a preview: it works, but expect a few rough edges. Linux only for now, Windows and macOS are in progress.
 
 <p align="center">
   <img src="docs/desert-tasks.png" width="32%" alt="The tasks page: four tasks, and a timer running on the first">
@@ -58,52 +49,24 @@ curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install
 
 It installs the few system packages it needs (Python GTK 3 bindings, asks for your password once), copies Day to `~/.local/share/day-widget`, adds it to your apps and to startup, and launches it. Nothing is installed system-wide besides those packages.
 
-It installs the latest release. To pick one, put `DAY_WIDGET_VERSION=v0.3.0` before `bash`; for the newest code, `DAY_WIDGET_BRANCH=main`. See [CHANGELOG.md](CHANGELOG.md) for what changed.
+It installs the latest release. To pick one, put `DAY_WIDGET_VERSION=v0.4.0` before `bash`; for the newest code, `DAY_WIDGET_BRANCH=main`. See [CHANGELOG.md](CHANGELOG.md) for what changed.
 
 Works on **Ubuntu 22.04 / 24.04** and other GNOME desktops (Debian, Fedora, Arch: the installer uses `apt`, `dnf` or `pacman`). Tested on a fresh Ubuntu 24.04.
 
-### Try the new interface
-
-Day is getting a new interface (Qt) with time tracking, your week at a glance and groups. You can try it next to the one you have:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash -s -- --new
-```
-
-It adds a second app, **Day (new)**, with the same tasks. **Day** stays the default. Opening one closes the other. Details in the [guide](docs/guide.md#trying-the-new-interface).
-
 ## Use it
-
-The full [user guide](docs/guide.md) covers everything, including updates, privacy and troubleshooting.
-
 
 | To… | Do this |
 |---|---|
 | See it | Minimise your windows (<kbd>Super</kbd>+<kbd>D</kbd>). It sits on the desktop, behind your apps. |
-| Move it | Drag it by any empty spot. It remembers the position. |
-| Add a task | Type in **New task**, press <kbd>Enter</kbd>. Start or end with `!!!`, `!!` or `!` to set the priority (`!!! call the bank`). The `!!` next to the field sets the default. |
+| Move it | Drag it by any empty spot. It remembers. |
+| Add a task | Type it, press <kbd>Enter</kbd>. |
 | Finish a task | Click its box. |
-| Change priority | Click the `!` marks on a task. |
-| Reorder | Drag a task onto another one (it takes that task's priority). |
-| Rename | Double-click it. <kbd>Esc</kbd> cancels. |
-| Delete | Hover, click **×**. Tasks rolling over for 3+ days also offer **let go**. |
-| Look back | **History**. Click a day to open it. |
-| Change the look | **Settings**. |
+| Reorder | Drag a task onto another one. |
+| Delete | Hover, click **×**. |
 
-### Settings
+Everything else, for both interfaces, is in the [user guide](docs/guide.md): time, groups, sync, settings, privacy, troubleshooting.
 
-<p align="center">
-  <img src="docs/desert-settings.png" width="40%" alt="Settings in Deep Desert">
-  <img src="docs/nightshift-settings.png" width="40%" alt="Settings in Night Shift">
-</p>
-
-| Setting | Choices | Default |
-|---|---|---|
-| Theme | Desert · Robot | Desert |
-| Size | S · M · L | M |
-| Animations | On · Off (also stops the pixel-art scenes, for a quieter desktop) | On |
-| Pixels | 2 · 3 · 4 (how chunky the pixel art is) | 3 |
-| Time zone | System, or one of the common zones. It decides when "today" starts. | System |
+## Themes
 
 ### Deep Desert, a Dune-inspired theme
 
@@ -119,7 +82,7 @@ All the art is original and drawn in code. Day is a fan-made project, not affili
 ### Night Shift
 
 <p align="center">
-  <img src="docs/nightshift.gif" width="380" alt="Night Shift: a small robot with a monitor for a head cheers as tasks are ticked off and the lamps on its server rack turn green; after the last one it sits down and sleeps">
+  <img src="docs/nightshift.gif" width="380" alt="Night Shift: a small robot with a monitor for a head cheers when a task is ticked off, and a lamp on its server rack turns green">
 </p>
 
 Meet Cron. He works the night shift. His server rack has one lamp per task: amber while it is open, green once it is done (with more than eight tasks, the lamps show the share that is done). Finish a task and he cheers. Finish the whole day and he gets confetti, then goes to sleep. Pick **Robot** in the settings.
