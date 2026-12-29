@@ -114,7 +114,8 @@ Day never watches your keyboard or mouse, so it can't know that you walked away.
 Study or work next to each other: a private group sees who worked how long this week. You need an account for this and for [sync](#sync), and for nothing else.
 
 - **Sign in with Google** on the GROUPS page. Your browser opens. Day learns neither your email nor your name; you start as "Nomad 1234" and can change that in the settings.
-- **NEW GROUP** makes one. **INVITE** next to its name copies its code: send it to your friends. **JOIN WITH A CODE** if you got one; the code you just copied is already filled in.
+- **NEW GROUP** makes one. While you're alone in it, it shows its code: press **COPY** and send it to your friends. Later, **INVITE** next to its name copies the code.
+- **JOIN A GROUP** if you got a code. Type or paste it; the code you just copied is already filled in.
 - **All your groups** are on one page, with everybody in them. You can be in 3 groups, with up to 20 people each.
 - **The goal** is for everybody together, in hours a week. Who started the group sets it, under **⋯**.
 - **The week** starts on Monday. Time from before you joined stays private.

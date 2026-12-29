@@ -4,6 +4,12 @@ All notable changes to Day. The format follows [Keep a Changelog](https://keepac
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-29
+
+### Changed
+- New interface: every group says how many people are in it and how much they worked together this week. While you're alone in it, it shows its code to send instead of a bar with only you.
+- New interface: joining a group, making one, setting its goal and leaving it each have their own simple screen. The invite code has ten boxes, and you can paste a whole message with the code in it.
+
 ## [0.4.0] - 2026-12-29
 
 ### Added
@@ -60,6 +66,7 @@ First public version. It was never tagged as a release.
 - The cursor no longer twitches when moving over tasks.
 - The window comes to the front without GNOME warnings.
 
+[0.4.1]: https://github.com/Ahmed-Idani/day-widget/releases/tag/v0.4.1
 [0.4.0]: https://github.com/Ahmed-Idani/day-widget/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Ahmed-Idani/day-widget/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Ahmed-Idani/day-widget/tree/57062be

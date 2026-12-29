@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from day.teams import ALONE  # noqa: E402
 from day.account import OFFLINE, AccountError  # noqa: E402
 from day.qt.groups import GroupBlock  # noqa: E402
-from day.qt.widgets import Bar  # noqa: E402
+from day.qt.widgets import Bar, PixelText  # noqa: E402
 from day.qt.window import DayWindow  # noqa: E402
 from day_core import Store  # noqa: E402
 from test_teams import board  # noqa: E402
@@ -109,7 +109,7 @@ def test_signed_out_nothing_is_sent_and_it_says_what_would_be(make):
     settle(win)
     assert server.calls == [] and not win._share.isActive()
     assert win.page.sign_in.isVisible() and "Never your tasks" in win.page.private.text()
-    assert not any(b.isVisible() for b in (win.page.new, win.page.join, win.page.leave))
+    assert not any(b.isVisible() for b in (win.page.new, win.page.join, win.page.enter))
 
 
 def test_signing_in_shows_everybody(make):
@@ -135,17 +135,23 @@ def test_waiting_for_the_browser_can_be_cancelled(make):
 def test_join_create_and_goal(make):
     server = Server()
     win = make(server)
-    for begin, text, call in (
-            (lambda: click(win, win.page.join), "abcde-fghjk",
-             ("POST", "/groups/join", {"invite": "abcde-fghjk"})),
-            (lambda: click(win, win.page.new), "Exam", ("POST", "/groups", {"name": "Exam"})),
-            (lambda: choose(win, groups(win)[0], "goal"), "20",
+    page = win.page
+    for begin, field, text, call in (
+            (lambda: click(win, page.join), page.code, "abcde-fghjk",
+             ("POST", "/groups/join", {"invite": "ABCDEFGHJK"})),
+            (lambda: click(win, page.new), page.entry, "Exam", ("POST", "/groups", {"name": "Exam"})),
+            (lambda: choose(win, groups(win)[0], "goal"), page.entry, "20",
              ("PATCH", "/groups/g", {"name": "Study", "goal": 1200}))):
         begin()
-        assert win.page.entry.hasFocus() and not win.page.new.isVisible()
-        win.page.entry.setText(text)
-        click(win, win.page.enter)
-        assert call in server.calls and win.page.mode is None and win.page.form.isHidden()
+        assert field.hasFocus() and not page.new.isVisible() and not groups(win)
+        sent = len(server.calls)
+        click(win, page.enter)                  # nothing typed yet: nothing happens
+        assert len(server.calls) == sent and page.enter.kind == "soft"
+        field.clear()
+        QTest.keyClicks(field, text)
+        assert page.enter.kind == "strong"
+        click(win, page.enter)
+        assert call in server.calls and page.mode is None and not field.isVisible() and groups(win)
 
 
 def test_a_goal_is_a_number_of_hours(make):
@@ -172,15 +178,43 @@ def test_the_copied_code_is_already_there(make):
     win = make(Server())
     QApplication.clipboard().setText("abcde-fghjk")
     click(win, win.page.join)
-    assert win.page.entry.text() == "ABCDE-FGHJK"
-    click(win, win.page.cancel)
-    assert win.page.form.isHidden() and win.page.join.isVisible()
+    assert win.page.code.code == "ABCDEFGHJK"
+    click(win, win.page.back)
+    assert win.page.code.isHidden() and win.page.join.isVisible()
     QApplication.clipboard().setText("my secret diary")
     click(win, win.page.join)
-    assert win.page.entry.text() == ""
-    QTest.keyClick(win.page.entry, Qt.Key.Key_Escape)
+    assert win.page.code.code == ""
+    QTest.keyClick(win.page.code, Qt.Key.Key_Escape)
     settle(win)
-    assert win.page.form.isHidden()
+    assert win.page.code.isHidden()
+
+
+def test_the_code_field_is_like_any_field(make):
+    win = make(Server())
+    QApplication.clipboard().setText("")
+    click(win, win.page.join)
+    field = win.page.code
+    QTest.keyClicks(field, "ab-c d")
+    QTest.keyClick(field, Qt.Key.Key_Backspace)
+    QTest.keyClick(field, Qt.Key.Key_Home)          # letters still go at the end
+    QTest.keyClicks(field, "x")
+    assert field.code == field.text() == "ABCX"
+    QApplication.clipboard().setText("Join us: K7MPQ-XR4TW !")
+    field.paste()
+    assert field.code == "K7MPQXR4TW" and not field.grab().isNull()
+    QTest.keyClicks(field, "z")
+    assert field.code == field.text() == "K7MPQXR4TW"
+
+
+def test_a_group_with_only_me_shows_its_code(make):
+    server = Server()
+    server.boards = [board(("me", 30, 1), owner=True)]
+    win = make(server)
+    g = groups(win)[0]
+    assert g.members == [] and [p.text for p in g.findChildren(PixelText)] == ["ABCDE-FGHJK"]
+    click(win, g.invite)
+    click(win, g.invite)                            # twice: the button still finds its word back
+    assert QApplication.clipboard().text() == "ABCDE-FGHJK" and g.invite.text() == "COPIED"
 
 
 def test_invite_copies_the_code(make):
@@ -201,11 +235,11 @@ def test_a_wrong_code_is_said(make):
         return fine(method, path, body)
     server.call = call
     click(win, win.page.join)
-    win.page.entry.setText("nope")
-    QTest.keyClick(win.page.entry, Qt.Key.Key_Return)
+    win.page.code.setText("abcde-fghjk")
+    QTest.keyClick(win.page.code, Qt.Key.Key_Return)
     settle(win)
     assert win.page.problem.text() == "No group has this code." and win.page.problem.isVisible()
-    assert win.page.entry.text() == "nope" and win.page.entry.isVisible()
+    assert win.page.code.code == "ABCDEFGHJK" and win.page.code.isVisible()
 
 
 def test_offline_keeps_the_last_board(make):
@@ -222,11 +256,11 @@ def test_leaving_asks_first(make):
     win = make(server)
     leave = ("DELETE", "/groups/g/members/me", None)
     choose(win, groups(win)[0], "Leave")
-    assert win.page.text.text() == "Leave Study?" and leave not in server.calls
-    click(win, win.page.cancel)
-    assert leave not in server.calls and win.page.leave.isHidden()
+    assert win.page.text.text().startswith("Leave Study?") and leave not in server.calls
+    click(win, win.page.back)
+    assert leave not in server.calls and win.page.enter.isHidden()
     choose(win, groups(win)[0], "Leave")
-    click(win, win.page.leave)
+    click(win, win.page.enter)
     assert leave in server.calls and win.page.mode is None
 
 

@@ -42,7 +42,7 @@ class SettingsPage(Page):
         box = InputBox(look, teams.ASK["rename"], self._on_name)
         inside.addWidget(box)
         self.entry = box.entry
-        box.row.addWidget(Button(look, teams.GO["rename"], self._on_name))
+        box.row.addWidget(Button(look, "SAVE", self._on_name))
         self.text = text_label(look, "", 12, qcolor(look.theme["text"]))
         self.text.setWordWrap(True)
         self.text.setContentsMargins(0, px(look, 10), 0, 0)

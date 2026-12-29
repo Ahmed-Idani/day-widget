@@ -10,11 +10,24 @@ from day.tracking import tz_of
 WHAT = "See how much your friends work this week, and show them yours."
 PRIVACY = "They see a nickname and your hours. Never your tasks."
 ALONE = "Start a group and send its code to your friends, or join theirs."
-ASK = {"join": "Paste an invite code", "new": "Name of the group",
-       "goal": "Hours a week, together", "rename": "Your new name"}
-GO = {"join": "JOIN", "new": "CREATE", "goal": "SET", "rename": "SAVE"}
+SEND = "Send this code to a friend:"
+# Everything one can do with a group has a screen of its own: title, what to do, button.
+SCREENS = {"join": ("Join", "Type or paste the code a friend sent you.", "JOIN"),
+           "new": ("New group", "Give it a name. You get a code to send to your friends.", "CREATE"),
+           "goal": ("Goal", "How many hours a week, all together? 0 takes the goal away.", "SET"),
+           "leave": ("Leave", "", "LEAVE")}
+ASK = {"new": "Exam week", "goal": "20", "rename": "Your new name"}      # in the empty field
+CODE_LEN = 10
+
+
+def leaving(group):
+    """The question before leaving a group."""
+    return f"Leave {group.name}? " + ("Your hours there go, the group stays." if group.members else
+                                      "Nobody else is in it, so it will be deleted.")
+
 MAX_GOAL_HOURS = 1000
 
+_CODE_WITHIN = re.compile(r"[A-Z2-9]{5}-[A-Z2-9]{5}\b")
 _CODE = re.compile(r"\s*[A-Z2-9]{5}-?[A-Z2-9]{5}\s*", re.I)
 
 
@@ -57,6 +70,20 @@ def code_in(text):
     return text.strip().upper() if isinstance(text, str) and _CODE.fullmatch(text) else ""
 
 
+def code_typed(text, before=""):
+    """What the code field shows after a change: at most ten letters and digits, no dash.
+
+    A pasted code replaces the one before; an eleventh letter does nothing.
+    """
+    found = _CODE_WITHIN.findall(text.upper())
+    if found:
+        return found[-1].replace("-", "")
+    clean = re.sub(r"[^A-Z0-9]", "", text.upper())
+    if len(clean) <= CODE_LEN:
+        return clean
+    return clean[-CODE_LEN:] if len(clean) - len(before) >= CODE_LEN else before
+
+
 @dataclass(frozen=True)
 class Member:
     name: str                      # "You" for the user
@@ -72,7 +99,8 @@ class Group:
     invite: str                    # "ABCDE-FGHJK"
     goal: float                    # 0..1, or -1 without a goal
     together: str                  # "21h of 30h", or "" without a goal
-    members: tuple                 # Member, most time first
+    info: str                      # "4 people · 21h this week"
+    members: tuple                 # Member, most time first; nobody while the user is alone
     owner: bool                    # may change the goal
 
 
@@ -89,7 +117,8 @@ def groups_view(club):
     if not club:
         return GroupsView("", "", (), False)
     me, groups = club["me"], tuple(_group(b) for b in club["boards"])
-    mine = next((m.time for g in groups for m in g.members if m.you), "")
+    mine = next((_long(p["minutes"] * 60) for b in club["boards"] for p in b["members"] if p["you"]),
+                "")
     most = (me.get("limits") or {}).get("groups", 3)
     return GroupsView(me.get("nickname") or "You", mine, groups, len(groups) < most)
 
@@ -98,10 +127,14 @@ def _group(board):
     """board: the server's answer to /groups/…/board."""
     people, total, goal = board["members"], board["minutes"], board["goal"]
     top = max((p["minutes"] for p in people), default=0)
+    alone = len(people) == 1
+    info = "Only you so far" if alone else f"{len(people)} people"
     return Group(
         id=board["id"], name=board["name"], invite=f"{board['invite'][:5]}-{board['invite'][5:]}",
         goal=min(1.0, total / goal) if goal else -1.0,
         together=f"{_hours(total)} of {_hours(goal)}" if goal else "",
-        members=tuple(Member("You" if p["you"] else p["nickname"], _long(p["minutes"] * 60),
-                             p["minutes"] / top if top else 0.0, p["you"]) for p in people),
+        info=info if goal else f"{info} · {_hours(total)} this week",
+        members=() if alone else tuple(
+            Member("You" if p["you"] else p["nickname"], _long(p["minutes"] * 60),
+                   p["minutes"] / top if top else 0.0, p["you"]) for p in people),
         owner=board["owner"])
