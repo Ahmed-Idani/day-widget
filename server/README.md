@@ -11,10 +11,11 @@ It does three things: sign in with Google, sync your tasks and time between your
 | File | What's in it |
 |---|---|
 | `app.py` | Every address of the API, and who may use it |
-| `db.py` | The tables. SQLite, one file |
+| `db.py` | Postgres: connections, and who waits for whom |
+| `migrations/`, `migrate.py` | The tables, as numbered steps |
+| `from_sqlite.py` | The move from the SQLite file of before |
 | `google.py` | OpenID Connect |
 | `metrics.py` | Numbers for the dashboard, on a port of its own |
-| `backup.py` | A consistent copy of the running database |
 | `deploy/` | How it runs: containers, environments, dashboard |
 
 ```bash
@@ -22,7 +23,15 @@ It does three things: sign in with Google, sync your tasks and time between your
 .venv/bin/python -m pytest -q server/tests tests/test_sync.py
 ```
 
+The tests need a real Postgres. They start one with Docker by themselves; or set `DAY_TEST_PG=postgresql://…`.
+
+**Database.** `DAY_DB` is the address (`postgresql://…`), or empty for the usual `PGHOST`, `PGUSER` and so on. `python -m server.migrate` makes or updates the tables, and the server doesn't start before that. To change a table, add `migrations/0002_what.sql`; a step that ran is never edited. The version before keeps running while a new one goes out, so a step only adds things.
+
+**More than one copy.** Everything the copies have to agree on is in Postgres, with a lock where they count or compare first (`db.writing`). The limits per minute are the exception: each copy counts in memory, because that way nobody's address is ever written down.
+
 ## Running it
+
+**Moving.** What follows is how the SQLite versions run. `./day build` refuses newer ones: they run on the cluster, and the old containers stay as they are until everybody has moved.
 
 Three environments on one machine, each with its own database, secret and network. The image that passed on testing is the one that goes to staging, then to production; nothing is built twice.
 
