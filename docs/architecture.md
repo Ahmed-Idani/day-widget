@@ -41,6 +41,10 @@ Day is a small desktop widget written in Python. One UI toolkit, **Qt** (through
 | `day/canvas.py` | The `Canvas` protocol: the only drawing calls scenes and pixel helpers may use. | stdlib |
 | `day/scenes/` | One module per scene (`desert.py`, `nightshift.py`) plus the `Scene` protocol and the `SCENES` registry in `__init__.py`. | `canvas`, `pixel`, `look` |
 | `day/viewmodels.py` | What each page shows: titles, the empty message, ring value, task rows in order, history blocks, setting choices. Pure functions of `Store` + `Look` + today. | `core`, `look` |
+| `day/timelog.py` | `TimeLog`: time entries, the running one, estimates, in `time.json`. | stdlib |
+| `day/analytics.py` | Counting: sums, heatmap, estimates against reality, findings. Pure functions. | `timelog` |
+| `day/tracking.py` | View models of the TRACK page and the statistics window, and what the user can do there. | `core`, `timelog`, `analytics` |
+| `day/charts.py` | The charts, drawn with the `Canvas` calls only. | `pixel` |
 | `day/updates.py` | Checking for a new release, downloading, verifying the checksum, installing, rollback. | stdlib |
 | `day/platform.py` | Per-OS facts: where data lives, how start-at-login works, whether self-update is possible. | stdlib |
 | `day/qt/` | The UI: `app.py` (start, single instance, snapshot mode), `window.py` (frameless card, placement, sinking behind windows), `today.py`, `history.py`, `settings.py` (one page each), `widgets.py` (ring, checkbox, pixel text, task row), `painter.py` (QPainter as a `Canvas`). | everything above, PySide6 |
@@ -52,6 +56,10 @@ These are the seams. Change them on purpose, in their own PR.
 **`Canvas`** (`day/canvas.py`): the drawing calls a scene may use: `rectangle(x, y, w, h)`, `fill()`, `set_source_rgb(r, g, b)`, `set_source_rgba(r, g, b, a)`, `save()`, `restore()`, `paint()`, `clip()`. Coordinates are in device pixels; colours are 0..1 floats. `day/qt/painter.py` implements it with `QPainter`. A test draws every scene through a strict fake canvas that fails on any other call, so a scene can't quietly depend on more.
 
 **`Scene`** (`day/scenes/__init__.py`): `draw(canvas, size, now)`, `tick(now) -> bool` (advance; returns whether another frame is wanted), `task_done()`, `day_done()`, `arrive()` and `progress = (done, total)`. A scene never owns a timer. The window drives it: a `QTimer` calls `tick` and repaints only while `tick` asks for frames, and never when animations are off. That keeps idle CPU near zero.
+
+A scene **rests** when nobody looks: 60 seconds after the UI last called `noticed()` (the pointer came over the card) `interval()` is None and no timer runs. Finishing a task wakes it too.
+
+**Tasks and time** are separate. An entry has its own name and may point to a task by the id of the task's first copy (`Store.roots()`), so its time stays together while the task rolls over. After any change to the tasks the UI calls `tracking.follow()`, which pauses the timer of a finished or deleted task and keeps the time. While an entry runs the UI calls `TimeLog.beat()` once a minute; a late beat means the computer slept, and the entry ends at the last one. `time.json` is not part of `data.json` because older versions drop fields they don't know when they save.
 
 **`SCENES`**: maps a theme's `"scene"` name to a factory. A new theme with a new scene adds a module and one registry line; no UI file changes (open for extension, closed for modification).
 

@@ -8,6 +8,7 @@ Day is a small widget that sits on your desktop and shows what you have to do to
 - [Your first day](#your-first-day)
 - [Tasks](#tasks)
 - [Days, carry-over and streaks](#days-carry-over-and-streaks)
+- [Tracking your time](#tracking-your-time)
 - [History](#history)
 - [Settings](#settings)
 - [Updates](#updates)
@@ -57,6 +58,33 @@ Tasks are always shown open first, then by priority, then in your own order.
 - **The ring** fills as you finish today's tasks.
 - **The streak** counts the days in a row on which you finished everything.
 
+## Tracking your time
+
+> In the new Qt interface only.
+
+Tasks are what you plan. Time entries are what you did. They work together, but one doesn't need the other.
+
+| To… | Do this |
+|---|---|
+| Track a task | Click **▶** on it. Click **▮▮** to pause. Only one thing runs at a time. |
+| Track anything else | Open **[ TRACK ]**, type what you're doing, press <kbd>Enter</kbd>. |
+| Go on with something from before | Click **▶** on its entry. |
+| Add time you forgot to track | Type it with its times: `biology 9:00-10:30`. |
+| Correct an entry | Double-click it and change the name or the times. |
+| Sort your time into categories | Put a `#tag` in the name: `chapter 7 #biology`. |
+| Plan how long a task takes | Add it when you type the task: `lab report ~45m`, `~1h30`. |
+
+**What happens to the time when…**
+
+- **you finish the task:** the timer stops, and the time is kept.
+- **you delete the task:** the time stays, under the task's last name. To remove it, delete the entry.
+- **the task moves to tomorrow:** its time goes on adding up.
+- **the computer sleeps, or Day closes:** the entry ends at the last full minute.
+
+Day never watches your keyboard or mouse, so it can't know that you walked away. After two hours without a pause the name of the running entry changes colour, in case you forgot it.
+
+**[ STATISTICS ]** shows the last 7, 30 or 90 days: hours a day, categories, when you work best, and what you planned against what it took. Point at anything to see its exact value. Day only draws a conclusion when there is enough to go on.
+
 ## History
 
 Click **[ HISTORY ]** to see every past day: what you did, and what moved on. Click a day to open or close it. **[ < TODAY ]** takes you back.
@@ -86,6 +114,8 @@ Running Day from a copy of the source code (a `git clone`)? Update with `git pul
 
 - **No account, no cloud, no tracking.** Your tasks never leave your computer.
 - **The only network traffic** is the daily update check while **Updates** is on, and the download when you click update. Nothing about you is sent: no id, no tasks, no usage data.
+- **Your time** is in `time.json` in the same folder.
+- **Only you can read these files.** Other users of the computer can't.
 - **Your tasks are one file:** `~/.local/share/day-widget/data.json` on Linux. Back it up, sync it, read it. It's plain JSON.
 - **Day never overwrites a file it can't read.** If `data.json` is ever damaged, Day keeps a copy next to it (`data.json.broken-…`) and starts fresh.
 

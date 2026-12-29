@@ -2,6 +2,19 @@
 
 All notable changes to Day. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Time tracking in the Qt interface: ▶ on a task or the new TRACK page, entries you can edit, `~30m` estimates and `#tags`.
+- A statistics window: hours a day, categories, when you work, planned against taken.
+
+### Changed
+- The scenes stand still a minute after you last pointed at the widget. Deep Desert used about 5% of a CPU core all day.
+
+### Security
+- Your tasks file can only be read by you. Existing files are fixed when Day starts.
+- Other users of the computer can't talk to a running Day (Qt interface).
+
 ## [0.3.0] - 2026-12-19
 
 ### Changed
