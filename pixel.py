@@ -88,15 +88,27 @@ def text_cells(text):
     return cells
 
 
+def runs(cells):
+    """[(col, row, width)]: neighbouring cells of a row joined, so there is less to paint."""
+    out = []
+    for c, r in sorted(cells, key=lambda cell: (cell[1], cell[0])):
+        if out and out[-1][1] == r and out[-1][0] + out[-1][2] == c:
+            out[-1] = (out[-1][0], r, out[-1][2] + 1)
+        else:
+            out.append((c, r, 1))
+    return out
+
+
 def draw_text(cr, text, x, y, s, rgba, shadow=None):
+    lit = runs(text_cells(text))
     if shadow:
         cr.set_source_rgba(*shadow)
-        for c, r in text_cells(text):
-            cr.rectangle(x + c * s + s, y + r * s + s, s, s)
+        for c, r, n in lit:
+            cr.rectangle(x + c * s + s, y + r * s + s, n * s, s)
         cr.fill()
     cr.set_source_rgba(*rgba)
-    for c, r in text_cells(text):
-        cr.rectangle(x + c * s, y + r * s, s, s)
+    for c, r, n in lit:
+        cr.rectangle(x + c * s, y + r * s, n * s, s)
     cr.fill()
 
 
@@ -121,8 +133,12 @@ def disc_cells(cx, cy, r, s):
 
 
 def disc(cr, cx, cy, r, s):
-    for x, y in disc_cells(cx, cy, r, s):
-        cr.rectangle(x, y, s, s)
+    """The cells of disc_cells(), one rectangle a row (a disc has no gaps)."""
+    rows = {}
+    for x, y in disc_cells(cx, cy, r, s):       # left to right
+        rows[y] = (rows[y][0] if y in rows else x, x + s)
+    for y, (x0, x1) in rows.items():
+        cr.rectangle(x0, y, x1 - x0, s)
 
 
 def stepped_rect(cr, x, y, w, h, s, steps=3):
@@ -151,11 +167,33 @@ def stepped_outline(W, H, s, steps=3):
     return out
 
 
+def dune_line(xs, t, base, amp, seed=0.0):
+    """Heights of a rolling dune line at each x (pixels), drifting slowly with time t."""
+    sin, drift, out = math.sin, t * 0.05, []
+    for x in xs:
+        u = x / 52.0 + drift + seed
+        out.append(base - amp * (0.55 * sin(u) + 0.30 * sin(u * 2.3 + 1.7 + seed)
+                                 + 0.15 * sin(u * 5.1 + 0.4)))
+    return out
+
+
 def dune_y(x, t, base, amp, seed=0.0):
-    """Height of a rolling dune line at x (pixels), drifting slowly with time t."""
-    u = x / 52.0 + t * 0.05 + seed
-    return base - amp * (0.55 * math.sin(u) + 0.30 * math.sin(u * 2.3 + 1.7 + seed)
-                         + 0.15 * math.sin(u * 5.1 + 0.4))
+    """The height at one x."""
+    return dune_line((x,), t, base, amp, seed)[0]
+
+
+def dune_steps(W, s, t, base, amp, seed=0.0):
+    """A dune line across W pixels as [(x, y, width)]: neighbours of one height joined."""
+    steps, x0, last = [], 0, None
+    xs = range(0, W + s, s)
+    for x, y in zip(xs, dune_line(xs, t, base, amp, seed)):
+        y = math.floor(y / s)
+        if y != last:
+            if last is not None:
+                steps.append((x0, last * s, x - x0))
+            x0, last = x, y
+    steps.append((x0, last * s, xs[-1] + s - x0))
+    return steps
 
 
 def worm_segments(u_head, x0, x1, base, height, radius, n=16, spacing=0.034):
