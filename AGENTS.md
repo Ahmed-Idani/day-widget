@@ -25,8 +25,9 @@ Python 3.10+ and **Qt** (PySide6), one UI on every OS. Everything except the UI 
 | `day/updates.py`, `day/platform.py` | Updating; per-OS paths and start-at-login | Standard library only. |
 | `day/qt/` | The UI: app, window, one module per page, widgets, the QPainter canvas | **The only place that imports PySide6.** Thin: turns view models into widgets. |
 | `MANIFEST.txt` | The files that make up an installed app | The installer and the updater both read it. |
-| `requirements.txt` | PySide6, pinned | Change only on purpose, in its own PR. |
-| `install.sh` | Linux installer: venv, app, launcher, autostart; `--uninstall`, `--purge` | Must pass `shellcheck`. Never run as root. |
+| `day/onlyone.py`, `day/preview.py` | One Day at a time on a data file; `day-widget --new` | Standard library only. |
+| `requirements.txt` | PySide6, pinned with checksums (how to regenerate: in the file) | Change only on purpose, in its own PR. |
+| `install.sh` | Linux installer: app, launcher, autostart; `--new` (venv, "Day (new)"), `--uninstall`, `--purge` | Must pass `shellcheck`. Never run as root. |
 | `site/` | Install page, built by `site/build.sh` | Nothing loaded from other sites. Commands must match the README (a test checks). |
 | `server/` | The optional server: sign-in, groups, sync, and how it is deployed | Own dependencies, never imported by the app. See `server/README.md`. |
 | `docs/` | `architecture.md` (contributors), `guide.md` (users), screenshots | Keep both up to date with what you change. |
@@ -35,7 +36,8 @@ Python 3.10+ and **Qt** (PySide6), one UI on every OS. Everything except the UI 
 ## Run and test
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest pyflakes
+python3 -m venv .venv && .venv/bin/pip install --require-hashes -r requirements.txt
+.venv/bin/pip install pytest pyflakes                       # apart: requirements.txt has checksums
 .venv/bin/python day_widget.py                              # run from the clone
 .venv/bin/python -m day.qt.app                              # the Qt UI (today page so far)
 QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q     # everything, no screen needed

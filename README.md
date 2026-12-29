@@ -34,6 +34,16 @@ It installs the latest release. To pick one, put `DAY_WIDGET_VERSION=v0.3.0` bef
 
 Works on **Ubuntu 22.04 / 24.04** and other GNOME desktops (Debian, Fedora, Arch: the installer uses `apt`, `dnf` or `pacman`). Tested on a fresh Ubuntu 24.04.
 
+### Try the new interface
+
+Day is getting a new interface (Qt) with time tracking, statistics and groups. You can try it next to the one you have:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash -s -- --new
+```
+
+It adds a second app, **Day (new)**, with the same tasks. **Day** stays the default. Opening one closes the other. Details in the [guide](docs/guide.md#trying-the-new-interface).
+
 ## Use it
 
 The full [user guide](docs/guide.md) covers everything, including updates, privacy and troubleshooting.

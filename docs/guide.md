@@ -5,6 +5,7 @@ Day is a small widget that sits on your desktop and shows what you have to do to
 > **Coming with the next version:** Day is moving to a new UI toolkit (Qt) so it can run on Windows and macOS too. The **Updates** setting and the **[ UPDATE ]** button arrive with it. Everything else here works today.
 
 - [Install](#install)
+- [Trying the new interface](#trying-the-new-interface)
 - [Your first day](#your-first-day)
 - [Tasks](#tasks)
 - [Days, carry-over and streaks](#days-carry-over-and-streaks)
@@ -27,6 +28,21 @@ curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install
 It installs the latest release into your home folder, adds **Day** to your apps and to startup, and opens it. It may ask for your password once, to install a few system packages. Prefer clicking? Use the [install page](https://ahmed-idani.github.io/day-widget/).
 
 **Windows and macOS** are on the way ([#2](https://github.com/Ahmed-Idani/day-widget/issues/2), [#3](https://github.com/Ahmed-Idani/day-widget/issues/3)).
+
+## Trying the new interface
+
+The next Day has a new interface with [time tracking](#tracking-your-time), statistics and [groups](#groups). History and Settings are not in it yet. On Linux you can try it now, next to the Day you have:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash -s -- --new
+```
+
+- **What it does:** updates Day, downloads PySide6 (about 85 MB, 265 MB on disk) into Day's own folder, and adds **Day (new)** to your apps. In a terminal it is `day-widget --new`. On Ubuntu it needs `python3-venv`, and tells you if that is missing. It may ask for your password to install a few system libraries.
+- **Your tasks are the same** in both. Only one Day is open at a time: opening one closes the other. Everything is saved when you do it; only a text you are still typing is lost.
+- **Day stays the default.** It is still the one that opens when you log in.
+- **It can't slow your computer down:** where systemd allows it, it gets at most 400 MB of memory and one CPU core.
+- **After an update** it may say that it wants other libraries. Run the command above again.
+- **Remove it:** [uninstalling](#uninstall) Day removes both.
 
 ## Your first day
 
@@ -60,7 +76,7 @@ Tasks are always shown open first, then by priority, then in your own order.
 
 ## Tracking your time
 
-> In the new Qt interface only.
+> In the [new interface](#trying-the-new-interface) only.
 
 Tasks are what you plan. Time entries are what you did. They work together, but one doesn't need the other.
 

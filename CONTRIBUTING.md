@@ -57,7 +57,7 @@ Please add a test for any bug you fix or edge case you handle.
 The Qt UI and its tests need PySide6, in a venv that also sees Ubuntu's pycairo (the canvas test draws with both):
 
 ```bash
-python3 -m venv --system-site-packages /tmp/qt && /tmp/qt/bin/pip install PySide6_Essentials
+python3 -m venv --system-site-packages /tmp/qt && /tmp/qt/bin/pip install --require-hashes -r requirements.txt
 /tmp/qt/bin/python -m day.qt.app                                   # run it
 QT_QPA_PLATFORM=offscreen /tmp/qt/bin/python -m pytest -q tests/test_qt_painter.py tests/test_qt_ui.py
 DAY_WIDGET_DATA=/tmp/x.json /tmp/qt/bin/python -m day.qt.app --snapshot /tmp/x.png   # a picture

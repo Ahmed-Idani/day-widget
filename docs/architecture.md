@@ -30,6 +30,8 @@ Day is a small desktop widget written in Python. One UI toolkit, **Qt** (through
 
 **Where the move stands (December 2026).** In `day/` already: `viewmodels.py` (the today page), `history.py` (the history page), `platform.py` (where data lives) and `day/qt/` with the today and history pages, the window, the widgets and the painter. Still at the top level, to move later: `day_core.py`, `themes.py`, `look.py`, `pixel.py`, `scenes.py` with `desert.py` and `nightshift.py`, `updates.py`. Until `day/canvas.py` exists, the drawing calls are `scenes.DRAW_CALLS`. Run the Qt UI from the repository root with `python -m day.qt.app`.
 
+**Two interfaces, until GTK goes.** Installs open the GTK widget. `install.sh --new` adds the venv and a second launcher, whose `day-widget --new` restarts itself with the venv's Python (`day/preview.py`), inside a systemd scope with a memory and CPU limit where that works. Two running programs would overwrite each other's `data.json`, so whoever shows the widget holds a lock on `data.json.lock` (`day/onlyone.py`). Starting the other interface sends the holder SIGTERM and waits for the lock before it reads the file; if the holder stays, it does not start. Day 0.3.0 has no lock, so the Qt UI also looks for its D-Bus name. Going back to 0.3.0 while the Qt UI runs is the one case nobody checks; the installer stops both first.
+
 | Module | Responsibility (one each) | May import |
 |---|---|---|
 | `day_widget.py` | Entry point only: finds the app's Python environment, reads the command line, starts `day.qt.app`. Kept at this name because launchers and autostart files of existing installs call it. | `day`, stdlib |
@@ -50,6 +52,8 @@ Day is a small desktop widget written in Python. One UI toolkit, **Qt** (through
 | `day/teams.py` | What a group gets to know, and the view model of the GROUPS page. | `analytics`, `timelog`, `tracking` |
 | `day/updates.py` | Checking for a new release, downloading, verifying the checksum, installing, rollback. | stdlib |
 | `day/platform.py` | Per-OS facts: where data lives, how start-at-login works, whether self-update is possible. | stdlib |
+| `day/onlyone.py` | One Day at a time on a data file, GTK or Qt. | stdlib |
+| `day/preview.py` | `day-widget --new`: starting the Qt UI of an installed Day from its venv. | `updates` |
 | `day/qt/` | The UI: `app.py` (start, single instance, snapshot mode), `window.py` (frameless card, placement, sinking behind windows), `today.py`, `history.py`, `settings.py` (one page each), `widgets.py` (ring, checkbox, pixel text, task row), `painter.py` (QPainter as a `Canvas`). | everything above, PySide6 |
 
 ## Interfaces
@@ -89,16 +93,17 @@ A scene **rests** when nobody looks: 60 seconds after the UI last called `notice
 | Start at login | autostart `.desktop` file | Startup folder | LaunchAgent |
 | Install | `install.sh` | PowerShell script (#2) | not started (#3) |
 
-Day's folder holds three things side by side:
+Day's folder holds these side by side:
 
 ```
 day-widget/
 ├── app/            the app's files, exactly what MANIFEST.txt lists (code, requirements.txt)
-├── venv/           Python environment with PySide6, made by the installer
+├── venv/           Python environment with PySide6, made by install.sh --new
+├── data.json.lock  held by the Day that is open
 └── data.json       your tasks
 ```
 
-`MANIFEST.txt` in the repository lists which files make up the app. The installer and the updater both read it from the release they install, so a new release can add files or folders and an older updater still installs it correctly. An update swaps `app/` only (the old one is kept as `app.previous/` for rollback); `data.json` and `venv/` are never touched, and `venv/` is refreshed when `requirements.txt` changed.
+`MANIFEST.txt` in the repository lists which files make up the app. The installer and the updater both read it from the release they install, so a new release can add files or folders and an older updater still installs it correctly. An update swaps `app/` only (the old one is kept as `app.previous/` for rollback); `data.json` and `venv/` are never touched, and `venv/` is refreshed when `requirements.txt` changed: `install.sh` does it, and keeps a copy of the file in `venv/`. The updater doesn't run pip; after an update or a rollback that wants other versions, `day-widget --new` sees that the copy differs and says how to refresh it.
 
 On Linux the app sets `QT_QPA_PLATFORM=xcb` (XWayland) under Wayland, because Wayland doesn't let a window place itself, and Day must remember where you put it.
 

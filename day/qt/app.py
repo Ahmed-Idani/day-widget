@@ -7,14 +7,18 @@ Settings are still missing (issue #2).
 """
 import datetime as dt
 import os
+import signal
+import socket
 import sys
+import time
 
-from PySide6.QtCore import QPoint, QTimer
+from PySide6.QtCore import QPoint, QSocketNotifier, QTimer
 from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter, QRegion
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QWidget
 
 from day_core import Store
+from day import onlyone
 from day.platform import data_path
 from day.qt.window import DayWindow
 
@@ -91,6 +95,42 @@ def snapshot(path, view="today"):
     return 0
 
 
+def older_day_closed():
+    """Close a GTK Day from before day/onlyone.py (0.3.0): it holds no lock, only a D-Bus name.
+
+    False if it is still there after a while.
+    """
+    if not sys.platform.startswith("linux") or os.environ.get("DAY_WIDGET_DATA"):
+        return True                 # another data file: no business of ours
+    from PySide6.QtDBus import QDBusConnection
+    bus = QDBusConnection.sessionBus().interface()
+    name, asked = "io.github.ahmed_idani.DayWidget", False
+    for _ in range(60):
+        if bus is None or not bus.isServiceRegistered(name).value():
+            return True
+        if not asked:
+            asked = onlyone.ask_to_close(bus.servicePid(name).value())
+        time.sleep(0.05)
+    return False
+
+
+def close_on_sigterm(win):
+    """Asked to close by the other interface, the installer or a logout: save, then go.
+
+    Python handles a signal only when Python code runs, which may take a minute
+    in an idle Qt program, so the signal also wakes Qt up through a socket.
+    """
+    if sys.platform == "win32":
+        return None
+    ours, pythons = socket.socketpair()
+    pythons.setblocking(False)
+    signal.signal(signal.SIGTERM, lambda *_: None)
+    signal.set_wakeup_fd(pythons.fileno())
+    wake = QSocketNotifier(ours.fileno(), QSocketNotifier.Type.Read)
+    wake.activated.connect(lambda *_: (win.close(), QApplication.quit()))
+    return wake, ours, pythons      # the caller keeps them as long as the program runs
+
+
 def main(args):
     if args[:1] in (["-h"], ["--help"]):
         print(USAGE)
@@ -118,7 +158,11 @@ def main(args):
     server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
     server.listen(name)
 
+    if not onlyone.take(data_path()) or not older_day_closed():
+        print(onlyone.BUSY, file=sys.stderr)
+        return 1
     win = DayWindow(Store(data_path()))
+    win.on_sigterm = close_on_sigterm(win)
 
     def knock():
         conn = server.nextPendingConnection()

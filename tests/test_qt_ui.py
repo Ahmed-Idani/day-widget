@@ -386,3 +386,38 @@ sys.exit(app.main([]))
     except subprocess.TimeoutExpired:
         pytest.fail("still running after its window was closed")
     assert done.returncode == 0
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no SIGTERM there")
+def test_asked_to_close_it_saves_the_running_time_and_goes(tmp_path):
+    """SIGTERM comes from the GTK widget, the installer or a logout (day/onlyone.py)."""
+    data = tmp_path / "data.json"
+    user = f"day-term-{os.getpid()}"
+    env = dict(os.environ, DAY_WIDGET_DATA=str(data), QT_QPA_PLATFORM="offscreen",
+               USER=user, USERNAME=user)
+    env.pop("WAYLAND_DISPLAY", None)
+    driver = tmp_path / "day_widget.py"
+    driver.write_text(f"""
+import sys
+sys.path.insert(0, {ROOT!r})
+from day.qt import app, window
+show = window.DayWindow.show
+def show_and_track(self):
+    show(self)
+    self.log.start("reading")
+    print("up", flush=True)
+window.DayWindow.show = show_and_track
+sys.exit(app.main([]))
+""", encoding="utf-8")
+    p = subprocess.Popen([sys.executable, str(driver)], env=env, stdout=subprocess.PIPE, text=True)
+    try:
+        assert p.stdout.readline().strip() == "up"
+        assert (tmp_path / "data.json.lock").read_text() == str(p.pid)
+        time.sleep(1.5)
+        p.terminate()
+        assert p.wait(5) == 0
+    finally:
+        p.kill()
+        p.stdout.close()
+    running = json.loads((tmp_path / "time.json").read_text())["running"]
+    assert running["title"] == "reading" and running["secs"] >= 1
