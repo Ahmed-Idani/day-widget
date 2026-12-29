@@ -10,6 +10,8 @@ The file format is a single JSON document:
       "settings": {"theme": "desert", "tz": "", "anim": true, "size": "m", "pixel": 3,
                    "updates": true},
       "last_update_check": "2026-12-19T09:00:00+00:00",
+      "goals": [["2026-12-29", 120, 90]],
+      "rare": 1,
       "gone": ["a1b2c3d4"]
     }
 
@@ -19,10 +21,18 @@ moved: set on a past task once it has been carried over to a later day.
 was:   the id of the task a carried copy was made from.
 updates / last_update_check: whether to look for a new release once a day,
 and when that last happened (optional; see updates.py).
+goals: how many minutes a day the user wants to focus: [the day it was changed, the
+goal from then on, the lowest one of that day]. The days before keep the goal they
+had, so a new goal never takes a reached one away. Read it with goal_on().
+rare:  how often the rare event of the story was shown (see day/progress.py).
 gone:  ids of deleted tasks that the other computers don't know about yet. Only
 there once sync was turned on. A task that is missing without being in this
 list was lost, not deleted, and day/sync.py brings it back.
+
+Fields this version doesn't know, on top, in the settings or in a task, are kept as
+they are: a newer Day wrote them, and may read them again.
 """
+import bisect
 import datetime as dt
 import json
 import os
@@ -88,6 +98,16 @@ STALE_AFTER = 3          # days of rolling over before a task asks to be done or
 DEFAULT_PRIO = 2
 MAX_TITLE = 500
 MAX_GONE = 10_000
+DEFAULT_GOAL = 120       # minutes of focus a day
+MAX_GOAL = 24 * 60
+MAX_GOALS = 5000         # changes of the goal that are remembered
+TOP_FIELDS = ("days", "pos", "settings", "theme", "last_update_check", "goals", "rare", "gone")
+TASK_FIELDS = ("id", "title", "prio", "done", "from", "was", "moved")
+
+
+def unknown(raw, known):
+    """The fields of raw that this version doesn't know."""
+    return {k: v for k, v in raw.items() if k not in known}
 
 
 def new_id():
@@ -149,7 +169,22 @@ def _clean_task(t):
         out["was"] = t["was"]
     if t.get("moved"):
         out["moved"] = True
-    return out
+    return {**out, **unknown(t, TASK_FIELDS)}
+
+
+def _minutes(value):
+    return isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= MAX_GOAL
+
+
+def _clean_goals(raw):
+    """The changes of the goal that make sense, one per day, oldest first."""
+    good = {}
+    for g in raw if isinstance(raw, list) else ():
+        if isinstance(g, list) and len(g) == 3 and isinstance(g[0], str) and _valid_day(g[0]) \
+                and _minutes(g[1]) and _minutes(g[2]):
+            day = dt.date.fromisoformat(g[0]).isoformat()
+            good[day] = [day, g[1], min(g[1], g[2])]
+    return [good[day] for day in sorted(good)][-MAX_GOALS:]
 
 
 def _valid_pos(pos):
@@ -227,10 +262,18 @@ class Store:
         settings = raw.get("settings")
         if not isinstance(settings, dict) and isinstance(raw.get("theme"), str):
             settings = {"theme": raw["theme"]}       # files from v0.2 kept the theme on top
-        self.data = {"days": days, "pos": pos, "settings": clean_settings(settings)}
+        known = clean_settings(settings)
+        more = unknown(settings, known) if isinstance(settings, dict) else {}
+        self.data = {"days": days, "pos": pos, "settings": {**known, **more},
+                     **unknown(raw, TOP_FIELDS)}
         checked = clean_moment(raw.get("last_update_check"))
         if checked:
             self.data["last_update_check"] = checked
+        goals, rare = _clean_goals(raw.get("goals")), raw.get("rare")
+        if goals:
+            self.data["goals"] = goals
+        if isinstance(rare, int) and not isinstance(rare, bool) and rare > 0:
+            self.data["rare"] = rare
         if isinstance(raw.get("gone"), list):
             self.data["gone"] = [i for i in raw["gone"] if isinstance(i, str)
                                  and 0 < len(i) <= 64][-MAX_GONE:]
@@ -273,9 +316,40 @@ class Store:
         new = clean_settings({**self.settings, key: value})
         if new[key] != value or type(new[key]) is not type(value):
             return False
-        self.data["settings"] = new
+        self.data["settings"] = {**self.settings, **new}
         self.save()
         return True
+
+    # ── the daily goal ──
+    @property
+    def goal(self):
+        """Minutes of focus wanted today."""
+        goals = self.data.get("goals")
+        return goals[-1][1] if goals else DEFAULT_GOAL
+
+    def goal_on(self, day):
+        """The minutes that were enough on that day (a date): the lowest goal it had."""
+        key, goals = day.isoformat(), self.data.get("goals", ())
+        i = bisect.bisect_right(goals, key, key=lambda g: g[0])
+        if not i:
+            return DEFAULT_GOAL
+        return goals[i - 1][2 if goals[i - 1][0] == key else 1]
+
+    def set_goal(self, minutes):
+        """Change the goal from today on. False (and no change) if it makes no sense."""
+        if not _minutes(minutes):
+            return False
+        lowest = min(minutes, self.goal_on(self.clock()))
+        goals = [g for g in self.data.get("goals", ()) if g[0] < self.key]
+        self.data["goals"] = [*goals, [self.key, minutes, lowest]][-MAX_GOALS:]
+        self.save()
+        return True
+
+    def note_rare(self, times):
+        """The rare event of the story was shown `times` times by now."""
+        if times > self.data.get("rare", 0):
+            self.data["rare"] = times
+            self.save()
 
     # ── window position ──
     @property

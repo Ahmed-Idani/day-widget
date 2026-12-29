@@ -653,7 +653,7 @@ def test_unknown_setting_refused(path):
 
 def test_settings_survive_garbage(path):
     write(path, {"days": {}, "settings": {"size": "huge", "pixel": "3", "anim": "yes",
-                                          "tz": 5, "theme": "", "extra": 1}})
+                                          "tz": 5, "theme": ""}})
     assert Store(path).settings == DEFAULT_SETTINGS
 
 
@@ -933,3 +933,48 @@ def test_somebody_can_listen_to_saves(tmp_path):
 
 def test_ids_are_long_enough_for_several_computers(tmp_path):
     assert len(Store(str(tmp_path / "d.json")).add("a")["id"]) == 16
+
+
+# ── the daily goal, and fields of a newer Day ──
+
+def test_the_goal_has_a_default_and_is_checked(path, clock):
+    s = Store(path, clock=clock)
+    assert s.goal == s.goal_on(clock()) == 120 and "goals" not in s.data
+    for wrong in (0, -5, 1441, 2.5, "60", True, None):
+        assert s.set_goal(wrong) is False
+    assert s.set_goal(45) is True and Store(path, clock=clock).goal == 45
+
+
+def test_a_new_goal_takes_nothing_from_the_days_before(tmp_path):
+    day = [dt.date(2026, 12, 28)]
+    s = Store(str(tmp_path / "data.json"), clock=lambda: day[0])
+    s.set_goal(60)
+    day[0] += dt.timedelta(days=2)
+    s.set_goal(180)
+    s.set_goal(200)
+    assert s.goal == 200 and len(s.data["goals"]) == 2
+    asked = [s.goal_on(dt.date(2026, 12, d)) for d in (27, 28, 29, 30, 31)]
+    assert asked == [120, 60, 60, 60, 200]          # the 30th began with 60: that was enough
+    day[0] = dt.date(2026, 12, 29)                  # the clock goes back
+    s.set_goal(90)
+    assert s.goal == 90 and [g[0] for g in s.data["goals"]] == ["2026-12-28", "2026-12-29"]
+
+
+@pytest.mark.parametrize("goals", [5, "x", [], [5], [["2026-12-29", 60]], [["no day", 60, 60]],
+                                   [["2026-12-29", 0, 0]], [["2026-12-29", True, 60]], [[None, 60, 60]]])
+def test_a_damaged_goal_is_the_default(path, clock, goals):
+    write(path, {"days": {}, "goals": goals, "rare": "x"})
+    s = Store(path, clock=clock)
+    assert s.goal == 120 and "goals" not in s.data and "rare" not in s.data
+
+
+def test_fields_of_a_newer_day_stay(path, clock):
+    task = {"id": "a", "title": "call", "prio": 1, "done": False, "colour": {"r": 1}}
+    write(path, {"days": {clock().isoformat(): [task]}, "settings": {"sound": "oud"}, "camels": [1, 2]})
+    s = Store(path, clock=clock)
+    s.toggle("a")
+    s.set("size", "l")
+    with open(path, encoding="utf-8") as f:
+        raw = json.load(f)
+    assert raw["camels"] == [1, 2] and raw["settings"]["sound"] == "oud" and raw["settings"]["size"] == "l"
+    assert raw["days"][clock().isoformat()][0]["colour"] == {"r": 1}

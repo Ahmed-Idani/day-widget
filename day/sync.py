@@ -61,7 +61,7 @@ from typing import NamedTuple
 
 from day import timelog, tracking
 from day.account import AccountError
-from day_core import MAX_TITLE, PRIORITIES, new_id
+from day_core import MAX_TITLE, PRIORITIES, TASK_FIELDS, new_id, unknown
 
 ASK = ("Sync sends your tasks and your tracked time, with their names, to Day's server, "
        "where whoever runs it can read them.")
@@ -920,7 +920,7 @@ class Sync:
         for day in want.days:
             old, last = had.get(day, {}), day == want.days[-1]
             iid = root if before is None else old["id"] if old.get("id", root) != root else new_id()
-            t = {"id": iid, "title": item["title"][0], "prio": item["prio"][0],
+            t = {**unknown(old, TASK_FIELDS), "id": iid, "title": item["title"][0], "prio": item["prio"][0],
                  "done": last and want.state == "done"}
             if old and not last:
                 t.update(title=old["title"], prio=old["prio"])
