@@ -14,6 +14,7 @@ PRIO_NAME = {1: "High", 2: "Medium", 3: "Low"}
 
 ADD_PLACEHOLDER = "> new task_"
 ADD_HINT = ("Enter to add · start or end with !!! / !! / ! for priority\n"
+            "~30m plans half an hour · #tag makes a category\n"
             "Drag tasks to reorder · double-click to edit")
 LET_GO = "let go"
 LET_GO_HINT = "Drop it from today. It stays in History."

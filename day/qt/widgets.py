@@ -6,10 +6,11 @@ Medium size in pixels, scaled for Small and Large with px(look, n).
 """
 from PySide6.QtCore import QMimeData, QPoint, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QDrag, QFont, QFontMetrics, QPainter, QPalette
-from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QLineEdit, QSizePolicy,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QLineEdit, QScrollArea,
+                               QSizePolicy, QVBoxLayout, QWidget)
 
 import pixel
+from day import charts
 from day.qt.painter import PainterCanvas
 from day.viewmodels import LET_GO, LET_GO_HINT, prio_hint
 
@@ -134,6 +135,14 @@ class Elided(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.setFixedHeight(QFontMetrics(qfont).height())
 
+    def set_text(self, text):
+        self.text = text
+        self.update()
+
+    def set_color(self, color):
+        self.color = color
+        self.update()
+
     def sizeHint(self):
         fm = self.fontMetrics()
         return QSize(fm.horizontalAdvance(self.text), fm.height())
@@ -144,6 +153,106 @@ class Elided(QWidget):
         shown = self.fontMetrics().elidedText(self.text, Qt.TextElideMode.ElideRight, self.width())
         p.drawText(self.rect(), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, shown)
         p.end()
+
+
+class IconButton(QWidget):
+    """▶ or ▮▮. Faint until the pointer is near, never shown or hidden (see DeleteMark)."""
+
+    def __init__(self, look, name, on_click, tip=""):
+        super().__init__()
+        self.look, self.name, self.on_click = look, name, on_click
+        self.near = self.hover = False
+        self.setFixedSize(22, 22)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip(tip)
+
+    def set_near(self, near):
+        self.near = near
+        self.update()
+
+    def enterEvent(self, _e):
+        self.hover = True
+        self.update()
+
+    def leaveEvent(self, _e):
+        self.hover = False
+        self.update()
+
+    def mousePressEvent(self, e):
+        e.accept()
+
+    def mouseReleaseEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton and self.rect().contains(e.position().toPoint()):
+            self.on_click()
+
+    def paintEvent(self, _e):
+        T = self.look.theme
+        lit = self.hover or self.name == "pause"
+        p = QPainter(self)
+        charts.icon(PainterCanvas(p), self.width(), self.height(), 2, self.name,
+                    T["accent"] if lit else T["text"], 1.0 if lit else 0.6 if self.near else 0.25)
+        p.end()
+
+
+def footer(look, links):
+    """The line of [ LINKS ] under a page: (layout, labels). links: [(text, on_click)]"""
+    line, labels = QHBoxLayout(), []
+    line.setContentsMargins(0, px(look, 10), 0, 0)
+    for i, (text, on_click) in enumerate(links):
+        if i:
+            line.addStretch(1)
+        labels.append(Clickable(look, text, 13, qcolor(look.theme["accent"]), on_click,
+                                QFont.Weight.Bold))
+        line.addWidget(labels[-1])
+    return line, labels
+
+
+def clear_scroll(look, scroll, inside):
+    """No background, and a thin bar in the theme's colours."""
+    scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    for name, w in (("area", scroll), ("port", scroll.viewport()), ("inside", inside)):
+        w.setAutoFillBackground(False)
+        w.setObjectName(name)           # by name: a bare rule would also reach the tooltips
+        w.setStyleSheet(f"#{name} {{ background: transparent; }}")
+    r, g, b = (round(c * 255) for c in look.theme["text"])
+    scroll.verticalScrollBar().setStyleSheet(
+        "QScrollBar:vertical { width: 6px; background: transparent; margin: 0; }"
+        f"QScrollBar::handle:vertical {{ background: rgba({r}, {g}, {b}, 70);"
+        " min-height: 24px; }"
+        "QScrollBar::add-line, QScrollBar::sub-line { height: 0; }"
+        "QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }")
+
+
+def scroll_list(look):
+    """(scroll area, its widget, its layout) for a list of rows."""
+    inside = QWidget()
+    rows = QVBoxLayout(inside)
+    rows.setContentsMargins(0, 0, 0, 0)
+    rows.setSpacing(0)
+    scroll = QScrollArea()
+    scroll.setWidget(inside)
+    scroll.setWidgetResizable(True)
+    clear_scroll(look, scroll, inside)
+    return scroll, inside, rows
+
+
+def fill_list(scroll, inside, rows, widgets, max_h):
+    """Replace the rows of a scroll_list, which grows with them up to max_h.
+
+    show(): Qt shows children added to a visible widget only at the next event.
+    Until then they take no room, and the list would be measured as empty.
+    """
+    while rows.count():
+        w = rows.takeAt(0).widget()
+        if w is not None:
+            w.hide()
+            w.deleteLater()
+    for w in widgets:
+        rows.addWidget(w)
+        w.show()
+    scroll.setVisible(rows.count() > 0)
+    scroll.setFixedHeight(min(inside.sizeHint().height(), max_h))
 
 
 class PixelText(QWidget):
@@ -301,9 +410,16 @@ class TaskRow(QWidget):
         row.addLayout(texts, 1)
 
         if not r.done:
+            running = page.is_running(r.id)
+            self.play = IconButton(look, "pause" if running else "play",
+                                   lambda: page.track(r.id),
+                                   "Pause the timer" if running else "Track time on this")
+            row.addWidget(self.play, 0, Qt.AlignmentFlag.AlignVCenter)
             mark = Clickable(look, r.mark, 13, qcolor(look.theme["prio"][r.prio]),
                              lambda: page.cycle_prio(r.id), QFont.Weight.Bold)
             mark.setToolTip(prio_hint(r.prio))
+            mark.setFixedWidth(mark.fontMetrics().horizontalAdvance("!!!") + 2)
+            mark.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             row.addWidget(mark, 0, Qt.AlignmentFlag.AlignVCenter)
 
         self.hovered = False
@@ -356,12 +472,16 @@ class TaskRow(QWidget):
 
     # hover: the × fades in
     def enterEvent(self, _e):
-        self.hovered = True
-        self.dele.refresh()
+        self._near(True)
 
     def leaveEvent(self, _e):
-        self.hovered = False
+        self._near(False)
+
+    def _near(self, near):
+        self.hovered = near
         self.dele.refresh()
+        if not self.r.done:
+            self.play.set_near(near)
 
     def paintEvent(self, _e):
         line, la = self.look.theme["line"]

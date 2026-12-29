@@ -120,7 +120,7 @@ class EntryRow:
     title: str
     times: str                     # "9:14-9:39"
     length: str                    # "25m"
-    note: str                      # "", "task · 1h 20m of 30m", "done · took 1h 20m, planned 30m"
+    note: str                      # "", "1h 20m of 30m", "1h 20m in all"; with a ✓ once done
 
 
 @dataclass(frozen=True)
@@ -144,13 +144,16 @@ class TrackView:
 
 
 def _note(entry, tasks, spent, estimates):
+    """All the time of the entry's task, when that says more than the entry itself."""
     task = tasks.get(entry.task)
     if task is None:
         return ""
     took, plan = duration(spent[entry.task]), estimates.get(entry.task)
-    if task.done:
-        return f"✓ took {took}" + (f", planned {duration(plan * 60)}" if plan else "")
-    return f"task · {took}" + (f" of {duration(plan * 60)}" if plan else " so far")
+    if plan:
+        text = f"{took} of {duration(plan * 60)}"
+    else:
+        text = f"{took} in all" if spent[entry.task] != entry.secs else ""
+    return f"✓ {text}".strip() if task.done else text
 
 
 def track_view(store, log):
@@ -164,7 +167,8 @@ def track_view(store, log):
     for e in reversed(log.entries):
         by_day.setdefault(e.start.astimezone(tz).date(), []).append(e)
     days = tuple(
-        EntryDay(nice_day(day.isoformat(), today), duration(sum(e.secs for e in es)),
+        EntryDay(nice_day(day.isoformat(), today),
+                 duration(sum(e.secs for e in entries if e.start.astimezone(tz).date() == day)),
                  tuple(EntryRow(e.id, e.title, span_text(e, tz), duration(e.secs),
                                 _note(e, tasks, spent, log.estimates)) for e in es))
         for day, es in sorted(by_day.items(), reverse=True)[:DAYS_SHOWN])

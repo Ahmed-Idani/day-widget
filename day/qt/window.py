@@ -17,6 +17,10 @@ from look import look_from_settings
 from scenes import SCENES
 from day.qt.painter import PainterCanvas
 from day.qt.today import TodayPage
+from day.qt.track import TrackPage
+from day.timelog import BEAT_EVERY, TimeLog, path_beside
+
+PAGES = {"today": TodayPage, "track": TrackPage}
 
 
 class SceneHost:
@@ -159,7 +163,10 @@ class DayWindow(QWidget):
     def __init__(self, store, preview=False):
         super().__init__(None, window_flags())
         self.store = store
+        self.log = TimeLog(path_beside(store.path))
         self.preview = preview
+        self.page_name = "today"
+        self.stats = None               # the statistics window, once opened
         self._day = store.key
         self._owned = False
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -183,7 +190,11 @@ class DayWindow(QWidget):
         self.scene = self.scenes[self.look.theme["scene"]]
         self.frames = SceneFrames(self.card)
         self.page = None
+        self._beat = QTimer(self)       # runs only while something is tracked
+        self._beat.setInterval(BEAT_EVERY * 1000)
+        self._beat.timeout.connect(self._on_beat)
         self.apply_settings()
+        self.watch_timer()
 
         self._save_timer = QTimer(self)
         self._save_timer.setSingleShot(True)
@@ -202,13 +213,7 @@ class DayWindow(QWidget):
         """Read the saved settings and build the widget to match."""
         look = self.look = look_from_settings(self.store.settings)
         self.card.setFixedWidth(look.card_w)
-        if self.page is not None:
-            self.card_layout.removeWidget(self.page)
-            self.page.hide()
-            self.page.deleteLater()
-        self.page = TodayPage(self)
-        self.card_layout.addWidget(self.page)
-
+        self._build_page()
         self.frames.stop()
         self.scene = self.scenes[look.theme["scene"]]
         if look.anim:                       # animations off: no scene timer at all
@@ -218,6 +223,62 @@ class DayWindow(QWidget):
                 self.frames.wake()
         self.page.refresh(animate=False)
         self.card.update()
+        if self.stats is not None and self.stats.isVisible():
+            self.stats.refresh()
+
+    # ── pages and the timer ──
+    def _build_page(self):
+        if self.page is not None:
+            self.card_layout.removeWidget(self.page)
+            self.page.hide()
+            self.page.deleteLater()
+        self.page = PAGES[self.page_name](self)
+        self.card_layout.addWidget(self.page)
+        self.page.show()
+
+    def show_page(self, name):
+        self.page_name = name
+        self._build_page()
+        self.page.refresh(animate=False)
+
+    def show_stats(self):
+        from day.qt.stats import StatsWindow        # built only when somebody asks
+        if self.stats is None:
+            self.stats = StatsWindow(self)
+        else:
+            self.stats.refresh()
+        self.stats.show()
+        self.stats.raise_()
+        self.stats.activateWindow()
+
+    def watch_timer(self):
+        """Beat while something is tracked, and only then."""
+        if self.log.running and not self.preview:
+            if not self._beat.isActive():
+                self._beat.start()
+        else:
+            self._beat.stop()
+
+    def tracked(self):
+        """The timer or an entry changed."""
+        self._beat.stop()               # a new entry's minutes count from its own start
+        self.watch_timer()
+        self.page.refresh()
+        if self.stats is not None and self.stats.isVisible():
+            self.stats.refresh()
+
+    def _on_beat(self):
+        if self.log.beat():
+            self.page.tick()
+        else:                           # the computer slept: the entry has ended
+            self.tracked()
+
+    def closeEvent(self, e):
+        if not self.preview:
+            self.log.beat()             # keep the last seconds; reopened soon, it goes on
+        if self.stats is not None:
+            self.stats.close()
+        super().closeEvent(e)
 
     def celebrate(self, done, total, day_done):
         """A task was ticked: the scene makes a show of it (only with animations on)."""

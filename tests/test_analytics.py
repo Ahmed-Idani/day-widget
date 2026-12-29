@@ -173,10 +173,10 @@ def test_a_task_with_an_estimate_from_start_to_done(world):
     assert tr.track_view(store, log).running == "write report"
     assert tr.toggle_task(store, log, task["id"]) is False
     row = tr.track_view(store, log).days[0].rows[0]
-    assert (row.title, row.length, row.note) == ("write report", "20m", "task · 20m of 30m")
+    assert (row.title, row.length, row.note) == ("write report", "20m", "20m of 30m")
     store.toggle(task["id"])
     tr.follow(store, log)
-    assert tr.track_view(store, log).days[0].rows[0].note == "✓ took 20m, planned 30m"
+    assert tr.track_view(store, log).days[0].rows[0].note == "✓ 20m of 30m"
     assert tr.toggle_task(store, log, task["id"]) is False and log.running is None
 
 

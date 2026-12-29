@@ -18,7 +18,7 @@ from day_core import Store
 from day.platform import data_path
 from day.qt.window import DayWindow
 
-USAGE = """usage: python -m day.qt.app [--snapshot OUT.png [today]]
+USAGE = """usage: python -m day.qt.app [--snapshot OUT.png [today|track|stats]]
 
 Env: DAY_WIDGET_DATA=path/to/data.json  DAY_WIDGET_THEME=desert|nightshift
      DAY_WIDGET_SIZE=s|m|l  DAY_WIDGET_PIXEL=2|3|4  DAY_WIDGET_EVENT=worm|done
@@ -37,8 +37,8 @@ def snapshot(path, view="today"):
     The same environment overrides as day_widget.py --snapshot. Returns 0, or 2
     for a view this UI does not have yet.
     """
-    if view != "today":
-        print(f"the Qt UI can only show 'today' so far, not {view!r}", file=sys.stderr)
+    if view not in ("today", "track", "stats"):
+        print(f"the Qt UI can show today, track and stats so far, not {view!r}", file=sys.stderr)
         return 2
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     clock = None
@@ -56,6 +56,11 @@ def snapshot(path, view="today"):
             store.settings[key] = value         # preview only: not validated or saved
     win = DayWindow(store, preview=True)
     win.show()
+    if view == "track":
+        win.show_page("track")
+    elif view == "stats":
+        win.show_stats()
+        win.stats.set_span(int(os.environ.get("DAY_WIDGET_SPAN", "7")))
     event = os.environ.get("DAY_WIDGET_EVENT")
     if event == "worm":
         QTimer.singleShot(300, lambda: (win.scene.task_done(), win.frames.wake()))
@@ -64,6 +69,10 @@ def snapshot(path, view="today"):
                                         win.frames.wake()))
 
     def shoot():
+        if view == "stats":
+            win.stats.grab().save(path)
+            app.quit()
+            return
         w, h = win.card.width() + 80, win.card.height() + 80
         img = QImage(w, h, QImage.Format.Format_ARGB32_Premultiplied)
         p = QPainter(img)
@@ -104,6 +113,8 @@ def main(args):
         return 0
     QLocalServer.removeServer(name)           # left over from a crash
     server = QLocalServer()
+    # Only this user may knock; without it any user of the computer could.
+    server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
     server.listen(name)
 
     win = DayWindow(Store(data_path()))

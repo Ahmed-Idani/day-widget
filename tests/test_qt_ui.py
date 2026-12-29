@@ -125,7 +125,7 @@ def test_no_show_and_no_timer_with_animations_off(make):
 
 def test_idle_frames_are_slow(make):
     win = make({0: [task("walk")]})
-    assert win.frames.interval == 50
+    assert win.frames.interval >= 250
 
 
 def test_night_shift(make):

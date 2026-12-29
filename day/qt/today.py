@@ -5,13 +5,14 @@ into widgets and passes clicks on to the Store.
 """
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPixmap
-from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QVBoxLayout, QWidget
 
 import pixel
-from day_core import parse_task
+from day import tracking as tr
 from day.qt.painter import PainterCanvas
-from day.qt.widgets import (Clickable, PixelText, Ring, TaskRow, muted, plain_entry, px,
-                            qcolor, set_color, text_label)
+from day.qt.widgets import (Clickable, PixelText, Ring, TaskRow, fill_list, footer,
+                            muted, plain_entry, px, qcolor, scroll_list, set_color, text_label)
+from day.timelog import duration
 from day.viewmodels import (ADD_HINT, ADD_PLACEHOLDER, PRIO_MARK, next_prio_hint,
                             today_view)
 
@@ -65,25 +66,7 @@ class TodayPage(QWidget):
         self.gap.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         v.addWidget(self.gap)
 
-        self.list = QWidget()
-        self.rows = QVBoxLayout(self.list)
-        self.rows.setContentsMargins(0, 0, 0, 0)
-        self.rows.setSpacing(0)
-        self.scroll = QScrollArea()
-        self.scroll.setWidget(self.list)
-        self.scroll.setWidgetResizable(True)
-        self.scroll.setFrameShape(QScrollArea.Shape.NoFrame)
-        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        for w in (self.scroll, self.scroll.viewport(), self.list):
-            w.setAutoFillBackground(False)
-            w.setStyleSheet("background: transparent;")
-        r, g, b = (round(c * 255) for c in T["text"])
-        self.scroll.verticalScrollBar().setStyleSheet(
-            "QScrollBar:vertical { width: 6px; background: transparent; margin: 0; }"
-            f"QScrollBar::handle:vertical {{ background: rgba({r}, {g}, {b}, 70);"
-            " min-height: 24px; }"
-            "QScrollBar::add-line, QScrollBar::sub-line { height: 0; }"
-            "QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }")
+        self.scroll, self.list, self.rows = scroll_list(look)
         v.addWidget(self.scroll)
 
         self.empty = text_label(look, "", 13, muted(look, 0.5))
@@ -107,6 +90,10 @@ class TodayPage(QWidget):
         self.prio_pick.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         add.addWidget(self.prio_pick)
         v.addLayout(add)
+        foot, (_stats, self.track_link) = footer(look, [
+            ("[ STATISTICS ]", self.win.show_stats),
+            ("[ TRACK ]", lambda: self.win.show_page("track"))])
+        v.addLayout(foot)
 
     # ── where the scene draws ──
     def horizon(self, card):
@@ -123,6 +110,8 @@ class TodayPage(QWidget):
     # ── content ──
     def refresh(self, animate=True):
         self.store.ensure_today()
+        if tr.follow(self.store, self.win.log):
+            self.win.watch_timer()
         view = today_view(self.store, self.look)
         self.px_weekday.set_text(view.weekday)
         self.px_bigdate.set_text(view.date)
@@ -135,17 +124,10 @@ class TodayPage(QWidget):
         self.ring.setVisible(view.ring_shown)
         self.ring.set(*view.ring, animate and self.look.anim)
         self._paint_new_prio()
+        self.tick()
 
-        while self.rows.count():
-            w = self.rows.takeAt(0).widget()
-            if w is not None:
-                w.hide()
-                w.deleteLater()
-        for r in view.rows:
-            self.rows.addWidget(TaskRow(self, r))
-        self.list.adjustSize()
-        self.scroll.setFixedHeight(min(self.list.sizeHint().height(), LIST_MAX_H))
-        self.scroll.setVisible(bool(view.rows))
+        fill_list(self.scroll, self.list, self.rows, [TaskRow(self, r) for r in view.rows],
+                  LIST_MAX_H)
         self.empty.setVisible(not view.rows)
         self.win.card.update()
 
@@ -160,11 +142,24 @@ class TodayPage(QWidget):
 
     def _on_add(self):
         # "!!! call mum" or "call mum !!!" also sets the priority.
-        title, prio = parse_task(self.entry.text(), self.new_prio)
-        if title:
-            self.store.add(title, prio)
+        # "call mum ~30m" plans half an hour for it.
+        tr.add_task(self.store, self.win.log, self.entry.text(), self.new_prio)
         self.entry.clear()
         self.refresh()
+
+    # ── the timer ──
+    def is_running(self, tid):
+        return self.win.log.is_running(self.store.roots().get(tid)) if self.win.log.running else False
+
+    def track(self, tid):
+        tr.toggle_task(self.store, self.win.log, tid)
+        self.win.tracked()
+
+    def tick(self):
+        """A minute has passed, or the timer changed: only the footer tells the time here."""
+        log = self.win.log
+        self.track_link.setText(f"[ ▮▮ {duration(log.running_secs())} ]" if log.running
+                                else "[ TRACK ]")
 
     # ── what the rows ask for ──
     def task_done(self):

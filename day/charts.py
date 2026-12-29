@@ -21,8 +21,9 @@ def nice_top(secs):
     return math.ceil(hours / 24) * 24
 
 
-def bars(cr, W, H, s, values, labels, color, muted, hot=-1):
-    """Columns of seconds with an hour axis. hot: the index under the pointer."""
+def bars(cr, W, H, s, values, labels, color, muted, hot=-1, grow=1.0):
+    """Columns of seconds with an hour axis. hot: the index under the pointer.
+    grow: 0..1 while the chart comes up."""
     top = nice_top(max(values, default=0))
     left, foot = pixel.text_size(f"{top}H", AXIS)[0] + 10, 7 * AXIS + 8
     x0, y0, plot_w, plot_h = left, 8, W - left, H - foot - 8
@@ -38,11 +39,11 @@ def bars(cr, W, H, s, values, labels, color, muted, hot=-1):
             pixel.draw_text(cr, text, left - 10 - tw, y - th // 2, AXIS, (*muted, 0.55))
     n, hits = max(1, len(values)), []
     slot = plot_w / n
-    bar_w = max(s, min(16 * s, pixel.snap(slot - max(2, s), s)))
+    bar_w = max(s, min(9 * s, pixel.snap(slot - max(2, s), s)))
     for i, v in enumerate(values):
         cx = x0 + slot * (i + 0.5)
         x = round(cx - bar_w / 2)
-        h = pixel.snap(plot_h * v / (top * 3600), s)
+        h = pixel.snap(plot_h * v * _ease(grow, i / n) / (top * 3600), s)
         if v > 0:
             h = max(h, s)
             cr.set_source_rgba(*color, 1.0 if hot in (-1, i) else 0.55)
@@ -60,13 +61,19 @@ def bars(cr, W, H, s, values, labels, color, muted, hot=-1):
     return hits
 
 
+def _ease(grow, late):
+    """How far a mark has come up; the later ones (late: 0..1) start after the first."""
+    t = min(1.0, max(0.0, (grow * 1.5 - late * 0.5)))
+    return 1 - (1 - t) ** 3
+
+
 def heat_level(value, top):
     """0 for nothing, else 1..5."""
     return 0 if value <= 0 or top <= 0 else max(1, math.ceil(len(HEAT_STEPS) * value / top))
 
 
-def heat(cr, W, H, grid, names, color, muted, hot=-1):
-    """Weekday by hour. Index: weekday * 24 + hour."""
+def heat(cr, W, H, grid, names, color, muted, hot=-1, grow=1.0):
+    """Weekday by hour, coming in from the left. Index: weekday * 24 + hour."""
     left = pixel.text_size("WWW", AXIS)[0] + 10
     foot = 7 * AXIS + 8
     cw, ch = (W - left) / 24, (H - foot) / 7
@@ -74,7 +81,7 @@ def heat(cr, W, H, grid, names, color, muted, hot=-1):
     for d in range(7):
         pixel.draw_text(cr, names[d], 0, round(ch * d + (ch - 7 * AXIS) / 2), AXIS, (*muted, 0.55))
         for h in range(24):
-            level = heat_level(grid[d][h], top)
+            level = heat_level(grid[d][h], top) if h < 24 * grow else 0
             x, y = round(left + cw * h), round(ch * d)
             w, hh = round(left + cw * (h + 1)) - x - 2, round(ch * (d + 1)) - y - 2
             if level:
@@ -127,6 +134,6 @@ def icon(cr, W, H, s, name, color, alpha):
         cr.rectangle(x + s, y, 2 * s, 7 * s)
         cr.rectangle(x + 4 * s, y, 2 * s, 7 * s)
     else:
-        for r, w in enumerate((1, 3, 5, 6, 5, 3, 1)):
-            cr.rectangle(x + s, y + r * s, w * s, s)
+        for r, w in enumerate((1, 2, 3, 4, 3, 2, 1)):
+            cr.rectangle(x + 2 * s, y + r * s, w * s, s)
     cr.fill()
