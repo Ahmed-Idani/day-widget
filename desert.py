@@ -16,7 +16,7 @@ class DesertScene:
     """Draws the card background for the desert theme and runs its animations.
 
     Ambient: twinkling stars, two moons, drifting dunes and sand.
-    Events: a sandworm breaches when a task is done, spice bursts when the
+    Events: a sandworm breaches when a task is done, sparks burst when the
     day is complete, and a sandstorm sweeps through when the theme is picked.
     The interface (host, start/stop, interval, tick, draw, events) is in scenes.py.
     """
@@ -225,7 +225,7 @@ class DesertScene:
             cr.rectangle(pixel.snap(x, s), pixel.snap(y, s), s * (3 if storm else 1), s)
         cr.fill()
 
-        # spice sparks
+        # sparks
         for x, y, _vx, _vy, life, col in self.sparks:
             cr.set_source_rgba(*col, min(1.0, life))
             cr.rectangle(pixel.snap(x, s), pixel.snap(y, s), s, s)

@@ -23,7 +23,7 @@ THEMES = {
         "border": (rgb("#000000"), 0.0),
         "text": rgb("#EAD7AE"),
         "muted": rgb("#EAD7AE"),
-        "accent": rgb("#F08A24"),               # spice
+        "accent": rgb("#F08A24"),               # amber
         "done": rgb("#4FA3FF"),                 # deep-desert blue
         "track": (rgb("#EAD7AE"), 0.16),
         "line": (rgb("#EAD7AE"), 0.10),

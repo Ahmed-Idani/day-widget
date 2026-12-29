@@ -68,16 +68,16 @@ Everything else, for both interfaces, is in the [user guide](docs/guide.md): tim
 
 ## Themes
 
-### Deep Desert, a Dune-inspired theme
+### Deep Desert
 
 <p align="center">
   <img src="docs/desert-worm.png" width="40%" alt="A sandworm breaching when a task is done">
-  <img src="docs/desert-done.png" width="40%" alt="Spice burst when the day is complete">
+  <img src="docs/desert-done.png" width="40%" alt="A burst of sparks when the day is complete">
 </p>
 
-We chose a Dune-inspired look on purpose: a to-do list is a desert crossing, one task at a time. Finish a task and a worm breaches the dunes. Finish the whole day and a giant one crosses the sky in a burst of spice.
+A to-do list is a desert crossing, one task at a time. Finish a task and a worm breaches the dunes. Finish the whole day and a giant one crosses the sky in a burst of sparks.
 
-All the art is original and drawn in code. Day is a fan-made project, not affiliated with or endorsed by the Dune franchise or its owners.
+All the art is original and drawn in code.
 
 ### Night Shift
 

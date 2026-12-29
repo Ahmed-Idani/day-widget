@@ -6,7 +6,7 @@ Context for AI coding agents (Claude Code, Codex, Cursor, Copilot…) and the hu
 
 ## What Day is
 
-A desktop widget for today's tasks, on Linux, Windows and macOS. Tasks are stacked by priority (`!!!` `!!` `!`), unfinished ones roll over to tomorrow, and there's a streak, a progress ring and a history of every day. Every theme is animated pixel art. The default, **Deep Desert**, is Dune-inspired: a sandworm breaches when you finish a task. **Night Shift** has a small robot minding a server room.
+A desktop widget for today's tasks, on Linux, Windows and macOS. Tasks are stacked by priority (`!!!` `!!` `!`), unfinished ones roll over to tomorrow, and there's a streak, a progress ring and a history of every day. Every theme is animated pixel art. The default is **Deep Desert**. Its sandworm is going away: the new themes follow the journeys of Ibn Battuta (`docs/design/story.md`). **Night Shift** has a small robot minding a server room.
 
 Python 3.10+ and **Qt** (PySide6), one UI on every OS. Everything except the UI is plain Python with no toolkit. User data: one JSON file (`~/.local/share/day-widget/data.json` on Linux).
 
@@ -67,7 +67,7 @@ Always set `DAY_WIDGET_DATA` to a temp file when experimenting: never touch the 
 
 ## Design rules
 
-- **Deep Desert is original, Dune-*inspired* art.** Never add Dune names (characters, houses, places, the franchise's terms in UI text), quotes, logos, film stills or music. Generic desert things (dunes, moons, sandworms, spice-coloured light) are fine.
+- **All art, names and stories are our own or from real history.** Nothing from films, books, games or other franchises: no names, characters, quotes, logos or music. The themes follow the journeys of Ibn Battuta (14th century). Check every fact against a source, write "he tells" where historians doubt it, and write the lines in our own words, never copied from a translation.
 - Every theme is pixel art: the 5×7 font from `day/pixel.py` and integer pixel steps; no anti-aliased curves.
 - Animations respect **Animations off**, and idle CPU stays near zero: a scene asks for frames only while something moves.
 - English only for now.

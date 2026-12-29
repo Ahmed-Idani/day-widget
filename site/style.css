@@ -7,7 +7,7 @@
   --dune-near: #3A1C10;
   --sand: #EAD7AE;
   --muted: #BCA987;
-  --spice: #F08A24;
+  --amber: #F08A24;
   --blue: #4FA3FF;
   --p1: #F2662A;
   --p2: #F0B13A;
@@ -47,9 +47,9 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 
-a { color: var(--spice); text-underline-offset: 3px; }
+a { color: var(--amber); text-underline-offset: 3px; }
 a:hover { color: var(--p2); }
-:focus-visible { outline: 2px solid var(--spice); outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
 
 code, kbd, pre { font-family: var(--mono); }
 code { font-size: 0.95em; color: var(--sand); background: var(--grain); padding: 0.05em 0.3em; }
@@ -67,7 +67,7 @@ kbd {
 .js-only { display: none !important; }
 .js .js-only { display: revert !important; }
 
-.skip { position: absolute; left: -999px; top: 8px; z-index: 2; background: var(--spice); color: var(--ground); padding: 6px 12px; }
+.skip { position: absolute; left: -999px; top: 8px; z-index: 2; background: var(--amber); color: var(--ground); padding: 6px 12px; }
 .skip:focus { left: 8px; }
 
 .sr-only {
@@ -98,7 +98,7 @@ kbd {
   align-items: center;
 }
 .hero-text { min-width: 0; }
-.kicker { color: var(--spice); margin: 0 0 22px; }
+.kicker { color: var(--amber); margin: 0 0 22px; }
 .title { color: var(--sand); margin: 0 0 22px; font-size: 5rem; }
 .lead { font-size: 1.3rem; line-height: 1.5; max-width: 30ch; margin: 0 0 26px; text-shadow: 0 2px 0 var(--ground); }
 .lead strong { color: #fff3d6; }
@@ -112,7 +112,7 @@ kbd {
 
 .button {
   display: inline-block;
-  background: var(--spice);
+  background: var(--amber);
   color: var(--ground);
   font: 700 1.05rem/1 var(--mono);
   text-transform: uppercase;
@@ -126,7 +126,7 @@ kbd {
   font: 700 1rem/1 var(--mono);
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--spice);
+  color: var(--amber);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -135,7 +135,7 @@ kbd {
 
 /* ── sections ── */
 main section { margin-top: 64px; }
-h2.px { color: var(--spice); margin: 0 0 22px; font-size: 2rem; }
+h2.px { color: var(--amber); margin: 0 0 22px; font-size: 2rem; }
 h3:not(.px) { font: 700 1.05rem/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--sand); margin: 34px 0 10px; }
 p { margin: 0 0 14px; }
 
@@ -161,15 +161,15 @@ p { margin: 0 0 14px; }
   padding: 8px 12px;
   cursor: pointer;
 }
-.os-switch button:hover { border-color: var(--spice); }
-.os-switch button[aria-pressed="true"] { background: var(--spice); border-color: var(--spice); color: var(--ground); }
+.os-switch button:hover { border-color: var(--amber); }
+.os-switch button[aria-pressed="true"] { background: var(--amber); border-color: var(--amber); color: var(--ground); }
 
 /* commands */
 .command {
   display: flex;
   align-items: stretch;
   background: var(--code-bg);
-  border-left: 4px solid var(--spice);
+  border-left: 4px solid var(--amber);
   margin: 0 0 12px;
 }
 .command pre {
@@ -212,11 +212,11 @@ p { margin: 0 0 14px; }
 details { border-top: 2px solid var(--dune-near); padding: 12px 0; }
 details:last-child { border-bottom: 2px solid var(--dune-near); }
 summary { cursor: pointer; font-weight: 700; }
-summary::marker { color: var(--spice); }
+summary::marker { color: var(--amber); }
 details[open] summary { margin-bottom: 8px; }
 .read-first { border: 0; padding: 0; margin-top: 6px; }
 .read-first:last-child { border: 0; }
-.read-first summary { color: var(--spice); font-weight: 400; }
+.read-first summary { color: var(--amber); font-weight: 400; }
 
 /* features */
 .features {
@@ -254,7 +254,7 @@ h3.px { color: var(--sand); margin: 0 0 18px; font-size: 1.5rem; }
   align-items: center;
   gap: 14px;
   background: var(--code-bg);
-  border-left: 4px solid var(--spice);
+  border-left: 4px solid var(--amber);
   padding: 12px 18px 12px 12px;
   margin: 22px 0 10px;
 }
@@ -264,12 +264,12 @@ h3.px { color: var(--sand); margin: 0 0 18px; font-size: 1.5rem; }
   display: grid; place-items: center;
   background: none;
   border: 0;
-  color: var(--spice);
+  color: var(--amber);
   cursor: pointer;
 }
 .timer-button:hover { color: var(--p2); }
 .timer-button svg { fill: currentColor; shape-rendering: crispEdges; }
-.timer-name { flex: 1; color: var(--spice); font: 700 1rem/1.3 var(--mono); }
+.timer-name { flex: 1; color: var(--amber); font: 700 1rem/1.3 var(--mono); }
 .timer-time { color: var(--sand); }
 .timer-time svg { display: block; fill: currentColor; shape-rendering: crispEdges; }
 .timer.paused .timer-name, .timer.paused .timer-time { color: var(--muted); }
@@ -329,7 +329,7 @@ h3.px { color: var(--sand); margin: 0 0 18px; font-size: 1.5rem; }
   font: 700 0.72rem/1 var(--mono);
   text-transform: uppercase;
   color: var(--ground);
-  background: var(--spice);
+  background: var(--amber);
   padding: 2px 6px;
   vertical-align: 2px;
 }
