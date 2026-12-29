@@ -7,4 +7,5 @@
 # hidden files. Lines that match nothing yet are fine.
 *.py
 day/**/*.py
+assets/logo/tray-*.png
 requirements.txt
