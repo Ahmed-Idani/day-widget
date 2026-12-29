@@ -23,6 +23,35 @@ def pool(where, size=10):
                           kwargs={"autocommit": True, "row_factory": dict_row, "options": OPTIONS})
 
 
+class Con:
+    """The database, for one request. Takes a connection from the pool for one statement, or
+    for one writing(), and gives it back at once.
+
+    Never keep one between two steps of a request. FastAPI runs each step on one of 40
+    threads: with every connection kept by a request that waits for a thread, and every
+    thread waiting for a connection, the server stands still for ever.
+    """
+
+    def __init__(self, pool):
+        self.pool, self.held = pool, None
+
+    @contextlib.contextmanager
+    def one(self):
+        if self.held is not None:
+            yield self.held
+        else:
+            with self.pool.connection() as c:
+                yield c
+
+    def execute(self, sql, args=None):
+        with self.one() as c:
+            return c.execute(sql, args)             # the rows are all here already
+
+    def executemany(self, sql, rows):
+        with self.one() as c, c.cursor() as cur:
+            cur.executemany(sql, rows)
+
+
 @contextlib.contextmanager
 def writing(con, user=None, groups=False):
     """Everything inside happens, or nothing.
@@ -32,9 +61,13 @@ def writing(con, user=None, groups=False):
     in which group and under which name. Always taken in this order, or two writers
     could wait for each other.
     """
-    with con.transaction():
-        if groups:
-            con.execute("SELECT pg_advisory_xact_lock(%s)", (GROUPS,))
-        if user is not None:
-            con.execute("SELECT 1 FROM users WHERE id = %s FOR UPDATE", (user,))
-        yield con
+    with con.one() as c, c.transaction():
+        con.held = c
+        try:
+            if groups:
+                c.execute("SELECT pg_advisory_xact_lock(%s)", (GROUPS,))
+            if user is not None:
+                c.execute("SELECT 1 FROM users WHERE id = %s FOR UPDATE", (user,))
+            yield con
+        finally:
+            con.held = None

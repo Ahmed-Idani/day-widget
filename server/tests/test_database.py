@@ -172,7 +172,41 @@ def test_one_person_signing_in_twice_at_once_is_one_account():
             assert con.execute("SELECT count(*) n FROM users").fetchone()["n"] == 1
 
 
-# ── when Postgres is not well ──
+# ── when Postgres is not well, or everybody comes at once ──
+
+def test_a_rush_does_not_freeze_the_server():
+    """A real server: far more requests than threads, far more threads than connections."""
+    import time
+
+    import httpx
+    import uvicorn
+    app = create_app(env(pg.fresh()))
+    app.state.limiter.full = lambda *_a: False
+    run = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="error"))
+    thread = threading.Thread(target=run.run, daemon=True)
+    thread.start()
+    while not run.started:
+        time.sleep(0.01)
+    url = f"http://127.0.0.1:{run.servers[0].sockets[0].getsockname()[1]}/health"
+    out = []
+
+    def visitor():
+        with httpx.Client(timeout=5) as c:
+            for _ in range(5):
+                try:
+                    out.append(c.get(url).status_code)
+                except httpx.HTTPError as e:
+                    out.append(repr(e))
+                    return
+    visitors = [threading.Thread(target=visitor) for _ in range(100)]
+    for t in visitors:
+        t.start()
+    for t in visitors:
+        t.join()
+    run.should_exit = True
+    thread.join(5)
+    assert set(out) == {200} and len(out) == 500, out[-3:]
+
 
 def test_a_database_that_is_away_is_a_503_and_comes_back():
     with copies(1) as (world,):
