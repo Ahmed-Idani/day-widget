@@ -38,7 +38,8 @@ jobs:
             tests/test_release.py tests/test_ci.py tests/test_look.py tests/test_scenes.py \
             tests/test_updates.py tests/test_timelog.py tests/test_analytics.py tests/test_account.py tests/test_teams.py tests/test_sync.py \
             tests/test_viewmodels.py tests/test_platform.py tests/test_onlyone.py tests/test_preview.py \
-            tests/test_architecture.py tests/test_repaint.py
+            tests/test_architecture.py tests/test_repaint.py \
+            tests/test_focus.py tests/test_progress.py tests/test_export.py
 
   # The optional server (server/): its tests, its scripts, and that its image builds.
   server:

@@ -47,6 +47,9 @@ Day is a small desktop widget written in Python. One UI toolkit, **Qt** (through
 | `day/timelog.py` | `TimeLog`: time entries and the running one, in `time.json`. Estimates of older versions are kept and synced, but not shown. | stdlib |
 | `day/analytics.py` | Counting: time per day and per name, overlaps once, cut at midnight. Pure functions. | `timelog` |
 | `day/tracking.py` | View model of the TIME page, and what the user can do with the timer and the entries. One thing runs at a time: starting is refused while something runs. | `core`, `timelog`, `analytics` |
+| `day/focus.py` | `Focus`: the focus timer. Count down or up, break, pause, what happens after being away. The session is kept in `time.json`, its minutes are ordinary entries. No page uses it yet. | `timelog`, `tracking` |
+| `day/progress.py` | What focus adds up to: today, seven days, share of each name, daily goal, place in the story. Counted from the entries every time. | `analytics`, `tracking` |
+| `day/export.py` | The entries as a CSV file for spreadsheet programs. | stdlib |
 | `day/charts.py` | The seven bars, a horizontal bar and the icons, drawn with the `Canvas` calls only. | `pixel` |
 | `day/account.py` | The optional account: signing in through the browser, calls to Day's server. Blocking; the UI runs it on a thread. | stdlib |
 | `day/teams.py` | What a group gets to know, and the view model of the GROUPS page. | `analytics`, `timelog`, `tracking` |
@@ -70,6 +73,12 @@ A scene **rests** when nobody looks: 60 seconds after the UI last called `notice
 **Repainting.** A scene always draws its whole picture and knows nothing of this. In Qt each frame is drawn into a `Recording` first, `changed()` compares it with the one before, and only the rectangles that differ are repainted, with the text on top of them. `Picture` in `painter.py` keeps the last recording (rectangles, no pixels), so when something in front of the scene is repainted the scene is not asked again. Repainting the whole card (`card.update()`) always draws the scene anew, so after a change of theme, size, page or progress call that and nothing old is left. The pixel-art widgets (`Drawn` in `widgets.py`) are painted from a recording in the same way.
 
 **Tasks and time** are separate. An entry has its own name and may point to a task by the id of the task's first copy (`Store.roots()`), so its time stays together while the task rolls over. After any change to the tasks the UI calls `tracking.follow()`, which pauses the timer of a finished or deleted task and keeps the time. While an entry runs the UI calls `TimeLog.beat()` once a minute; a late beat means the computer slept, and the entry ends at the last one. `time.json` is not part of `data.json` because older versions drop fields they don't know when they save.
+
+**`Focus`** (`day/focus.py`): `start(title, minutes)`, `pause()`, `resume()`, `stop()`, `take_break()`, `again()`, `rename(title)`, `keep_away()`, `remove_away()` do one thing each and return whether they did it. The UI calls `tick(idle)` every second with the seconds nobody touched the computer; it tells `"done"` or `"rested"` once, and saves once a minute. `view()` is a plain object to draw. A pause ends the entry and going on starts another, so `start + secs` is always an entry's end, for older versions and other computers, too. Nothing raises on a full disk: `view().problem` says so and the time goes on in memory. The rules for being away are at the top of the file.
+
+**`progress(store, log)`** and **`story(store, log)`** (`day/progress.py`) read every entry, so call them when something changed or a minute has passed. Never keep a sum: it would differ between computers and after a correction.
+
+**Unknown fields.** `Store` and `TimeLog` keep fields they don't know, on top, in the settings, in a task and in an entry, so going back to this version loses nothing a newer one wrote. Versions up to 0.4.1 drop them.
 
 **`Sync`** (`day/sync.py`): one round is `job = begin(account)`, then `answer = exchange(account, job)` on a thread and `changed, job = finish(answer)` on the UI's thread, until there is no next job. `exchange` gets everything it needs in the job and never touches `Store` or `TimeLog`; `finish` first looks again for changes made while the network was busy. `note()` writes down what changed and when; `day/qt/syncing.py` calls it a few seconds after `Store.on_save` or `TimeLog.on_save`, and holds everything back while the user edits or drags. The server (`POST /sync`) only stores the latest text per item and never looks inside. Its unit is the whole task, not the copy per day, because each computer makes its own copies when a day starts.
 
@@ -125,6 +134,7 @@ On Linux the app sets `QT_QPA_PLATFORM=xcb` (XWayland) under Wayland, because Wa
 | Scene contract | every scene through the strict fake `Canvas` | no |
 | Canvas | every scene, the font, checkbox and ring drawn through cairo and through `day/qt/painter.py`: the same pixels (`tests/test_qt_painter.py`) | no (offscreen) |
 | Repainting | the window after many partial repaints against a whole one: the same pixels (`tests/test_qt_repaint.py`) | no (offscreen) |
+| Focus | random things in random order against a diary of the true time (`tests/test_focus.py FROM TO [jumps]` runs more of them) | no |
 | Sync | several computers against a pretend server and against `server/app.py`, and random storms (`tests/sync_world.py`) | no |
 | Architecture | imports point down; only `day/qt/` imports PySide6 | no |
 | UI smoke | the real Qt window, each page, long lists, broken data | no: `QT_QPA_PLATFORM=offscreen` |
