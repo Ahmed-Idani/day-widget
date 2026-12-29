@@ -90,8 +90,9 @@ class TodayPage(QWidget):
         self.prio_pick.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         add.addWidget(self.prio_pick)
         v.addLayout(add)
-        foot, (_stats, self.track_link) = footer(look, [
-            ("[ STATISTICS ]", self.win.show_stats),
+        foot, (*_others, self.track_link) = footer(look, [
+            ("[ HISTORY ]", lambda: self.win.show_page("history")),
+            ("[ STATS ]", self.win.show_stats),
             ("[ TRACK ]", lambda: self.win.show_page("track"))])
         v.addLayout(foot)
 

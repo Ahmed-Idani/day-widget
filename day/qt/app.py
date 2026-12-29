@@ -3,7 +3,7 @@
     python -m day.qt.app                         # from the repository root
     python -m day.qt.app --snapshot out.png      # render to a PNG and quit
 
-So far it has the today page. History and settings follow (issue #2).
+Settings are still missing (issue #2).
 """
 import datetime as dt
 import os
@@ -18,7 +18,7 @@ from day_core import Store
 from day.platform import data_path
 from day.qt.window import DayWindow
 
-USAGE = """usage: python -m day.qt.app [--snapshot OUT.png [today|track|stats]]
+USAGE = """usage: python -m day.qt.app [--snapshot OUT.png [today|history|track|stats]]
 
 Env: DAY_WIDGET_DATA=path/to/data.json  DAY_WIDGET_THEME=desert|nightshift
      DAY_WIDGET_SIZE=s|m|l  DAY_WIDGET_PIXEL=2|3|4  DAY_WIDGET_EVENT=worm|done
@@ -37,8 +37,9 @@ def snapshot(path, view="today"):
     The same environment overrides as day_widget.py --snapshot. Returns 0, or 2
     for a view this UI does not have yet.
     """
-    if view not in ("today", "track", "stats"):
-        print(f"the Qt UI can show today, track and stats so far, not {view!r}", file=sys.stderr)
+    if view not in ("today", "history", "track", "stats"):
+        print(f"the Qt UI can show today, history, track and stats so far, not {view!r}",
+              file=sys.stderr)
         return 2
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     clock = None
@@ -56,8 +57,8 @@ def snapshot(path, view="today"):
             store.settings[key] = value         # preview only: not validated or saved
     win = DayWindow(store, preview=True)
     win.show()
-    if view == "track":
-        win.show_page("track")
+    if view in ("history", "track"):
+        win.show_page(view)
     elif view == "stats":
         win.show_stats()
         win.stats.set_span(int(os.environ.get("DAY_WIDGET_SPAN", "7")))

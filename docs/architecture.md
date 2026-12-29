@@ -28,7 +28,7 @@ Day is a small desktop widget written in Python. One UI toolkit, **Qt** (through
 
 ## Modules
 
-**Where the move stands (December 2026).** In `day/` already: `viewmodels.py` (the today page), `platform.py` (where data lives) and `day/qt/` with the today page, the window, the widgets and the painter. Still at the top level, to move later: `day_core.py`, `themes.py`, `look.py`, `pixel.py`, `scenes.py` with `desert.py` and `nightshift.py`, `updates.py`. Until `day/canvas.py` exists, the drawing calls are `scenes.DRAW_CALLS`. Run the Qt UI from the repository root with `python -m day.qt.app`.
+**Where the move stands (December 2026).** In `day/` already: `viewmodels.py` (the today page), `history.py` (the history page), `platform.py` (where data lives) and `day/qt/` with the today and history pages, the window, the widgets and the painter. Still at the top level, to move later: `day_core.py`, `themes.py`, `look.py`, `pixel.py`, `scenes.py` with `desert.py` and `nightshift.py`, `updates.py`. Until `day/canvas.py` exists, the drawing calls are `scenes.DRAW_CALLS`. Run the Qt UI from the repository root with `python -m day.qt.app`.
 
 | Module | Responsibility (one each) | May import |
 |---|---|---|
@@ -40,10 +40,11 @@ Day is a small desktop widget written in Python. One UI toolkit, **Qt** (through
 | `day/pixel.py` | The 5×7 pixel font, stepped shapes, dunes, the worm path. | `canvas` |
 | `day/canvas.py` | The `Canvas` protocol: the only drawing calls scenes and pixel helpers may use. | stdlib |
 | `day/scenes/` | One module per scene (`desert.py`, `nightshift.py`) plus the `Scene` protocol and the `SCENES` registry in `__init__.py`. | `canvas`, `pixel`, `look` |
-| `day/viewmodels.py` | What each page shows: titles, the empty message, ring value, task rows in order, history blocks, setting choices. Pure functions of `Store` + `Look` + today. | `core`, `look` |
+| `day/viewmodels.py` | What each page shows: titles, the empty message, ring value, task rows in order, setting choices. Pure functions of `Store` + `Look` + today. | `core`, `look` |
 | `day/timelog.py` | `TimeLog`: time entries, the running one, estimates, in `time.json`. | stdlib |
 | `day/analytics.py` | Counting: sums, heatmap, estimates against reality, findings. Pure functions. | `timelog` |
 | `day/tracking.py` | View models of the TRACK page and the statistics window, and what the user can do there. | `core`, `timelog`, `analytics` |
+| `day/history.py` | View model of the HISTORY page: days, counts, and the time per day and per task. Only as many days as the page asks for. | `core`, `timelog`, `analytics`, `tracking` |
 | `day/charts.py` | The charts, drawn with the `Canvas` calls only. | `pixel` |
 | `day/account.py` | The optional account: signing in through the browser, calls to Day's server. Blocking; the UI runs it on a thread. | stdlib |
 | `day/teams.py` | What a group gets to know, and the view model of the GROUPS page. | `analytics`, `timelog`, `tracking` |

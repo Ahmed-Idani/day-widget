@@ -333,7 +333,7 @@ def test_snapshot(tmp_path, theme, event):
 
 
 def test_snapshot_of_a_page_it_does_not_have_yet(tmp_path):
-    done = run(["--snapshot", str(tmp_path / "x.png"), "history"], tmp_path)
+    done = run(["--snapshot", str(tmp_path / "x.png"), "settings"], tmp_path)
     assert done.returncode == 2 and b"today" in done.stderr
 
 

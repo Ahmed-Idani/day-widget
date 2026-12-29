@@ -202,7 +202,7 @@ def test_statistics(make, theme, anim):
     win = make([task("walk")], [(f"t{i} #c{i % 8}", i, 40, None) for i in range(1, 60)],
                {"theme": theme, "anim": anim})
     assert win.stats is None                            # costs nothing until opened
-    click(link(win.page, "STATISTICS"))
+    click(link(win.page, "STATS"))
     stats = win.stats
     assert stats.isVisible()
     for span in (30, 90, 7):
