@@ -4,15 +4,13 @@
 Another idea is one changed word: camel, lamp, gate, clock or tent."""
 CHOICE = 'camel'
 
-import os, sys
+import os
 from PIL import Image
 import art
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
-sys.path += [ROOT, os.path.join(ROOT, 'day')]    # the app's 5x7 font, wherever it lives
-import pixel
 from art import Grid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, '..', '..')
 STATES = ('idle', 'running', 'paused', 'break')
 # (body, light): the coloured set has to work on black and on white bars alike
 COLOR = {'idle': ('8F8791', '8F8791'), 'running': ('C8603A', 'F2A023'), 'paused': ('C8603A', 'F2A023'), 'break': ('2F9E8C', '2F9E8C')}
@@ -92,8 +90,7 @@ def android(idea):
 def social(idea):
     """1200 x 630 for the repo and the site"""
     g = idea.ground(126, 101, 240); m = idea.motif(64); g.over(m, 20, 101-m.box()[3])
-    g.over(art.word('2A0C20', '2A0C20', 3), 109, 33).over(art.word('FFF0CF', 'FFB24A', 3), 107, 31)
-    for x, y in pixel.text_cells('A CALM FOCUS TIMER'): g.px(109+x, 78+y, 'FFF0CF')
+    g.over(art.word('2A0C20', '2A0C20', 3), 109, 43).over(art.word('FFF0CF', 'FFB24A', 3), 107, 41)
     save('social-1200x630.png', g, 5, True)
 
 def main():
