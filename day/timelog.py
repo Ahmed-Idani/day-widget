@@ -15,7 +15,8 @@ Everything is in time.json, next to data.json:
       "entries": [{"id": "3c…", "title": "call mum", "task": null,
                    "start": "2026-12-29T08:00:00+01:00", "secs": 1500}],
       "estimates": {"a1b2c3d4": 30},
-      "gone": ["3c…", "~a1b2c3d4"]
+      "gone": ["3c…", "~a1b2c3d4"],
+      "focus": {…}
     }
 
 Why its own file: Day 0.3 and older drop fields they don't know when they save
@@ -33,6 +34,11 @@ estimates: minutes planned per task. Day no longer asks for them; what is in the
        file stays there, and is synced.
 gone:  deleted entries, and estimates (~), that the other computers don't know
        about yet. Only there once sync was turned on (see day/sync.py).
+focus: the focus session, which belongs to day/focus.py. It is in this file so that a
+       session and its minutes are always saved together. Day 0.4 drops it when it
+       saves; the minutes are in the entries, so nothing but the countdown is lost.
+
+Fields this version doesn't know, on top or in an entry, are kept as they are.
 """
 import datetime as dt
 import json
@@ -40,6 +46,7 @@ import os
 import re
 import time
 import uuid
+from contextlib import contextmanager
 from typing import NamedTuple
 
 BEAT_EVERY = 60                    # seconds between beats
@@ -50,6 +57,7 @@ MAX_TITLE = 500
 MAX_ESTIMATE = 24 * 60             # minutes
 MAX_FILE = 32 * 1024 * 1024
 MAX_GONE = 10_000
+TOP_FIELDS = ("running", "entries", "estimates", "gone", "focus")
 
 _TIMES_RE = re.compile(r"\s*(\d{1,2})(?:[:.h](\d\d))?\s*[-–]\s*(\d{1,2})(?:[:.h](\d\d))?\s*", re.A)
 
@@ -91,7 +99,7 @@ def duration(secs):
     return f"{minutes}m" if minutes < 60 else f"{minutes // 60}h {minutes % 60:02d}m"
 
 
-def _moment(value):
+def read_moment(value):
     if not isinstance(value, str) or len(value) > 64:
         return None
     try:
@@ -101,19 +109,28 @@ def _moment(value):
     return m if m.tzinfo else None
 
 
-def _whole(value, low, high):
+def whole(value, low, high):
     return isinstance(value, int) and not isinstance(value, bool) and low <= value <= high
 
 
 def _clean_entry(raw):
     if not isinstance(raw, dict) or not isinstance(raw.get("title"), str):
         return None
-    title, start, task = clean_title(raw["title"]), _moment(raw.get("start")), raw.get("task")
-    if not title or start is None or not _whole(raw.get("secs"), 0, MAX_ENTRY):
+    title, start, task = clean_title(raw["title"]), read_moment(raw.get("start")), raw.get("task")
+    if not title or start is None or not whole(raw.get("secs"), 0, MAX_ENTRY):
+        return None
+    if not 1970 <= start.year < 2200:           # nonsense, and at the edges dates overflow
         return None
     eid = raw.get("id")
     return Entry(eid if isinstance(eid, str) and eid else new_id(), title,
                  task if isinstance(task, str) and task else None, start, raw["secs"])
+
+
+def _around(start, secs, a, b):
+    """How many of the seconds from start on lie before a, and how many after b."""
+    before = min(secs, max(0, (a - start).total_seconds()))
+    after = secs - min(secs, max(before, (b - start).total_seconds()))
+    return before, after
 
 
 class TimeLog:
@@ -131,16 +148,25 @@ class TimeLog:
         self.estimates = {}             # root id -> minutes
         self.running = None             # {"id", "title", "task", "start", "secs", "beat"}
         self.gone = None                # ids of what was deleted; None: nobody asks
+        self.focus = None               # what day/focus.py keeps here, a dict
+        self.zone = lambda: None        # the time zone new entries are written in, None: the system's
         self.on_save = None             # called after each save, except of a beat
         self.recovered_from = None      # path of a backup made from an unreadable file
+        self._more, self._extra = {}, {}    # fields we don't know: {entry id: {…}}, and on top
+        self._held = None               # inside together(): the saves that wait
         self._last = self._mono()
         self._load()
 
-    def _now(self):
+    def now(self):
         """The wall clock with a fixed offset: Python subtracts two times of the same
         *named* zone by their hands, which is an hour off when summer time starts."""
         now = self._wall()
+        now = now.astimezone(self.zone() or now.tzinfo)
         return now.astimezone(dt.timezone(now.utcoffset()))
+
+    def seconds(self):
+        """Seconds that never jump, for measuring how long something takes."""
+        return self._mono()
 
     # ── file ──
     def _load(self):
@@ -162,41 +188,84 @@ class TimeLog:
                 pass
             return
         entries = raw.get("entries")
+        self._extra = {k: v for k, v in raw.items() if k not in TOP_FIELDS}
+        self.focus = raw["focus"] if isinstance(raw.get("focus"), dict) else None
         seen = set()
-        for e in map(_clean_entry, entries if isinstance(entries, list) else []):
+        for r in entries if isinstance(entries, list) else []:
+            e = _clean_entry(r)
             if e and e.secs:
-                self._insert(e._replace(id=new_id()) if e.id in seen else e)
-                seen.add(self.entries[-1].id if e.id in seen else e.id)
+                if e.id in seen:
+                    e = e._replace(id=new_id())
+                seen.add(e.id)
+                self.entries.append(e)
+                self._remember(e.id, r)
+        self.entries.sort(key=lambda e: e.start)
         estimates = raw.get("estimates")
         self.estimates = {k: v for k, v in (estimates if isinstance(estimates, dict) else {}).items()
-                          if _whole(v, 1, MAX_ESTIMATE)}
+                          if whole(v, 1, MAX_ESTIMATE)}
         if isinstance(raw.get("gone"), list):
             self.gone = [i for i in raw["gone"] if isinstance(i, str)
                          and 0 < len(i) <= 65][-MAX_GONE:]
         run = raw.get("running")
-        entry, beat = _clean_entry(run), _moment(run.get("beat")) if isinstance(run, dict) else None
+        entry, beat = _clean_entry(run), read_moment(run.get("beat")) if isinstance(run, dict) else None
         if entry and beat:
+            if entry.id in seen:                # an id belongs to one entry
+                entry = entry._replace(id=new_id())
             self.running = {**entry._asdict(), "beat": beat}
+            self._remember(entry.id, run)
             self._resume()
+
+    def _remember(self, eid, raw):
+        more = {k: v for k, v in raw.items() if k not in Entry._fields and k != "beat"}
+        if more:
+            self._more[eid] = more
 
     def _resume(self):
         """Day started with a timer running: a quick restart goes on, anything else ends it."""
-        gap = (self._now() - self.running["beat"]).total_seconds()
-        if 0 <= gap <= MAX_GAP:
-            self.running["secs"] += int(gap)
-            self.running["beat"] = self._now()
+        gap = (self.now() - self.running["beat"]).total_seconds()
+        if abs(gap) <= MAX_GAP:                 # below 0: the clock was put right by a little
+            self.running["secs"] += max(0, int(gap))
+            self.running["beat"] = self.now()
         else:
             self._finish()
-            self.save()
+            try:
+                self.save()
+            except OSError:
+                pass                            # disk full: the next start does the same again
+
+    @contextmanager
+    def together(self):
+        """Several changes, one save at the end: a crash in between must not leave half of them."""
+        if self._held is not None:
+            yield
+            return
+        self._held = []
+        try:
+            yield
+        finally:
+            waiting, self._held = self._held, None
+        if waiting:
+            self.save(any(waiting))
+
+    def waiting(self):
+        """Whether together() has something to save at its end."""
+        return bool(self._held)
 
     def save(self, tell=True):
-        run = self.running
-        data = {"entries": [{**e._asdict(), "start": e.start.isoformat()} for e in self.entries],
+        if self._held is not None:
+            self._held.append(tell)
+            return
+        run, more = self.running, self._more
+        data = {**self._extra,
+                "entries": [{**more.get(e.id, {}), **e._asdict(), "start": e.start.isoformat()}
+                            for e in self.entries],
                 "estimates": self.estimates}
+        if self.focus is not None:
+            data["focus"] = self.focus
         if self.gone is not None:
             data["gone"] = self.gone
         if run:
-            data["running"] = {**run, "start": run["start"].isoformat(), "secs": int(run["secs"]),
+            data["running"] = {**more.get(run["id"], {}), **run, "start": run["start"].isoformat(), "secs": int(run["secs"]),
                                "beat": run["beat"].isoformat()}
         folder = os.path.dirname(os.path.abspath(self.path))
         os.makedirs(folder, mode=0o700, exist_ok=True)
@@ -217,7 +286,7 @@ class TimeLog:
     # ── the timer ──
     def _advance(self):
         """Add the time since the last beat. False if the timer ended (sleep, or a full day)."""
-        run, mono, now = self.running, self._mono(), self._now()
+        run, mono, now = self.running, self._mono(), self.now()
         worked, self._last = mono - self._last, mono
         gap = (now - run["beat"]).total_seconds()
         # mono stands still during sleep on some systems and the wall clock can
@@ -247,6 +316,12 @@ class TimeLog:
         self.save(tell=not going)
         return going
 
+    def due(self):
+        """Whether it is time for a beat, for a caller that looks more often than once a minute."""
+        return bool(self.running) and (
+            self._mono() - self._last >= BEAT_EVERY
+            or abs((self.now() - self.running["beat"]).total_seconds()) >= BEAT_EVERY)
+
     def start(self, title, task=None):
         """Work on this from now on. Whatever ran before is paused. False without a name."""
         title = clean_title(title)
@@ -255,17 +330,18 @@ class TimeLog:
         if task and self.is_running(task) and self._advance():
             return True
         self.pause()
-        now = self._now()
+        now = self.now()
         self._last = self._mono()
         self.running = {"id": new_id(), "title": title, "task": task, "start": now,
                         "secs": 0.0, "beat": now}
         self.save()
         return True
 
-    def pause(self):
-        """Stop the running entry, if any, and keep its time."""
+    def pause(self, less=0):
+        """Stop the running entry, if any, and keep its time; `less` seconds too many are taken off."""
         if self.running:
             if self._advance():
+                self.running["secs"] = max(0, self.running["secs"] - less)
                 self._finish()
             self.save()
 
@@ -280,6 +356,19 @@ class TimeLog:
         if not self.running or not title:
             return False
         self.running["title"] = title
+        self.save()
+        return True
+
+    def rename(self, ids, title):
+        """Give these entries, the running one too, another name. False without a name."""
+        title = clean_title(title)
+        if not title:
+            return False
+        for i, e in enumerate(self.entries):
+            if e.id in ids and e.title != title:
+                self.entries[i] = e._replace(title=title, task=None)
+        if self.running and self.running["id"] in ids and self.running["title"] != title:
+            self.running.update(title=title, task=None)
         self.save()
         return True
 
@@ -334,8 +423,8 @@ class TimeLog:
 
     def _possible(self, start, secs):
         return (isinstance(start, dt.datetime) and start.tzinfo is not None
-                and _whole(secs, 1, MAX_ENTRY)
-                and start + dt.timedelta(seconds=secs) <= self._now() + dt.timedelta(minutes=1))
+                and whole(secs, 1, MAX_ENTRY)
+                and start + dt.timedelta(seconds=secs) <= self.now() + dt.timedelta(minutes=1))
 
     def delete(self, eid):
         old = self.find(eid)
@@ -345,12 +434,47 @@ class TimeLog:
             self.save()
         return old
 
+    def cut(self, ids, a, b):
+        """Take the time from a to b out of these entries; what runs goes on.
+
+        Returns the ids of the entries that are new, because one became two.
+        """
+        new = []
+        if self.running and self.running["id"] in ids and self._advance():
+            run = self.running
+            before, after = _around(run["start"], run["secs"], a, b)
+            if before + after < run["secs"]:
+                if before >= MIN_ENTRY:
+                    new.append(new_id())
+                    self._insert(Entry(new[-1], run["title"], run["task"], run["start"], int(before)))
+                run["start"] += dt.timedelta(seconds=run["secs"] - after)
+                run["secs"] = after
+        for e in [e for e in self.entries if e.id in ids and e.id not in new]:
+            before, after = _around(e.start, e.secs, a, b)
+            if before + after >= e.secs:
+                continue
+            self.entries.remove(e)
+            left = [e._replace(secs=int(before))] if before >= MIN_ENTRY else []
+            if after >= MIN_ENTRY:
+                late = e._replace(start=e.start + dt.timedelta(seconds=e.secs - int(after)),
+                                  secs=int(after))
+                if left:
+                    late = late._replace(id=new_id())
+                    new.append(late.id)
+                left.append(late)
+            for part in left:
+                self._insert(part)
+            if not left:
+                self._forget(e.id)
+        self.save()
+        return new
+
     def set_estimate(self, task, minutes):
         """Minutes, or None to forget it."""
         if minutes is None:
             if self.estimates.pop(task, None):
                 self._forget("~" + task)
-        elif _whole(minutes, 1, MAX_ESTIMATE):
+        elif whole(minutes, 1, MAX_ESTIMATE):
             self.estimates[task] = minutes
         else:
             return False
