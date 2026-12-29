@@ -10,6 +10,8 @@ Day is a small widget that sits on your desktop and shows what you have to do to
 - [Tasks](#tasks)
 - [Days, carry-over and streaks](#days-carry-over-and-streaks)
 - [Tracking your time](#tracking-your-time)
+- [Groups](#groups)
+- [Sync](#sync)
 - [History](#history)
 - [Settings](#settings)
 - [Updates](#updates)
@@ -103,13 +105,28 @@ Day never watches your keyboard or mouse, so it can't know that you walked away.
 
 ## Groups
 
-Study or work next to each other: a private group sees who did how much this week. Open it with **[ GROUPS ]** on the TRACK page. You need an account for this, and only for this.
+Study or work next to each other: a private group sees who did how much this week. Open it with **[ GROUPS ]** on the TRACK page. You need an account for this and for [sync](#sync), and for nothing else.
 
 - **Sign in with Google.** Your browser opens. Day learns neither your email nor your name; you start as "Nomad 1234" and can **rename** yourself.
 - **Start a group** with **new group** and send the invite code to your friends, or paste a code you got.
 - **The goal** is for everybody together, in hours a week. Who started the group sets it.
 - **The week** starts on Monday. Time from before you joined stays private.
 - **Leave**, **sign out** and **delete account** are at the bottom. Deleting removes everything at once; the server's nightly backups forget it within 14 days.
+
+## Sync
+
+> In the new Qt interface only.
+
+The same tasks and tracked time on all your computers. It is **off until you turn it on**, because it sends more than groups do: your tasks and your tracked time, with their names, go to Day's server, and whoever runs it can read them. Your groups can't.
+
+- **Turn it on** on the GROUPS page, on each computer: sign in with the same account, click **sync my computers**, read what is sent, click **yes, sync them**.
+- **When:** a few seconds after a change, at the start, and every five minutes. Offline, Day works as always and catches up later, even after weeks.
+- **Changed on both computers?** A tick here and a new name there both stay. If both changed the same thing, the later change wins. If you delete a task on one and change it later on the other, it stays.
+- **What stays on its computer:** settings, the window's place and a running timer. A time entry travels once you pause it.
+- **The first time,** the lists of both computers are put together. A task you had typed on both is there twice: delete one.
+- **turn sync off** stops it on this computer. The server keeps its copy, and turning it on again goes on from there.
+- **turn off and erase** also deletes the server's copy. Your computers keep all their tasks, and your other computers stop syncing too.
+- **Your clock may be hours off.** If it is off by more than a day, sync waits until you set it right.
 
 ## History
 
@@ -144,10 +161,11 @@ Running Day from a copy of the source code (a `git clone`)? Update with `git pul
 
 ## Privacy and your data
 
-- **No account needed, no tracking.** Your tasks never leave your computer.
+- **No account needed, no tracking.** Your tasks never leave your computer, unless you turn on [sync](#sync).
 - **If you sign in for groups,** Day sends your nickname, and for each of the last seven days your minutes and how many tasks you finished. Never what they are. Your group sees the same.
+- **If you turn on sync,** Day sends your tasks, time entries and estimates with their names. They are stored so that whoever runs the server can read them, and only your own account gets them back. **turn off and erase** deletes them at once; the server's nightly backups forget them within 14 days. Signing in alone never turns sync on.
 - **Without an account, the only network traffic** is the daily update check while **Updates** is on, and the download when you click update. Nothing about you is sent: no id, no tasks, no usage data.
-- **Your time** is in `time.json` in the same folder.
+- **Your time** is in `time.json` in the same folder, and what sync remembers in `sync.json`.
 - **Only you can read these files.** Other users of the computer can't.
 - **Your tasks are one file:** `~/.local/share/day-widget/data.json` on Linux. Back it up, sync it, read it. It's plain JSON.
 - **Day never overwrites a file it can't read.** If `data.json` is ever damaged, Day keeps a copy next to it (`data.json.broken-…`) and starts fresh.

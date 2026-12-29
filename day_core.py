@@ -9,7 +9,8 @@ The file format is a single JSON document:
       "pos": [x, y],
       "settings": {"theme": "desert", "tz": "", "anim": true, "size": "m", "pixel": 3,
                    "updates": true},
-      "last_update_check": "2026-12-19T09:00:00+00:00"
+      "last_update_check": "2026-12-19T09:00:00+00:00",
+      "gone": ["a1b2c3d4"]
     }
 
 prio: 1 = high, 2 = medium, 3 = low.
@@ -18,6 +19,9 @@ moved: set on a past task once it has been carried over to a later day.
 was:   the id of the task a carried copy was made from.
 updates / last_update_check: whether to look for a new release once a day,
 and when that last happened (optional; see updates.py).
+gone:  ids of deleted tasks that the other computers don't know about yet. Only
+there once sync was turned on. A task that is missing without being in this
+list was lost, not deleted, and day/sync.py brings it back.
 """
 import datetime as dt
 import json
@@ -83,10 +87,12 @@ PRIORITIES = (1, 2, 3)
 STALE_AFTER = 3          # days of rolling over before a task asks to be done or dropped
 DEFAULT_PRIO = 2
 MAX_TITLE = 500
+MAX_GONE = 10_000
 
 
 def new_id():
-    return uuid.uuid4().hex[:8]
+    """Long enough that two computers never give two tasks the same id."""
+    return uuid.uuid4().hex[:16]
 
 
 def parse_task(text, default_prio=DEFAULT_PRIO):
@@ -169,6 +175,7 @@ class Store:
     def __init__(self, path, clock=None):
         self.path = path
         self._clock = clock
+        self.on_save = None              # called after each save
         self.data = {"days": {}, "pos": None, "settings": dict(DEFAULT_SETTINGS)}
         self.recovered_from = None       # path of a backup made from an unreadable file
         self._load()
@@ -224,6 +231,9 @@ class Store:
         checked = clean_moment(raw.get("last_update_check"))
         if checked:
             self.data["last_update_check"] = checked
+        if isinstance(raw.get("gone"), list):
+            self.data["gone"] = [i for i in raw["gone"] if isinstance(i, str)
+                                 and 0 < len(i) <= 64][-MAX_GONE:]
 
     def _backup_broken(self):
         """Never silently overwrite a file we could not read: keep a copy."""
@@ -248,6 +258,8 @@ class Store:
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, self.path)
+        if self.on_save:
+            self.on_save()
 
     # ── settings ──
     @property
@@ -421,6 +433,8 @@ class Store:
     def delete(self, tid):
         t = self.find(tid)
         if t:
+            if "gone" in self.data and self.roots()[tid] == tid:    # no older copy is left
+                self.data["gone"].append(tid)
             self.tasks.remove(t)
             self.save()
         return t

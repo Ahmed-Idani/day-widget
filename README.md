@@ -42,7 +42,7 @@ I'm rebuilding Day with a new interface, and it can do more. It's a preview: it 
 
 The names and hours in these pictures are made up.
 
-**Privacy.** Tracking and statistics need no account. Groups do: you sign in with Google, and Day never gets your email or your real name. Your group sees your nickname, your minutes and how many tasks you finished. Never what they are.
+**Privacy.** Tracking and statistics need no account. Groups do: you sign in with Google, and Day never gets your email or your real name. Your group sees your nickname, your minutes and how many tasks you finished. Never what they are. Sync between your own computers is off until you turn it on, because it does send the names of your tasks to Day's server.
 
 Try it:
 

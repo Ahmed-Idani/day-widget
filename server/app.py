@@ -149,6 +149,7 @@ class Change(Strict):
 class SyncIn(Strict):
     since: int = Field(ge=0, lt=2 ** 63)                     # what SQLite can hold
     changes: list[Change] = Field(max_length=PAGE)
+    copy_: int | None = Field(None, ge=0, alias="copy")      # which copy they are meant for
 
 
 def create_app(env=None, clock=time.time, exchange=google.exchange):
@@ -581,15 +582,39 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
         return {"ok": True}
 
     # ── sync ──
+    def copy_of(c, uid):
+        """The number of the user's synced copy: one more each time it is erased."""
+        row = c.execute("SELECT times FROM erased WHERE user = ?", (uid,)).fetchone()
+        return row["times"] if row else 0
+
+    def same_copy(c, uid, meant):
+        copy = copy_of(c, uid)
+        if meant not in (None, copy):
+            raise HTTPException(409, "The synced copy was erased.")
+        return copy
+
+    @app.delete("/sync")
+    def erase(user=Depends(me), c=Depends(con)):
+        """Forget the synced copy. Not the same as deleting the items: the user's computers
+        keep theirs, see the new number and stop syncing until the user turns it on again."""
+        with acting(c, user):
+            c.execute("DELETE FROM items WHERE user = ?", (user["id"],))
+            c.execute("INSERT INTO erased VALUES (?, 1) ON CONFLICT (user) "
+                      "DO UPDATE SET times = times + 1", (user["id"],))
+        db.forget_old_pages(c)
+        return {"ok": True}
+
     @app.post("/sync")
     def sync(body: SyncIn, user=Depends(me), c=Depends(con)):
         """Send what changed here, get what changed elsewhere. The latest change of an item wins.
 
-        Go on with the returned cursor while `more` is true.
+        Go on with the returned cursor while `more` is true. `now` is this server's clock.
         """
         uid = user["id"]
+        copy = same_copy(c, uid, body.copy_)
         if body.changes:                                # only asking needs no turn to write
             with acting(c, user):
+                copy = same_copy(c, uid, body.copy_)    # it may have been erased just now
                 store(c, user, body.changes)
         rows, size, more = [], 0, False
         for r in c.execute("SELECT seq, kind, id, changed, body FROM items WHERE user = ? "
@@ -600,6 +625,7 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
                 break
             rows.append(r)
         return {"cursor": rows[-1]["seq"] if rows else body.since, "more": more,
+                "now": now() * 1000, "copy": copy,
                 "changes": [{k: r[k] for k in ("kind", "id", "changed", "body")} for r in rows]}
 
     def store(c, user, changes):
