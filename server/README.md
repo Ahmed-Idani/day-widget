@@ -6,6 +6,8 @@ It does three things: sign in with Google, sync your tasks and time between your
 
 **What it knows.** Google tells it only an id (the `openid` scope: no email, no name), and it keeps a keyed hash of that. It stores your synced tasks and entries in plain text, readable by you and by whoever runs the server. A group sees nicknames, minutes and the number of finished tasks, never what the tasks are. `GET /me/export` gives you everything, `DELETE /me` removes it at once; nightly backups are gone after 14 more backups.
 
+**Sync.** `POST /sync` takes changed items and returns what changed elsewhere, 500 at a time. The latest change of an item wins, and the server never looks inside one: how two versions become one is the app's job (`day/sync.py`). The answer carries the server's time (`now`), so a computer with a wrong clock does no harm, and the number of the copy (`copy`). `DELETE /sync` erases the copy and raises that number. The other computers see it and stop syncing, instead of deleting their tasks or sending everything again.
+
 | File | What's in it |
 |---|---|
 | `app.py` | Every address of the API, and who may use it |
@@ -17,7 +19,7 @@ It does three things: sign in with Google, sync your tasks and time between your
 
 ```bash
 .venv/bin/pip install -r server/requirements.txt pytest httpx
-.venv/bin/python -m pytest -q server/tests
+.venv/bin/python -m pytest -q server/tests tests/test_sync.py
 ```
 
 ## Running it

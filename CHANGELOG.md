@@ -7,6 +7,7 @@ All notable changes to Day. The format follows [Keep a Changelog](https://keepac
 ### Added
 - Time tracking in the Qt interface: ▶ on a task or the new TRACK page, entries you can edit, `~30m` estimates and `#tags`.
 - Groups: sign in with Google, join with an invite code, and see the week's ranking and your goal together. Optional; only minutes and counts are sent.
+- Sync: the same tasks and tracked time on all your computers. Off until you turn it on, because it sends the names of your tasks.
 - A statistics window: hours a day, categories, when you work, planned against taken.
 
 ### Changed
