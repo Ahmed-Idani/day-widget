@@ -39,6 +39,27 @@ def test_release_calls_ci_before_publishing():
     assert jobs["release"]["needs"] == "ci"
 
 
+def test_only_main_can_publish_the_server_image():
+    wf = _workflow("image.yml")
+    assert wf["on"]["push"]["branches"] == ["main"] and wf["permissions"] == {}
+    assert "pull_request_target" not in wf["on"] and "workflow_dispatch" not in wf["on"]
+    for name, job in wf["jobs"].items():
+        if "write" in job["permissions"].values():
+            assert job["if"] == "github.event_name == 'push' && github.ref == 'refs/heads/main'", name
+            assert set(job["needs"]) == {"scan", "check"}, name
+
+
+def test_everything_from_elsewhere_is_pinned():
+    """A tag can be moved to something else overnight, a checksum can't."""
+    folder = os.path.join(ROOT, ".github", "workflows")
+    for name in sorted(os.listdir(folder)):
+        with open(os.path.join(folder, name), encoding="utf-8") as f:
+            text = f.read()
+        for used in re.findall(r"uses: +(\S+)", text):
+            assert used.startswith("./") or re.search(r"@[0-9a-f]{40}$", used), (name, used)
+        assert "secrets." not in text.replace("secrets.GITHUB_TOKEN", ""), name
+
+
 def test_only_pull_requests_are_cancelled():
     conc = _workflow("ci.yml")["concurrency"]
     assert conc["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
