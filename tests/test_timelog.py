@@ -379,3 +379,38 @@ def test_parse_span(text, want):
 def test_the_times_sit_next_to_the_tasks():
     assert path_beside("/x/day-widget/data.json") == "/x/day-widget/time.json"
     assert path_beside("/tmp/x.json") == "/tmp/x.time.json"
+
+
+# ── for sync ──
+
+def test_deleted_things_are_written_down_once_somebody_asks(tmp_path):
+    log = TimeLog(str(tmp_path / "time.json"), now=lambda: NOW_FOR_SYNC)
+    entry = log.add("a", NOW_FOR_SYNC - dt.timedelta(hours=2), 60)
+    log.delete(entry.id)
+    assert log.gone is None
+    log.gone = []
+    entry = log.add("b", NOW_FOR_SYNC - dt.timedelta(hours=2), 60)
+    log.set_estimate("t1", 30)
+    log.set_estimate("t2", 30)
+    log.delete(entry.id)
+    log.set_estimate("t1", None)
+    log.set_estimate("t1", None)
+    log.follow({}, set())                                # t2 is deleted, so its estimate goes
+    assert TimeLog(log.path).gone == [entry.id, "~t1", "~t2"]
+
+
+def test_a_beat_does_not_count_as_a_change(tmp_path):
+    clock = [0.0]
+    log = TimeLog(str(tmp_path / "time.json"), mono=lambda: clock[0],
+                  now=lambda: NOW_FOR_SYNC + dt.timedelta(seconds=clock[0]))
+    saves = []
+    log.on_save = lambda: saves.append(1)
+    log.start("a")
+    n = len(saves)
+    clock[0] += 60
+    assert log.beat() and len(saves) == n
+    clock[0] += 9999                                     # slept: the entry has ended
+    assert not log.beat() and len(saves) == n + 1
+
+
+NOW_FOR_SYNC = dt.datetime(2026, 12, 29, 12, tzinfo=dt.timezone.utc)

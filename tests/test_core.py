@@ -890,3 +890,37 @@ def test_roots_follow_a_task_through_the_days_it_rolls_over(tmp_path):
     assert copy != first
     assert store.roots()[copy] == store.roots()[first] == first
     assert store.roots()[other] == other
+
+
+# ── for sync ──
+
+def test_deleted_tasks_are_written_down_once_somebody_asks(tmp_path):
+    day = [dt.date(2026, 12, 28)]
+    s = Store(str(tmp_path / "d.json"), clock=lambda: day[0])
+    s.delete(s.add("a")["id"])
+    assert "gone" not in s.data
+    s.data["gone"] = []
+    b, c = s.add("b"), s.add("c")
+    s.delete(b["id"])
+    day[0] += dt.timedelta(days=1)
+    s.delete(s.tasks[0]["id"])                           # yesterday's copy of c is still there
+    assert Store(s.path).data["gone"] == [b["id"]] and s.roots()[c["id"]] == c["id"]
+
+
+def test_odd_notes_of_deleted_tasks_are_dropped(tmp_path):
+    p = tmp_path / "d.json"
+    p.write_text(json.dumps({"days": {}, "gone": ["a", 5, None, "", "x" * 65]}))
+    assert Store(str(p)).data["gone"] == ["a"]
+    p.write_text(json.dumps({"days": {}, "gone": "a"}))
+    assert "gone" not in Store(str(p)).data
+
+
+def test_somebody_can_listen_to_saves(tmp_path):
+    s, saves = Store(str(tmp_path / "d.json")), []
+    s.on_save = lambda: saves.append(1)
+    s.add("a")
+    assert saves
+
+
+def test_ids_are_long_enough_for_several_computers(tmp_path):
+    assert len(Store(str(tmp_path / "d.json")).add("a")["id"]) == 16

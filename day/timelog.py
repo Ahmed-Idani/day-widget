@@ -14,7 +14,8 @@ Everything is in time.json, next to data.json:
                   "secs": 1260, "beat": "2026-12-29T09:35:03+01:00"},
       "entries": [{"id": "3c…", "title": "call mum", "task": null,
                    "start": "2026-12-29T08:00:00+01:00", "secs": 1500}],
-      "estimates": {"a1b2c3d4": 30}
+      "estimates": {"a1b2c3d4": 30},
+      "gone": ["3c…", "~a1b2c3d4"]
     }
 
 Why its own file: Day 0.3 and older drop fields they don't know when they save
@@ -28,6 +29,8 @@ beat:  the last sign of life of a running entry. The UI calls beat() every
        BEAT_EVERY seconds. If a beat is more than MAX_GAP late, the computer
        slept or Day was not running, and the entry ends at the last beat.
        That needs no suspend or lock hooks, so it works the same on every OS.
+gone:  deleted entries, and estimates (~), that the other computers don't know
+       about yet. Only there once sync was turned on (see day/sync.py).
 """
 import datetime as dt
 import json
@@ -45,6 +48,7 @@ MAX_ENTRY = 24 * 3600
 MAX_TITLE = 500
 MAX_ESTIMATE = 24 * 60             # minutes
 MAX_FILE = 32 * 1024 * 1024
+MAX_GONE = 10_000
 
 _ESTIMATE_RE = re.compile(r"~(?:(\d{1,2})h(\d{1,2})?m?|(\d{1,4})m(?:in)?)", re.I)
 _SPAN_RE = re.compile(r"(?<!\S)(\d{1,2}:\d\d)\s?[-–]\s?(\d{1,2}:\d\d)(?!\S)")
@@ -150,6 +154,8 @@ class TimeLog:
         self.entries = []               # [Entry], oldest first, without the running one
         self.estimates = {}             # root id -> minutes
         self.running = None             # {"id", "title", "task", "start", "secs", "beat"}
+        self.gone = None                # ids of what was deleted; None: nobody asks
+        self.on_save = None             # called after each save, except of a beat
         self.recovered_from = None      # path of a backup made from an unreadable file
         self._last = self._mono()
         self._load()
@@ -188,6 +194,9 @@ class TimeLog:
         estimates = raw.get("estimates")
         self.estimates = {k: v for k, v in (estimates if isinstance(estimates, dict) else {}).items()
                           if _whole(v, 1, MAX_ESTIMATE)}
+        if isinstance(raw.get("gone"), list):
+            self.gone = [i for i in raw["gone"] if isinstance(i, str)
+                         and 0 < len(i) <= 65][-MAX_GONE:]
         run = raw.get("running")
         entry, beat = _clean_entry(run), _moment(run.get("beat")) if isinstance(run, dict) else None
         if entry and beat:
@@ -204,10 +213,12 @@ class TimeLog:
             self._finish()
             self.save()
 
-    def save(self):
+    def save(self, tell=True):
         run = self.running
         data = {"entries": [{**e._asdict(), "start": e.start.isoformat()} for e in self.entries],
                 "estimates": self.estimates}
+        if self.gone is not None:
+            data["gone"] = self.gone
         if run:
             data["running"] = {**run, "start": run["start"].isoformat(), "secs": int(run["secs"]),
                                "beat": run["beat"].isoformat()}
@@ -220,6 +231,12 @@ class TimeLog:
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, self.path)
+        if tell and self.on_save:
+            self.on_save()
+
+    def _forget(self, name):
+        if self.gone is not None:
+            self.gone.append(name)
 
     # ── the timer ──
     def _advance(self):
@@ -251,7 +268,7 @@ class TimeLog:
         if not self.running:
             return False
         going = self._advance()
-        self.save()
+        self.save(tell=not going)
         return going
 
     def start(self, title, task=None):
@@ -344,13 +361,15 @@ class TimeLog:
         old = self.find(eid)
         if old:
             self.entries.remove(old)
+            self._forget(eid)
             self.save()
         return old
 
     def set_estimate(self, task, minutes):
         """Minutes, or None to forget it."""
         if minutes is None:
-            self.estimates.pop(task, None)
+            if self.estimates.pop(task, None):
+                self._forget("~" + task)
         elif _whole(minutes, 1, MAX_ESTIMATE):
             self.estimates[task] = minutes
         else:
@@ -382,6 +401,7 @@ class TimeLog:
             run["title"], changed = titles[run["task"]], True
         for gone in set(self.estimates) - set(titles):
             del self.estimates[gone]
+            self._forget("~" + gone)
             changed = True
         if changed:
             self.save()
