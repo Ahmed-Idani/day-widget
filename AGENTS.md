@@ -47,7 +47,7 @@ DAY_WIDGET_DATA=/tmp/x.json DAY_WIDGET_THEME=desert QT_QPA_PLATFORM=offscreen \
   .venv/bin/python day_widget.py --snapshot /tmp/x.png today          # render to PNG
 ```
 
-`--snapshot` views: `today`, `history`, `settings`; the Qt UI (`python -m day.qt.app --snapshot`) has `today`, `time`, `groups`, `settings` and no `DAY_WIDGET_PIXEL`. Env overrides (snapshots only): `DAY_WIDGET_THEME`, `DAY_WIDGET_SIZE=s|m|l`, `DAY_WIDGET_PIXEL=2|3|4`, `DAY_WIDGET_EVENT=worm|done`, `DAY_WIDGET_TODAY=YYYY-MM-DD`. **Look at the PNG** after any visual change; a passing test doesn't mean it looks right.
+`--snapshot` views: `today`, `history`, `settings`; the Qt UI (`python -m day.qt.app --snapshot`) has `today`, `time`, `groups`, `settings` and no `DAY_WIDGET_PIXEL`. The journey scene, not in the app yet: `PYTHONPATH=. python tests/scene_pictures.py OUT [name ...]`. Env overrides (snapshots only): `DAY_WIDGET_THEME`, `DAY_WIDGET_SIZE=s|m|l`, `DAY_WIDGET_PIXEL=2|3|4`, `DAY_WIDGET_EVENT=worm|done`, `DAY_WIDGET_TODAY=YYYY-MM-DD`. **Look at the PNG** after any visual change; a passing test doesn't mean it looks right.
 
 Golden images (`tests/golden/`) are compared on the reference system only: Ubuntu 24.04 with the PySide6 from `requirements.txt`. If your PR changes the look on purpose, regenerate them there with `DAY_WIDGET_UPDATE_GOLDEN=1` and show before/after.
 

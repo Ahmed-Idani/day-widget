@@ -359,11 +359,14 @@ def _in_the_sky(t, lay, size):
     if lay.name and lay.name_y > 2 * r + 12:            # a tall card: above the name
         y = min(round(lay.h * 0.16), lay.name_y - r - 6)
     if y + r > lay.top - 6:                 # no room between the name and the digits
-        x, y = 0.88 - 0.06 * t, r + 4
+        x, y = lay.w * (0.88 - 0.06 * t), r + 4
+        if lay.name:                        # beside the name
+            end = (lay.w + pixel.text_size(lay.name, lay.name_k)[0]) // 2
+            x = min(max(x, end + r + 3), lay.w - 2)
     else:
-        x = 0.86 - 0.72 * t
+        x = lay.w * (0.86 - 0.72 * t)
     y += (lay.horizon - y) * abs(2 * t - 1) ** 12
-    return round(lay.w * x), round(y), r
+    return round(x), round(y), r
 
 
 def _back(sheet, c, lay):

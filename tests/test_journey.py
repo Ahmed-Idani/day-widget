@@ -2,6 +2,7 @@
 odd input. No toolkit, no display."""
 import datetime as dt
 import os
+import random
 import re
 import subprocess
 import sys
@@ -103,6 +104,19 @@ def test_the_same_input_is_the_same_picture(which, state):
     other.draw(Recording())
     other.show(moment)
     assert drawing(one) == drawing(one) == drawing(other)
+
+
+def test_what_was_shown_before_leaves_no_trace():
+    """Parts of the picture are kept from frame to frame. A used scene draws what a new one does."""
+    rnd = random.Random(3)
+    for make, size in SCENES.values():
+        used, _host = made(size=size, make=make, anim=False)
+        for _ in range(80):
+            moment = Moment(rnd.choice(["%d:%02d", "1:%02d:%02d"]) % (rnd.randrange(60), rnd.randrange(60)),
+                            rnd.choice(["Thesis", "A", "x" * 40, ""]), rnd.choice(STATES), rnd.random(),
+                            rnd.choice([1, 6.5, 12, 19]), rnd.choice([None, 3, 7]), rnd.choice([None, 80]))
+            used.show(moment)
+            assert drawing(used) == drawing(made(moment, size, make, anim=False)[0]), moment
 
 
 def test_show_says_if_the_picture_is_another_one():
