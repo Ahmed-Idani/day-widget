@@ -33,7 +33,7 @@ Two voyages, put together: first Africa, then India to China. 20 places, 80 hour
 | 17 | 62 | The River of Drums | Every ship has a drum here. When two ships meet, the drums say hello. | Bengal, about 1345. Fifteen days between villages and gardens. |
 | 18 | 68 | Sumatra | Half a day from land, and we already see green. Boats bring us coconuts. | He stayed fifteen days and waited for the right wind. |
 | 19 | 74 | The Quiet Sea | No wind, no waves. Thirty men pull each oar, and they sing. | He says it took 37 days. Nobody is sure which sea it was. |
-| 20 | 80 | Zaitun | A hundred great ships in one harbour. And there is a man I know from India. | Today Quanzhou, in China. The man had been on one of the ships at Calicut. |
+| 20 | 80 | Zaitun | A hundred great ships in one harbour. And one man I know from India. | Today Quanzhou, in China. The man had been on one of the ships at Calicut. |
 
 ## What is not sure
 
