@@ -20,6 +20,9 @@ The scene: what the UI calls
                         every event, and moves its timer when the answer changes.
     scene.tick()        advance one frame; True if the card needs a redraw
     scene.draw(cr)      paint the whole card background
+    scene.noticed()     the pointer came over the card: somebody is looking. A scene
+                        rests (interval() is None) REST_AFTER seconds after that,
+                        so a widget behind other windows costs nothing
     scene.arrive()      events: the theme was just picked,
     scene.task_done()     a task was finished,
     scene.day_done()      the last task of the day was finished

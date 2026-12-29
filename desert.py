@@ -8,6 +8,9 @@ import random
 
 import pixel
 
+IDLE_MS, BUSY_MS = 250, 33         # frame interval: ambient / worm, sparks, storm
+REST_AFTER = 60                    # seconds without anyone looking until it stands still
+
 
 class DesertScene:
     """Draws the card background for the desert theme and runs its animations.
@@ -33,10 +36,15 @@ class DesertScene:
         self.storm_until = 0.0
         self._last = host.now()
         self.active = False
+        self.seen = host.now()
         self.progress = (0, 0)      # (done, total); this scene does not show it
 
     def start(self):
         self.active = True
+        self.noticed()
+
+    def noticed(self):
+        self.seen = self.host.now()
 
     def stop(self):
         self.active = False
@@ -45,14 +53,17 @@ class DesertScene:
         return self.worm is not None or self.sparks or now < self.storm_until
 
     def interval(self):
-        """~20 fps ambient, faster frames while something is happening."""
+        """Slow ambient frames, fast ones while something is happening, none at rest."""
         if not self.active:
             return None
-        return 33 if self._busy(self.host.now()) else 50
+        now = self.host.now()
+        if self._busy(now):
+            return BUSY_MS
+        return IDLE_MS if now - self.seen < REST_AFTER else None
 
     def tick(self):
         t = self.host.now()
-        dt_ = min(0.1, t - self._last)
+        dt_ = min(0.3, t - self._last)
         self._last = t
         W, _H = self.host.size()
         storm = 3.5 if t < self.storm_until else 1.0
@@ -93,14 +104,17 @@ class DesertScene:
                                 self.rng.uniform(0.9, 1.8), self.rng.choice(cols)])
 
     def task_done(self):
+        self.noticed()
         self.breach()
 
     def day_done(self):
+        self.noticed()
         self.breach(big=True)
         self.burst()
 
     def arrive(self):
         """The theme was just picked."""
+        self.noticed()
         self.storm()
 
     def storm(self):

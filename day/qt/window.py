@@ -97,6 +97,10 @@ class Card(QWidget):
         self.win.scene.draw(PainterCanvas(p))
         p.end()
 
+    def enterEvent(self, _e):
+        self.win.scene.noticed()        # the scene rests while nobody looks
+        self.win.frames.wake()
+
     def mousePressEvent(self, e):
         if e.button() != Qt.MouseButton.LeftButton:
             return

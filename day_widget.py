@@ -341,6 +341,9 @@ class DayWindow(Gtk.ApplicationWindow):
         # normal layer whenever we lose focus, so we stay behind other windows.
         self.connect("focus-out-event", lambda *_: self._sink())
         self.connect("map-event", lambda *_: GLib.timeout_add(300, self._sink))
+        # The scene rests while nobody looks; the pointer coming over wakes it.
+        self.add_events(Gdk.EventMask.ENTER_NOTIFY_MASK)
+        self.connect("enter-notify-event", self._noticed)
         self.set_skip_taskbar_hint(True)
         self.set_skip_pager_hint(True)
         self.stick()
@@ -384,6 +387,11 @@ class DayWindow(Gtk.ApplicationWindow):
             # Top centre: desktop icons usually live along the edges.
             geo = self._monitor_geometry()
             self.move(geo.x + (geo.width - self.look.card_w) // 2, geo.y + 60)
+
+    def _noticed(self, *_):
+        self.scene.noticed()
+        self.frames.wake()
+        return False
 
     # ── settings ──
     def apply_settings(self, announce=False):
