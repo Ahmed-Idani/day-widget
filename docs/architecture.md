@@ -43,7 +43,7 @@ Day is a small desktop widget written in Python. One UI toolkit, **Qt** (through
 | `day/canvas.py` | The `Canvas` protocol: the only drawing calls scenes and pixel helpers may use. | stdlib |
 | `day/scenes/` | One module per scene (`desert.py`, `nightshift.py`) plus the `Scene` protocol and the `SCENES` registry in `__init__.py`. | `canvas`, `pixel`, `look` |
 | `day/repaint.py` | `Recording`, a canvas that writes the drawing steps down, and `changed()`: which rectangles differ between two frames. | stdlib |
-| `day/viewmodels.py` | What each page shows: titles, the empty message, ring value, task rows in order, setting choices. Pure functions of `Store` + `Look` + today. | `core`, `look` |
+| `day/viewmodels.py` | What each page shows: titles, the empty message, ring value, task rows in order, setting choices. Pure functions of `Store` + `Look` + today. | `core`, `look`, `tray` |
 | `day/timelog.py` | `TimeLog`: time entries and the running one, in `time.json`. Estimates of older versions are kept and synced, but not shown. | stdlib |
 | `day/analytics.py` | Counting: time per day and per name, overlaps once, cut at midnight. Pure functions. | `timelog` |
 | `day/tracking.py` | View model of the TIME page, and what the user can do with the timer and the entries. One thing runs at a time: starting is refused while something runs. | `core`, `timelog`, `analytics` |
@@ -52,10 +52,11 @@ Day is a small desktop widget written in Python. One UI toolkit, **Qt** (through
 | `day/teams.py` | What a group gets to know, and the view model of the GROUPS page. | `analytics`, `timelog`, `tracking` |
 | `day/sync.py` | `Sync`: the same tasks and time entries on all of a user's computers. Turns the lists into items and back, merges, keeps its own state in `sync.json`. The rules are at the top of the file. Off until the user turns it on. | `core`, `timelog`, `tracking`, `account` |
 | `day/updates.py` | Checking for a new release, downloading, verifying the checksum, installing, rollback. | stdlib |
-| `day/platform.py` | Per-OS facts: where data lives, how start-at-login works, whether self-update is possible. | stdlib |
+| `day/tray.py` | The icon in the bar: its state, its menu, what a click does, which picture, and what happens when the bar goes away. `Timer` in it is the only place where the icon meets the time tracker. | `timelog` |
+| `day/platform.py` | Per-OS facts: where data lives, whether the bar with the icons is dark, how start-at-login works, whether self-update is possible. | stdlib |
 | `day/onlyone.py` | One Day at a time on a data file, GTK or Qt. | stdlib |
 | `day/preview.py` | `day-widget --new`: starting the Qt UI of an installed Day from its venv. | `updates` |
-| `day/qt/` | The UI: `app.py` (start, single instance, snapshot mode), `window.py` (frameless card, placement, sinking behind windows), `page.py` (what every page has: head, scene strip, tabs), `today.py`, `timer.py`, `groups.py`, `settings.py` (one page each), `syncing.py` (when to sync), `widgets.py` (ring, checkbox, buttons, chart, task row), `painter.py` (QPainter as a `Canvas`). | everything above, PySide6 |
+| `day/qt/` | The UI: `app.py` (start, single instance, snapshot mode), `window.py` (frameless card, placement, sinking behind windows), `page.py` (what every page has: head, scene strip, tabs), `today.py`, `timer.py`, `groups.py`, `settings.py` (one page each), `syncing.py` (when to sync), `tray.py` (the icon in the bar), `widgets.py` (ring, checkbox, buttons, chart, task row), `painter.py` (QPainter as a `Canvas`). | everything above, PySide6 |
 
 ## Interfaces
 
@@ -76,6 +77,8 @@ A scene **rests** when nobody looks: 60 seconds after the UI last called `notice
 **`SCENES`**: maps a theme's `"scene"` name to a factory. A new theme with a new scene adds a module and one registry line; no UI file changes (open for extension, closed for modification).
 
 **`Page`** (`day/qt/page.py`): `fill()` builds a page, `refresh()` shows the present, `tick()` a passed minute. `commit()` keeps what is being typed; the window calls it before it replaces a page, and a page before it rebuilds its rows, so no typed name is lost.
+
+**The icon in the bar.** `DayWindow.changed` is emitted when the timer, a setting or the window's visibility changed, and with the beat once a minute; `day/qt/tray.py` then asks `day/tray.py` what to show and changes only what differs. It has no timer of its own, and brings the menu up to date when it opens. Another timer engine replaces `tray.Timer` (`now`, `recent`, `start`, `pause`, `resume`, `stop`) and nothing else. **A hidden window always has a way back:** only the menu hides it (`put_away()`); removing the icon shows it, starting Day again shows it, and when the bar is gone for five seconds it shows itself, unless the screen is locked, when GNOME takes its extensions away for a while. The pictures are `assets/logo/tray-STATE-INK-SIZE.png`; another logo only replaces the files.
 
 **View models**: each page is built from a plain object (for example `TodayView(title, subtitle, ring, rows, empty_text)`). The page only turns it into widgets. Any rule about *what* to show (ordering, "↪ 3rd day", when "let go" appears, streak text) lives in `viewmodels.py`, where it is tested without a screen.
 
@@ -128,6 +131,7 @@ On Linux the app sets `QT_QPA_PLATFORM=xcb` (XWayland) under Wayland, because Wa
 | Sync | several computers against a pretend server and against `server/app.py`, and random storms (`tests/sync_world.py`) | no |
 | Architecture | imports point down; only `day/qt/` imports PySide6 | no |
 | UI smoke | the real Qt window, each page, long lists, broken data | no: `QT_QPA_PLATFORM=offscreen` |
+| Icon in the bar | the program on a D-Bus and an X server of its own, with a pretend bar (`tests/test_qt_tray_bus.py`, `tests/fake_bar.py`) | no: it starts `Xvfb` |
 | Golden images | each theme × page compared with `tests/golden/` | no (offscreen), reference system only |
 
 Golden images are made on the reference system (Ubuntu 24.04 with the PySide6 version in `requirements.txt`). Elsewhere they are skipped, because other font files lay text out differently.

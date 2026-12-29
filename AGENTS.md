@@ -23,6 +23,8 @@ Python 3.10+ and **Qt** (PySide6), one UI on every OS. Everything except the UI 
 | `day/scenes/` | Deep Desert, Night Shift, the `Scene` protocol and the `SCENES` registry | No UI imports, no timers. |
 | `day/viewmodels.py` | What each page shows | No UI imports. Rules about *what* to show live here. |
 | `day/updates.py`, `day/platform.py` | Updating; per-OS paths and start-at-login | Standard library only. |
+| `day/tray.py` | The icon in the top bar or the taskbar: its menu, its states, when a hidden Day comes back | Standard library only. |
+| `assets/logo/` | The pictures of that icon, `tray-STATE-INK-SIZE.png` | Another logo replaces the files and keeps the names. |
 | `day/qt/` | The UI: app, window, one module per page, widgets, the QPainter canvas | **The only place that imports PySide6.** Thin: turns view models into widgets. |
 | `MANIFEST.txt` | The files that make up an installed app | The installer and the updater both read it. |
 | `day/onlyone.py`, `day/preview.py` | One Day at a time on a data file; `day-widget --new` | Standard library only. |
@@ -78,6 +80,9 @@ Always set `DAY_WIDGET_DATA` to a temp file when experimenting: never touch the 
 - **Don't keep the window below others with a toolkit flag** (GTK's `keep_below`, Qt's `WindowStaysOnBottomHint`) on Linux. GNOME's desktop-icons window then swallows every click. Lower the window when it loses focus instead. On Windows and macOS the Qt UI does use the flag (see `window_flags()` in `day/qt/window.py`); on Windows that is being tried on a real machine, on macOS not yet.
 - **A second window must be a dialog on X11** (`WA_X11NetWmWindowTypeDialog`). GNOME keeps a Tool window, which the widget is, in front of the program's normal windows, even after `lower()`.
 - **Qt counts a `Qt.Tool` window as no window** when deciding to quit: without `WA_QuitOnClose`, closing the widget (Alt+F4) leaves the program running unseen. A test checks it.
+- **Under X11 Qt looks for the bar's D-Bus service once,** when a `QSystemTrayIcon` is made. If the desktop is not ready yet, as at login, the icon never comes. `day/qt/tray.py` waits for the service first.
+- **`QApplication.quit()` does not close hidden windows,** so `closeEvent` may never run. What must be saved is in `DayWindow.leave()`, which `aboutToQuit` calls, too.
+- **Unsetting `DBUS_SESSION_BUS_ADDRESS` does not keep a test off your real session bus:** the D-Bus library then takes `$XDG_RUNTIME_DIR/bus`. Set both, as `tests/test_qt_tray_bus.py` does.
 - **Cairo and Qt round translucent colours differently** (cairo down, Qt to the nearest), so colours drawn both ways may differ by up to 2; coverage and alpha may not. `tests/test_qt_painter.py` allows exactly that. Keep Qt's antialiasing off.
 - **Linux + Wayland:** a window can't place itself there, so Day runs through XWayland (`QT_QPA_PLATFORM=xcb`) to remember where you put it. Keep it.
 - Anything that reads today's list goes through `Store.tasks` / `ensure_today()` so carry-over runs first (see PR #1).

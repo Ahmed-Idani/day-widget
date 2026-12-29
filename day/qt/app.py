@@ -158,7 +158,7 @@ def main(args):
     server.newConnection.connect(knock)
     win.show()
     icon = Tray(win)
-    # However it ends (Quit, a logout), hidden or not: closing the window is not the only way.
+    # Qt closes only visible windows when it quits, so a hidden one saves its time here.
     app.aboutToQuit.connect(lambda: (win.leave(), icon.remove(leaving=True)))
     return app.exec()
 

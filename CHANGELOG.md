@@ -4,6 +4,9 @@ All notable changes to Day. The format follows [Keep a Changelog](https://keepac
 
 ## [Unreleased]
 
+### Added
+- New interface: an icon in the top bar (on Windows in the taskbar) shows whether your timer runs. Its menu pauses it, goes on, starts one of the last things again, and hides or shows Day. Remove it from its own menu or in the settings.
+
 ## [0.4.1] - 2026-12-29
 
 ### Changed
