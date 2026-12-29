@@ -28,6 +28,8 @@ Day is a small desktop widget written in Python. One UI toolkit, **Qt** (through
 
 ## Modules
 
+**Where the move stands (December 2026).** In `day/` already: `viewmodels.py` (the today page), `platform.py` (where data lives) and `day/qt/` with the today page, the window, the widgets and the painter. Still at the top level, to move later: `day_core.py`, `themes.py`, `look.py`, `pixel.py`, `scenes.py` with `desert.py` and `nightshift.py`, `updates.py`. Until `day/canvas.py` exists, the drawing calls are `scenes.DRAW_CALLS`. Run the Qt UI from the repository root with `python -m day.qt.app`.
+
 | Module | Responsibility (one each) | May import |
 |---|---|---|
 | `day_widget.py` | Entry point only: finds the app's Python environment, reads the command line, starts `day.qt.app`. Kept at this name because launchers and autostart files of existing installs call it. | `day`, stdlib |
@@ -95,6 +97,7 @@ On Linux the app sets `QT_QPA_PLATFORM=xcb` (XWayland) under Wayland, because Wa
 |---|---|---|
 | Unit | `core`, `look`, `themes`, `viewmodels`, `updates`, `platform`, `pixel` | no |
 | Scene contract | every scene through the strict fake `Canvas` | no |
+| Canvas | every scene, the font, checkbox and ring drawn through cairo and through `day/qt/painter.py`: the same pixels (`tests/test_qt_painter.py`) | no (offscreen) |
 | Architecture | imports point down; only `day/qt/` imports PySide6 | no |
 | UI smoke | the real Qt window, each page, long lists, broken data | no: `QT_QPA_PLATFORM=offscreen` |
 | Golden images | each theme × page compared with `tests/golden/` | no (offscreen), reference system only |

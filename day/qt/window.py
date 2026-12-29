@@ -1,0 +1,275 @@
+"""The widget's window: a frameless card with the scene behind the page.
+
+It places itself (where it was left, or top centre), remembers where it is
+moved to, stays behind other windows and runs the scene's frames. The scene
+says how often it wants a frame and whether a frame changed the picture
+(scenes.py); the window owns the timer, so with animations off no timer runs.
+"""
+import os
+import sys
+import time
+
+from PySide6.QtCore import QEvent, QPoint, Qt, QTimer
+from PySide6.QtGui import QGuiApplication, QPainter
+from PySide6.QtWidgets import QLayout, QVBoxLayout, QWidget
+
+from look import look_from_settings
+from scenes import SCENES
+from day.qt.painter import PainterCanvas
+from day.qt.today import TodayPage
+
+
+class SceneHost:
+    """What a scene may ask the window (the host in scenes.py)."""
+
+    def __init__(self, win):
+        self.win = win
+
+    def look(self):
+        return self.win.look
+
+    def size(self):
+        return self.win.card.width(), self.win.card.height()
+
+    def horizon(self):
+        return self.win.page.horizon(self.win.card)
+
+    def ring_center(self):
+        return self.win.page.ring_center(self.win.card)
+
+    def now(self):
+        return time.monotonic()
+
+
+class SceneFrames:
+    """Runs the shown scene's frames with a QTimer, at the pace the scene asks for."""
+
+    def __init__(self, card):
+        self.card, self.scene = card, None
+        self.timer = QTimer(card)
+        self.timer.timeout.connect(self._tick)
+        self._ms = None
+
+    def run(self, scene):
+        self.stop()
+        self.scene = scene
+        scene.start()
+        self.wake()
+
+    def stop(self):
+        if self.scene is not None:
+            self.scene.stop()
+        self._set(None)
+
+    def wake(self):
+        """Ask the scene again how fast it wants frames: after start or an event."""
+        self._set(self.scene.interval() if self.scene is not None else None)
+
+    @property
+    def interval(self):
+        return self._ms
+
+    def _set(self, ms):
+        if ms == self._ms:
+            return
+        self._ms = ms
+        if ms is None:
+            self.timer.stop()
+        else:
+            self.timer.start(ms)
+
+    def _tick(self):
+        if self.scene.tick():
+            self.card.update()
+        self._set(self.scene.interval())
+
+
+class Card(QWidget):
+    """The widget's body: the scene paints it; grabbing an empty spot moves the window."""
+
+    def __init__(self, win):
+        super().__init__()
+        self.win = win
+        self._grab = None
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        self.win.scene.draw(PainterCanvas(p))
+        p.end()
+
+    def mousePressEvent(self, e):
+        if e.button() != Qt.MouseButton.LeftButton:
+            return
+        handle = self.window().windowHandle()
+        if handle is None or not handle.startSystemMove():
+            self._grab = e.globalPosition().toPoint() - self.window().pos()
+
+    def mouseMoveEvent(self, e):
+        if self._grab is not None:
+            self.window().move(e.globalPosition().toPoint() - self._grab)
+
+    def mouseReleaseEvent(self, _e):
+        self._grab = None
+
+
+def window_flags(system=None):
+    system = sys.platform if system is None else system
+    flags = Qt.WindowType.FramelessWindowHint
+    if system == "win32":
+        # No taskbar button, and kept below other windows.
+        flags |= Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnBottomHint
+    elif system == "darwin":
+        # A Tool window would hide whenever another app is active. (Not tried on a Mac.)
+        flags |= Qt.WindowType.WindowStaysOnBottomHint
+    else:
+        # Not "stays on bottom": on GNOME that puts the widget under the
+        # desktop-icons window, which then takes every click (AGENTS.md). Like
+        # the GTK widget, it lowers itself when it loses focus instead.
+        flags |= Qt.WindowType.Tool
+    return flags
+
+
+def keep_on_desktop(win):
+    """Windows: make the desktop the window's owner, so "show desktop" might leave it visible.
+
+    An EXPERIMENT for testing on a real Windows machine, switched on with
+    DAY_WIDGET_DESKTOP=owner. Kept only if it turns out to work.
+    """
+    import ctypes
+    from ctypes import wintypes
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
+    user32.FindWindowW.restype = wintypes.HWND
+    user32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
+    user32.SetWindowLongPtrW.restype = ctypes.c_ssize_t
+    desktop = user32.FindWindowW("Progman", None)
+    if desktop:
+        GWLP_HWNDPARENT = -8
+        user32.SetWindowLongPtrW(int(win.winId()), GWLP_HWNDPARENT, desktop)
+    return bool(desktop)
+
+
+class DayWindow(QWidget):
+    """preview: rendering a picture (--snapshot), not running for real."""
+
+    def __init__(self, store, preview=False):
+        super().__init__(None, window_flags())
+        self.store = store
+        self.preview = preview
+        self._day = store.key
+        self._owned = False
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        # Qt does not count a Qt.Tool window as the last window: without this,
+        # closing it (Alt+F4) would leave the program running unseen.
+        self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose)
+        self.setWindowTitle("Day")
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
+        self.card = Card(self)
+        outer.addWidget(self.card)
+        self.card_layout = QVBoxLayout(self.card)
+        self.card_layout.setContentsMargins(0, 0, 0, 0)
+
+        # Every scene is made once and keeps its state across settings changes.
+        self.look = look_from_settings(store.settings)
+        host = SceneHost(self)
+        self.scenes = {name: make(host) for name, make in SCENES.items()}
+        self.scene = self.scenes[self.look.theme["scene"]]
+        self.frames = SceneFrames(self.card)
+        self.page = None
+        self.apply_settings()
+
+        self._save_timer = QTimer(self)
+        self._save_timer.setSingleShot(True)
+        self._save_timer.setInterval(600)
+        self._save_timer.timeout.connect(self._save_pos)
+        self._midnight = QTimer(self)
+        self._midnight.timeout.connect(self._midnight_check)
+        self._midnight.start(30_000)
+        self._place()
+
+    @property
+    def editing(self):
+        return self.page.editing if self.page else None
+
+    def apply_settings(self, announce=False):
+        """Read the saved settings and build the widget to match."""
+        look = self.look = look_from_settings(self.store.settings)
+        self.card.setFixedWidth(look.card_w)
+        if self.page is not None:
+            self.card_layout.removeWidget(self.page)
+            self.page.hide()
+            self.page.deleteLater()
+        self.page = TodayPage(self)
+        self.card_layout.addWidget(self.page)
+
+        self.frames.stop()
+        self.scene = self.scenes[look.theme["scene"]]
+        if look.anim:                       # animations off: no scene timer at all
+            self.frames.run(self.scene)
+            if announce:
+                self.scene.arrive()
+                self.frames.wake()
+        self.page.refresh(animate=False)
+        self.card.update()
+
+    def celebrate(self, done, total, day_done):
+        """A task was ticked: the scene makes a show of it (only with animations on)."""
+        self.scene.progress = (done, total)
+        if not self.look.anim:
+            return
+        if day_done:
+            self.scene.day_done()
+        else:
+            self.scene.task_done()
+        self.frames.wake()
+
+    def _midnight_check(self):
+        if self.page.dragging:
+            return                      # rows must not be rebuilt mid-drag; next check then
+        if self.store.key != self._day:
+            self._day = self.store.key
+            self.store.ensure_today()
+            self.page.refresh()
+
+    # ── staying on the desktop ──
+    def _place(self):
+        pos = self.store.position
+        if pos and QGuiApplication.screenAt(QPoint(pos[0] + 60, pos[1] + 20)) is not None:
+            self.move(pos[0], pos[1])
+        else:
+            # Top centre: desktop icons usually live along the edges.
+            screen = QGuiApplication.primaryScreen().availableGeometry()
+            self.move(screen.x() + (screen.width() - self.look.card_w) // 2, screen.y() + 60)
+
+    def moveEvent(self, e):
+        super().moveEvent(e)
+        if not self.preview:
+            self._save_timer.start()
+
+    def _save_pos(self):
+        self.store.set_position(self.x(), self.y())
+
+    def changeEvent(self, e):
+        super().changeEvent(e)
+        # Back behind the other windows once the user clicks elsewhere.
+        if e.type() == QEvent.Type.ActivationChange and not self.isActiveWindow() \
+                and self.editing is None and not self.preview:
+            self.lower()
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        if self.preview:
+            return
+        if sys.platform == "win32" and os.environ.get("DAY_WIDGET_DESKTOP") == "owner" \
+                and not self._owned:
+            self._owned = keep_on_desktop(self)
+        QTimer.singleShot(300, self.lower)
+
+    def present(self):
+        """Started again: show the widget in front until the user clicks elsewhere."""
+        self.show()
+        self.raise_()
+        self.activateWindow()
