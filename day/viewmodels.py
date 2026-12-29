@@ -10,6 +10,7 @@ import os
 from dataclasses import dataclass
 
 import updates
+from day import tray
 
 PRIO_MARK = {1: "!!!", 2: "!!", 3: "!"}
 PRIO_NAME = {1: "High", 2: "Medium", 3: "Low"}
@@ -136,7 +137,8 @@ def today_view(store, look):
 # ── settings ──
 
 SETTINGS = (("size", "Size", (("s", "S"), ("m", "M"), ("l", "L"))),
-            ("anim", "Animations", ((True, "On"), (False, "Off"))))
+            ("anim", "Animations", ((True, "On"), (False, "Off"))),
+            ("tray", tray.setting_name(), ((True, "On"), (False, "Off"))))
 SAME_EVERYWHERE = "Same tasks on all\nmy computers"
 
 
