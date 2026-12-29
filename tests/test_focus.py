@@ -318,6 +318,17 @@ def test_away_from_a_computer_that_stays_on(pc, keep):
         assert pc.times() == [("read", 0, 60)]
 
 
+def test_a_countdown_goes_on_after_the_time_away_is_removed(pc):
+    pc.focus.start("read", 90)
+    pc.pass_(10 * MIN, step=1)
+    pc.pass_(40 * MIN, away=True)
+    pc.pass_(1)
+    pc.focus.remove_away()
+    assert pc.view.worked == 600 and pc.view.clock == "1:20:00"     # both parts are still its own
+    assert pc.pass_(80 * MIN + 30, step=50) == ["done"]
+    assert sum(e.secs for e in pc.log.entries) == 90 * 60
+
+
 def test_a_short_break_from_the_keyboard_asks_nothing(pc):
     pc.focus.start("read", None)
     pc.pass_(AWAY_AFTER - 20, away=True)

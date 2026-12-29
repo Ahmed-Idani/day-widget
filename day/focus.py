@@ -212,7 +212,6 @@ class Focus:
                     e = log.add(s.title, a.missing, round((a.end - a.missing).total_seconds()))
                     if e:
                         s.ids.insert(0, e.id)
-            self._seen = min(self._seen, log.running_secs())
             if s.state == AWAY:
                 if s.target and self._worked() >= s.target:
                     self._done(asked[-1].end)
