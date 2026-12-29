@@ -1,0 +1,306 @@
+"""The icon in the bar on a pretend system: no D-Bus, no taskbar. Skipped without PySide6.
+
+tests/test_qt_tray_bus.py has the real thing on Linux. Windows can only be pretended here.
+"""
+import ctypes
+import json
+import os
+import subprocess
+import sys
+from ctypes import wintypes
+
+import pytest
+
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+pytest.importorskip("PySide6.QtWidgets")
+from PySide6.QtCore import QObject, Signal  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
+from PySide6.QtWidgets import QApplication, QSystemTrayIcon  # noqa: E402
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, ROOT)
+from day import platform  # noqa: E402
+from day import tray as rules  # noqa: E402
+from day.qt import tray  # noqa: E402
+from day.qt.window import DayWindow  # noqa: E402
+from day_core import Store  # noqa: E402
+
+Reason = QSystemTrayIcon.ActivationReason
+
+
+class FakeIcon(QObject):
+    """A QSystemTrayIcon on a system that has room for one."""
+    activated = Signal(object)
+    ActivationReason = Reason
+    there = True
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.pictures, self.tip, self.shown = [], "", False
+
+    @classmethod
+    def isSystemTrayAvailable(cls):
+        return cls.there
+
+    def setIcon(self, icon):
+        self.pictures.append(icon)
+
+    def toolTip(self):
+        return self.tip
+
+    def setToolTip(self, tip):
+        self.tip = tip
+
+    def setContextMenu(self, menu):
+        self.menu = menu
+
+    def isVisible(self):
+        return self.shown
+
+    def show(self):
+        self.shown = True
+
+    def hide(self):
+        self.shown = False
+
+
+@pytest.fixture(scope="module", autouse=True)
+def qt_app():
+    yield QApplication.instance() or QApplication([])
+
+
+@pytest.fixture
+def make(tmp_path, monkeypatch):
+    """(window, its Tray) as on Windows; `entries`: names of what was tracked before.
+
+    make.light is what the taskbar's switch says.
+    """
+    monkeypatch.setattr(tray, "QSystemTrayIcon", FakeIcon)
+    monkeypatch.setattr(FakeIcon, "there", True)
+    windows = []
+
+    def make(settings=None, entries=()):
+        (tmp_path / "data.json").write_text(json.dumps({"days": {}, "settings": settings or {}}))
+        (tmp_path / "time.json").write_text(json.dumps({"entries": [
+            {"id": name, "title": name, "start": f"2026-01-0{i}T09:00:00+00:00", "secs": 600}
+            for i, name in enumerate(entries, 1)]}))
+        win = DayWindow(Store(str(tmp_path / "data.json")))
+        win.show()
+        windows.append(win)
+        return win, tray.Tray(win, system="win32")
+    make.light = False
+    monkeypatch.setattr(platform, "bar_is_light", lambda system, light: make.light)
+    yield make
+    for win in windows:
+        win.frames.stop()
+        win.close()
+        win.deleteLater()
+    QTest.qWait(10)
+
+
+def lines(icon):
+    return [a.text() for a in icon.menu.actions() if a.text()]
+
+
+def choose(icon, text):
+    next(a for a in icon.menu.actions() if a.text() == text).trigger()
+    QTest.qWait(20)
+
+
+def test_the_timer_from_the_menu(make):
+    win, icon = make(entries=["read", "R&D"])
+    assert icon.icon.shown and icon.icon.tip == "Day" and lines(icon)[:2] == ["▶ R&&D", "▶ read"]
+    choose(icon, "▶ read")
+    assert win.log.running["title"] == "read" and "Pause" in lines(icon)
+    assert icon.icon.tip == "read · <1m"
+    win.log.running["secs"] = 600.0
+    choose(icon, "Pause")
+    assert not win.log.running and icon.icon.tip == "Paused · read · 10m"
+    choose(icon, "Resume")
+    win.log.running["secs"] = 600.0
+    choose(icon, "Stop")
+    assert not win.log.running and icon.icon.tip == "Day"
+    assert len(icon.icon.pictures) == 5             # one per change of state
+
+
+def test_what_happens_in_the_window_shows_in_the_bar(make):
+    win, icon = make()
+    win.show_page("time")
+    win.page.entry.setText("write")
+    win.page._on_enter()
+    assert icon.shown == ("running", "light")
+    win.log.running["secs"] = 600.0
+    win.page._pause()
+    assert icon.shown == ("paused", "light")
+
+
+def test_a_passed_minute_changes_the_time_and_nothing_else(make):
+    win, icon = make()
+    win.log.start("write")
+    win.tracked()
+    menu, pictures = icon.menu.actions(), len(icon.icon.pictures)
+    win.log.running["secs"] = 300.0
+    win._on_beat()
+    assert icon.icon.tip == "write · 5m" and lines(icon)[0] == "write · 5m"
+    assert icon.menu.actions() == menu and len(icon.icon.pictures) == pictures
+
+
+def test_the_time_is_right_when_the_menu_opens(make):
+    win, icon = make()
+    win.log.start("write")
+    win.tracked()
+    win.log.running["secs"] = 120.0
+    icon.menu.aboutToShow.emit()
+    assert lines(icon)[0] == "write · 2m"
+
+
+def test_start_something_new_and_the_settings(make):
+    win, icon = make()
+    choose(icon, "Hide Day")
+    choose(icon, "Start…")
+    assert win.isVisible() and win.page_name == "time" and win.page.entry.hasFocus()
+    choose(icon, "Settings")
+    assert win.page_name == "settings"
+
+
+def test_hiding_rests_the_scene_and_showing_wakes_it(make):
+    win, icon = make()
+    assert win.frames.interval is not None
+    choose(icon, "Hide Day")
+    assert not win.isVisible() and win.frames.interval is None and "Hide Day" not in lines(icon)
+    choose(icon, "Show Day")
+    assert win.isVisible() and win.frames.interval is not None and "Hide Day" in lines(icon)
+
+
+def test_a_click_on_windows(make):
+    win, icon = make()
+    win.activateWindow()
+    QTest.qWait(20)
+    icon.icon.activated.emit(Reason.Trigger)
+    assert not win.isVisible()
+    icon.icon.activated.emit(Reason.Trigger)
+    assert win.isVisible()
+    icon.icon.activated.emit(Reason.Context)        # the right button: the menu
+    icon.icon.activated.emit(Reason.DoubleClick)    # comes after the first Trigger
+    assert win.isVisible()
+
+
+def test_remove_it_and_get_it_back(make):
+    win, icon = make()
+    old = icon.icon
+    win.page.entry.setText("half a ta")
+    choose(icon, "Hide Day")
+    choose(icon, "Remove this icon")
+    assert icon.icon is None and not old.shown and win.isVisible()
+    assert win.page.entry.text() == "half a ta"     # the page was not built anew
+    assert Store(win.store.path).settings["tray"] is False
+    win.show_page("settings")
+    assert win.page.chips["tray", False].kind == "strong"
+    win.set_setting("tray", True)
+    assert icon.icon.shown and win.page.chips["tray", True].kind == "strong"
+
+
+def test_removed_last_time_it_does_not_come(make):
+    assert make({"tray": False})[1].icon is None
+    assert make({"tray": "nonsense"})[1].icon is not None
+
+
+def test_a_system_without_a_bar(make, monkeypatch):
+    monkeypatch.setattr(FakeIcon, "there", False)
+    win, icon = make()
+    win.log.start("write")
+    win.tracked()
+    assert icon.icon is None and win.isVisible()
+    monkeypatch.setattr(FakeIcon, "there", True)
+    win.tracked()                                   # it is looked for again
+    assert icon.icon.shown
+
+
+def test_the_taskbar_becomes_light(make):
+    """Windows broadcasts WM_SETTINGCHANGE; other messages are not looked at."""
+    _win, icon = make()
+
+    def message(number, kind=b"windows_generic_MSG"):
+        msg = wintypes.MSG(message=number)
+        assert icon.settings.nativeEventFilter(kind, ctypes.addressof(msg)) is False
+        QTest.qWait(10)
+    make.light = True
+    message(0x0200)                                 # the mouse moved
+    assert icon.shown == ("idle", "light")
+    message(0x001A)
+    assert icon.shown == ("idle", "dark")
+    make.light = None                               # e.g. a panel nobody knows
+    icon.refresh()
+    assert icon.shown == ("idle", "color")
+
+
+def test_a_closed_menu_does_not_end_day(tmp_path):
+    """Hidden, Day has no window; Qt must not take the menu for the last one."""
+    driver = tmp_path / "driver.py"
+    driver.write_text(f"""
+import sys
+sys.path.insert(0, {ROOT!r})
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QMenu
+from day.qt import app, window
+show = window.DayWindow.show
+def go(self):
+    show(self)
+    self.test_menu = QMenu()
+    self.test_menu.addAction("x")
+    QTimer.singleShot(200, self.put_away)
+    QTimer.singleShot(400, lambda: self.test_menu.popup(self.pos()))
+    QTimer.singleShot(600, self.test_menu.close)
+    QTimer.singleShot(1500, lambda: (print("alive", flush=True), self.close(), sys.exit(0)))
+window.DayWindow.show = go
+sys.exit(app.main([]))
+""", encoding="utf-8")
+    user = f"day-menu-{os.getpid()}"
+    done = subprocess.run([sys.executable, str(driver)], timeout=30, capture_output=True, text=True,
+                          env=dict(os.environ, DAY_WIDGET_DATA=str(tmp_path / "d.json"), USER=user,
+                                   USERNAME=user, QT_QPA_PLATFORM="offscreen"))
+    assert "alive" in done.stdout, done.stderr
+
+
+# ── the pictures ──
+
+STATES = (rules.IDLE, rules.RUNNING, rules.PAUSED, rules.BREAK)
+DARK, LIGHT = 0.007, 0.9            # how bright: Ubuntu's top bar (#131313), a light taskbar
+
+
+def brightness(color):
+    def part(c):
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    return 0.2126 * part(color.redF()) + 0.7152 * part(color.greenF()) + 0.0722 * part(color.blueF())
+
+
+def pixels(state, ink, size=16):
+    img = tray.picture(state, ink).pixmap(size, size).toImage()
+    assert img.width() == size
+    return [img.pixelColor(x, y) for y in range(size) for x in range(size)]
+
+
+@pytest.mark.parametrize("state", STATES)
+@pytest.mark.parametrize("ink, bar, contrast", [
+    ("light", DARK, 7), ("dark", LIGHT, 7), ("color", DARK, 3), ("color", LIGHT, 2)])
+def test_it_can_be_seen_on_a_dark_and_on_a_light_bar(state, ink, bar, contrast):
+    seen = 0
+    for c in pixels(state, ink):
+        if c.alpha() > 128:
+            low, high = sorted((brightness(c), bar))
+            seen += (high + 0.05) / (low + 0.05) >= contrast
+    assert seen >= 30
+
+
+@pytest.mark.parametrize("ink", ["light", "dark", "color"])
+def test_every_state_looks_different_at_the_smallest_size(ink):
+    images = [[c.rgba() for c in pixels(s, ink)] for s in STATES]
+    assert all(a != b for i, a in enumerate(images) for b in images[i + 1:])
+
+
+@pytest.mark.parametrize("size", rules.SIZES)
+def test_no_size_is_blurred(size):
+    """100 to 200 % scaling: every size has the same few colours as the smallest one."""
+    def colors(n):
+        return {c.rgba() for c in pixels("running", "light", n) if c.alpha()}
+    assert colors(size) <= colors(16)

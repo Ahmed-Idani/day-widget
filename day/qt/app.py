@@ -18,6 +18,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 from day_core import Store
 from day import onlyone
 from day.platform import data_path
+from day.qt.tray import Tray
 from day.qt.window import PAGES, DayWindow
 
 USAGE = """usage: python -m day.qt.app [--snapshot OUT.png [today|time|groups|settings]]
@@ -156,6 +157,9 @@ def main(args):
         win.present()
     server.newConnection.connect(knock)
     win.show()
+    icon = Tray(win)
+    # However it ends (Quit, a logout), hidden or not: closing the window is not the only way.
+    app.aboutToQuit.connect(lambda: (win.leave(), icon.remove(leaving=True)))
     return app.exec()
 
 
