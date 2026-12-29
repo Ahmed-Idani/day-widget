@@ -79,7 +79,7 @@ def make(tmp_path, monkeypatch):
     monkeypatch.setattr(FakeIcon, "there", True)
     windows = []
 
-    def make(settings=None, entries=()):
+    def make(settings=None, entries=(), system="win32"):
         (tmp_path / "data.json").write_text(json.dumps({"days": {}, "settings": settings or {}}))
         (tmp_path / "time.json").write_text(json.dumps({"entries": [
             {"id": name, "title": name, "start": f"2026-01-0{i}T09:00:00+00:00", "secs": 600}
@@ -87,7 +87,7 @@ def make(tmp_path, monkeypatch):
         win = DayWindow(Store(str(tmp_path / "data.json")))
         win.show()
         windows.append(win)
-        return win, tray.Tray(win, system="win32")
+        return win, tray.Tray(win, system=system)
     make.light = False
     monkeypatch.setattr(platform, "bar_is_light", lambda system, light: make.light)
     yield make
@@ -207,15 +207,43 @@ def test_removed_last_time_it_does_not_come(make):
     assert make({"tray": "nonsense"})[1].icon is not None
 
 
-def test_a_system_without_a_bar(make, monkeypatch):
-    monkeypatch.setattr(FakeIcon, "there", False)
-    win, icon = make()
+class FakeBar:
+    """Linux: the desktop's program that shows icons, and whether the screen is locked."""
+    there = lock = False
+
+    def __init__(self, _parent, changed):
+        self.changed = changed
+
+    def turn(self, there):
+        self.there = there
+        self.changed()
+        QTest.qWait(30)
+
+    def locked(self):
+        return self.lock
+
+
+def test_a_bar_that_comes_and_goes(make, monkeypatch):
+    monkeypatch.setattr(tray, "Bar", FakeBar)
+    monkeypatch.setattr(rules, "GONE_AFTER", 0)
+    win, icon = make(system="linux")
     win.log.start("write")
     win.tracked()
     assert icon.icon is None and win.isVisible()
-    monkeypatch.setattr(FakeIcon, "there", True)
-    win.tracked()                                   # it is looked for again
-    assert icon.icon.shown
+    icon.bar.turn(True)
+    assert icon.icon.shown and icon.shown == ("running", "light")
+    choose(icon, "&Hide Day")
+    icon.bar.lock = True
+    icon.bar.turn(False)
+    assert not win.isVisible() and icon.lost.isActive()     # nobody is looking: later
+    icon.bar.lock = False
+    icon._still_lost()
+    assert win.isVisible()
+
+
+def test_windows_gets_its_icon_even_before_there_is_a_taskbar(make, monkeypatch):
+    monkeypatch.setattr(FakeIcon, "there", False)
+    assert make()[1].icon.shown                     # Qt adds it when the taskbar comes
 
 
 def test_the_taskbar_becomes_light(make):

@@ -120,7 +120,8 @@ class Tray(QObject):
             self.remove()
             return
         if self.icon is None:
-            if self.bar and not self.bar.there or not QSystemTrayIcon.isSystemTrayAvailable():
+            # On Windows Qt adds the icon by itself once there is a taskbar.
+            if self.bar and not (self.bar.there and QSystemTrayIcon.isSystemTrayAvailable()):
                 return
             self.icon = QSystemTrayIcon(self)
             self.icon.activated.connect(self._clicked)
