@@ -41,6 +41,8 @@ CREATE TABLE IF NOT EXISTS items (        -- synced tasks and entries, only for 
     changed INTEGER NOT NULL, body TEXT,  -- body NULL: deleted
     PRIMARY KEY (user, kind, id));
 CREATE INDEX IF NOT EXISTS items_seq ON items (user, seq);
+CREATE TABLE IF NOT EXISTS erased (       -- how often somebody erased their synced copy
+    user TEXT PRIMARY KEY REFERENCES users ON DELETE CASCADE, times INTEGER NOT NULL);
 """
 
 

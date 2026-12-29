@@ -174,7 +174,8 @@ def test_a_weak_secret_stops_the_server(tmp_path):
 PRIVATE = [("GET", "/me"), ("PATCH", "/me"), ("DELETE", "/me"), ("GET", "/me/export"),
            ("GET", "/groups"), ("POST", "/groups"), ("POST", "/groups/join"),
            ("PATCH", "/groups/x"), ("POST", "/groups/x/invite"), ("DELETE", "/groups/x/members/me"),
-           ("GET", "/groups/x/board"), ("PUT", "/totals"), ("POST", "/sync"), ("POST", "/auth/logout")]
+           ("GET", "/groups/x/board"), ("PUT", "/totals"), ("POST", "/sync"), ("DELETE", "/sync"),
+           ("POST", "/auth/logout")]
 
 
 @pytest.mark.parametrize("header", [None, "Bearer nope", "Bearer ", "Basic abc"])
@@ -381,6 +382,26 @@ def test_a_full_plan_keeps_what_was_there(world, monkeypatch):
     push(a, item("t1", 1000, "x" * 1000))
     r = a.post("/sync", json={"since": 0, "changes": [item("t2", 1000, "y" * 3000)]})
     assert r.status_code == 402 and [c["id"] for c in push(a)["changes"]] == ["t1"]
+
+
+def test_erasing_the_copy_is_not_deleting_the_items(world):
+    home, uni, eve = world.user("ann"), world.user("ann"), world.user("eve")
+    push(home, item("t1", 1000, "a"))
+    push(eve, item("t1", 1000, "hers"))
+    cursor = push(uni)["cursor"]
+    assert home.delete("/sync").status_code == 200
+    r = push(uni, since=cursor)
+    assert r["changes"] == [] and r["copy"] == 1            # no "deleted" for the other computer
+    assert home.get("/me/export").json()["items"] == []
+    late = {"since": cursor, "changes": [item("t2", 1000, "late")]}
+    assert uni.post("/sync", json={**late, "copy": 0}).status_code == 409
+    assert push(home)["changes"] == []                       # nothing of the late change is kept
+    assert uni.post("/sync", json={**late, "copy": 1}).json()["changes"][0]["id"] == "t2"
+    assert push(eve)["changes"][0]["body"] == "hers" and push(eve)["copy"] == 0
+
+
+def test_an_answer_tells_the_servers_time(world):
+    assert push(world.user("ann"))["now"] == int(NOW * 1000)
 
 
 @pytest.mark.parametrize("bad", [item("../x", 1, "a"), item("t", 1, "a", "user"), item("t", -1, "a"),
