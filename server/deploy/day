@@ -169,6 +169,7 @@ SITE
     done ;;
   backup) compose production exec -T api python -m server.backup ;;
   newest-backup)
+    # shellcheck disable=SC2016  # it is the container's shell that has to expand this
     compose production exec -T api sh -c 'cat "$(ls /data/backups/day-*.db | tail -1)"' ;;
   nightly)
     printf '[Unit]\nDescription=Back up Day\n[Service]\nType=oneshot\nUser=%s\nExecStart=%s backup\n' \
