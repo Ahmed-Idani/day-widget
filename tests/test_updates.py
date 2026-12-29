@@ -894,6 +894,20 @@ def test_installer_keeps_data_and_venv(tmp_path):
     assert not (base / "app" / "stale_module.py").exists()      # app/ is rebuilt from the manifest
 
 
+def test_a_new_interface_that_cannot_be_refreshed_does_not_break_an_update(tmp_path):
+    """Set up with --new earlier; now its venv does not work (no network, broken Python)."""
+    base = tmp_path / "home" / "share" / "day-widget"
+    os.makedirs(base)
+    before = snapshot_tree(make_venv(base))
+    apps = tmp_path / "home" / "share" / "applications"
+    os.makedirs(apps)
+    entry = apps / "io.github.ahmed_idani.DayWidget.New.desktop"
+    entry.write_text("[Desktop Entry]")
+    _run_installer(ROOT, tmp_path)              # checks that the installer succeeds
+    assert snapshot_tree(base / "venv") == before
+    assert entry.exists() and (base / "app" / "day_widget.py").exists()
+
+
 def test_updates_imports_only_the_standard_library():
     """No GTK, no Qt, nothing from pip: any UI can use it."""
     import ast

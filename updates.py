@@ -59,7 +59,7 @@ class Result(NamedTuple):
     ok: bool
     value: str = ""                 # a path, when ok
     error: str = ""                 # what went wrong, in plain English, when not ok
-    deps_changed: bool = False      # install/rollback: requirements.txt changed, rerun pip
+    deps_changed: bool = False      # install/rollback: requirements.txt changed, venv/ is out of date
 
 
 def _fail(message):
@@ -486,7 +486,7 @@ def _within(path, folder):
     return os.path.commonpath([path, folder]) == folder
 
 
-def _requirement_lines(folder):
+def requirement_lines(folder):
     """The requirements in folder/requirements.txt, ignoring comments and spacing.
     A missing file counts as empty."""
     try:
@@ -511,8 +511,9 @@ def install(extracted_dir, app_dir, data_path=None):
     inside app_dir.
 
     Result.deps_changed is True when app/requirements.txt differs between the
-    old and the new version (a missing file counts as empty). The caller then
-    runs `venv/bin/pip install -r app/requirements.txt`; this never runs pip.
+    old and the new version (a missing file counts as empty). This never runs
+    pip: `install.sh --new` refreshes venv/, and until then `day-widget --new`
+    says so by itself (day/preview.py compares the two on every start).
     """
     app_dir = os.path.abspath(app_dir.rstrip(os.sep) or app_dir)
     previous = app_dir + ".previous"
@@ -545,7 +546,7 @@ def install(extracted_dir, app_dir, data_path=None):
                          "Update with install.sh instead.")
         if in_the_way:
             return _fail(f"{previous} is in the way. Move it and try again.")
-        old_reqs = _requirement_lines(app_dir)
+        old_reqs = requirement_lines(app_dir)
     except OSError as e:
         return _fail(f"Could not read the app folder ({e.strerror or e}).")
 
@@ -564,7 +565,7 @@ def install(extracted_dir, app_dir, data_path=None):
         if read_version(os.path.join(staging, MAIN)) != new_version:
             raise OSError("the copied files do not match")
         os.chmod(staging, 0o755)
-        deps_changed = _requirement_lines(staging) != old_reqs
+        deps_changed = requirement_lines(staging) != old_reqs
         if os.path.lexists(previous):
             shutil.rmtree(previous)
     except OSError as e:
@@ -593,7 +594,7 @@ def install(extracted_dir, app_dir, data_path=None):
 def rollback(app_dir):
     """Swap app_dir and app_dir + '.previous' back (the version before the last update).
 
-    deps_changed works as in install(): rerun pip when it is True.
+    deps_changed works as in install().
     """
     app_dir = os.path.abspath(app_dir.rstrip(os.sep) or app_dir)
     previous = app_dir + ".previous"
@@ -609,8 +610,8 @@ def rollback(app_dir):
     try:
         if os.path.lexists(aside):
             return _fail(f"{aside} is in the way. Move it and try again.")
-        deps_changed = _requirement_lines(previous) != (
-            _requirement_lines(app_dir) if os.path.isdir(app_dir) else [])
+        deps_changed = requirement_lines(previous) != (
+            requirement_lines(app_dir) if os.path.isdir(app_dir) else [])
         if os.path.lexists(app_dir):
             os.rename(app_dir, aside)
         try:

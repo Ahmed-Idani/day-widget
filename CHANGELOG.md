@@ -5,6 +5,7 @@ All notable changes to Day. The format follows [Keep a Changelog](https://keepac
 ## [Unreleased]
 
 ### Added
+- Try the new interface on an installed Day: `install.sh --new` adds **Day (new)** next to Day, with the same tasks. Day itself stays as it is and stays the default. Opening one closes the other, so they never write to your tasks at the same time.
 - Time tracking in the Qt interface: ▶ on a task or the new TRACK page, entries you can edit, `~30m` estimates and `#tags`.
 - Groups: sign in with Google, join with an invite code, and see the week's ranking and your goal together. Optional; only minutes and counts are sent.
 - A statistics window: hours a day, categories, when you work, planned against taken.

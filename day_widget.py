@@ -14,6 +14,12 @@ import os
 import sys
 import datetime as dt
 
+if __name__ == "__main__" and sys.argv[1:2] == ["--new"]:    # the Qt interface; needs no GTK
+    from day.preview import enter_venv
+    enter_venv(sys.argv)
+    from day.qt.app import main
+    sys.exit(main(sys.argv[2:]))
+
 # GNOME on Wayland does not let apps place their own windows.
 # Running through XWayland lets us remember where the widget was put.
 os.environ.setdefault("GDK_BACKEND", "x11")
@@ -30,6 +36,7 @@ import pixel  # noqa: E402
 from look import look_from_settings  # noqa: E402
 from scenes import SCENES  # noqa: E402
 import themes  # noqa: E402
+from day import onlyone  # noqa: E402
 from day.platform import data_path  # noqa: E402
 from day.viewmodels import (today_view, prio_hint, next_prio_hint, PRIO_MARK,  # noqa: E402
                             ADD_HINT, ADD_PLACEHOLDER, LET_GO, LET_GO_HINT)
@@ -982,6 +989,10 @@ class DayApp(Gtk.Application):
 
     def do_activate(self):
         if self.win is None:
+            if not self.preview and not onlyone.take(DATA_PATH):    # asks the Qt Day to close
+                print(onlyone.BUSY, file=sys.stderr)
+                self.quit()
+                return
             self.win = DayWindow(self, Store(DATA_PATH, clock=self.clock), preview=self.preview)
             self.win.show_all()
             self.win.apply_settings()
@@ -1054,6 +1065,7 @@ def snapshot(path, view="today", theme=None, event=None, delay=900):
 
 
 USAGE = """usage: day_widget.py [--version] [--snapshot OUT.png [today|history|settings]]
+       day_widget.py --new        try the new interface (set it up with install.sh --new)
 
 Env: DAY_WIDGET_DATA=path/to/data.json  DAY_WIDGET_THEME=desert|nightshift
      DAY_WIDGET_SIZE=s|m|l  DAY_WIDGET_PIXEL=2|3|4  DAY_WIDGET_EVENT=worm|done
