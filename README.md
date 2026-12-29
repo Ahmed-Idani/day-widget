@@ -3,7 +3,8 @@
 A small pixel-art widget for your Linux desktop: **today's tasks, a timer, and your week at a glance.**
 
 <p align="center">
-  <img src="docs/demo.gif" width="380" alt="Deep Desert in action: a task is added, and a sandworm breaches the dunes each time one is ticked off; finishing the day sends a giant worm across the sky">
+  <img src="docs/demo.gif" width="378" alt="Day in action: a task is added, a timer starts on another one, the time page shows seven bars for the week, and a sandworm breaches the dunes each time a task is ticked off">
+  <br><sub>The new interface. <a href="#new-in-preview">Get it with <code>--new</code></a>; without it you get the one before.</sub>
 </p>
 
 - **Today's tasks**, most important first. What you don't finish moves to tomorrow (*↪ 3rd day*).
@@ -54,38 +55,18 @@ Works on **Ubuntu 22.04 / 24.04** and other GNOME desktops (Debian, Fedora, Arch
 
 ## Use it
 
-This is the Day you get without `--new`. For the new interface, see [the guide](docs/guide.md#tracking-your-time).
-
-The full [user guide](docs/guide.md) covers everything, including updates, privacy and troubleshooting.
-
-
 | To… | Do this |
 |---|---|
 | See it | Minimise your windows (<kbd>Super</kbd>+<kbd>D</kbd>). It sits on the desktop, behind your apps. |
-| Move it | Drag it by any empty spot. It remembers the position. |
-| Add a task | Type in **New task**, press <kbd>Enter</kbd>. Start or end with `!!!`, `!!` or `!` to set the priority (`!!! call the bank`). The `!!` next to the field sets the default. |
+| Move it | Drag it by any empty spot. It remembers. |
+| Add a task | Type it, press <kbd>Enter</kbd>. |
 | Finish a task | Click its box. |
-| Change priority | Click the `!` marks on a task. |
-| Reorder | Drag a task onto another one (it takes that task's priority). |
-| Rename | Double-click it. <kbd>Esc</kbd> cancels. |
-| Delete | Hover, click **×**. Tasks rolling over for 3+ days also offer **let go**. |
-| Look back | **History**. Click a day to open it. |
-| Change the look | **Settings**. |
+| Reorder | Drag a task onto another one. |
+| Delete | Hover, click **×**. |
 
-### Settings
+Everything else, for both interfaces, is in the [user guide](docs/guide.md): time, groups, sync, settings, privacy, troubleshooting.
 
-<p align="center">
-  <img src="docs/desert-settings.png" width="40%" alt="Settings in Deep Desert">
-  <img src="docs/nightshift-settings.png" width="40%" alt="Settings in Night Shift">
-</p>
-
-| Setting | Choices | Default |
-|---|---|---|
-| Theme | Desert · Robot | Desert |
-| Size | S · M · L | M |
-| Animations | On · Off (also stops the pixel-art scenes, for a quieter desktop) | On |
-| Pixels | 2 · 3 · 4 (how chunky the pixel art is) | 3 |
-| Time zone | System, or one of the common zones. It decides when "today" starts. | System |
+## Themes
 
 ### Deep Desert, a Dune-inspired theme
 
@@ -101,7 +82,7 @@ All the art is original and drawn in code. Day is a fan-made project, not affili
 ### Night Shift
 
 <p align="center">
-  <img src="docs/nightshift.gif" width="380" alt="Night Shift: a small robot with a monitor for a head cheers as tasks are ticked off and the lamps on its server rack turn green; after the last one it sits down and sleeps">
+  <img src="docs/nightshift.gif" width="380" alt="Night Shift: a small robot with a monitor for a head cheers when a task is ticked off, and a lamp on its server rack turns green">
 </p>
 
 Meet Cron. He works the night shift. His server rack has one lamp per task: amber while it is open, green once it is done (with more than eight tasks, the lamps show the share that is done). Finish a task and he cheers. Finish the whole day and he gets confetti, then goes to sleep. Pick **Robot** in the settings.
