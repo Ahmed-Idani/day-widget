@@ -167,7 +167,7 @@ def test_no_group_yet(make):
     server = Server()
     server.board = None
     win = make(server)
-    assert "no group yet" in win.page.text.text() and shown(win) == {"new", "rename", "out", "delete"}
+    assert "no group yet" in win.page.text.text() and shown(win) == {"new", "rename", "out", "delete", "sync"}
 
 
 def test_bars_stand_still_with_animations_off(make):

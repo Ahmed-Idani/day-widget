@@ -109,6 +109,7 @@ class GroupsPage(QWidget):
         self.win, self.look = win, win.look
         self.dragging, self.editing = False, None
         self.mode, self.wrong, self.sure = "join", "", None
+        self.asking = False                       # showing what sync sends, before it is turned on
         look, T = self.look, self.look.theme
         v = QVBoxLayout(self)
         v.setContentsMargins(px(look, 20), px(look, 20), px(look, 20), px(look, 12))
@@ -156,7 +157,13 @@ class GroupsPage(QWidget):
         v.addWidget(self.problem)
 
         self.links = {}
-        for names in (("invite", "new", "goal"), ("rename", "leave", "out", "delete")):
+        self.sync_text = text_label(look, "", 11, muted(look, 0.8))
+        self.sync_text.setWordWrap(True)
+        self.sync_text.setContentsMargins(0, px(look, 8), 0, 0)
+        for names in (("invite", "new", "goal"), ("rename", "leave", "out", "delete"),
+                      ("sync", "erase")):
+            if "sync" in names:
+                v.addWidget(self.sync_text)
             line = QHBoxLayout()
             line.setContentsMargins(0, px(look, 6), 0, 0)
             line.setSpacing(14)
@@ -219,8 +226,11 @@ class GroupsPage(QWidget):
                  "goal": "goal" if view and view.owner else "", "leave": "leave" if view else "",
                  "rename": "rename me",
                  "out": "sign out", "delete": "delete account"}
+        text, words["sync"], words["erase"] = self.win.syncing.sync.words(self.asking)
+        self.sync_text.setText(text)
+        self.sync_text.setVisible(bool(signed_in and text))
         for name, link in self.links.items():
-            text = words[name] if signed_in and (club or name == "out") else ""
+            text = words[name] if signed_in and (club or name in ("out", "sync", "erase")) else ""
             link.setText(f"sure? {text}" if self.sure == name else text)
             link.setVisible(bool(text))
         self.win.scene.progress = self.win.store.progress()
@@ -244,10 +254,14 @@ class GroupsPage(QWidget):
         self.wrong = ""
         self.refresh(animate=False)
 
-    def _do(self, work):
+    def _do(self, work, after=lambda: None):
         """Something on the server, then a fresh look at it."""
+        def then(_answer, wrong):
+            if not wrong:
+                after()
+            self.win.share(wrong)
         self.wrong = ""
-        self.win.net.run(work, lambda _answer, wrong: self.win.share(wrong))
+        self.win.net.run(work, then)
 
     def _on_enter(self):
         text, account, club = self.entry.text().strip(), self.win.account, self.win.club
@@ -274,8 +288,10 @@ class GroupsPage(QWidget):
         self.mode = "join"
 
     def _link(self, name):
-        account, club = self.win.account, self.win.club
-        if name in ("leave", "delete") and self.sure != name:
+        account, club, syncing = self.win.account, self.win.club, self.win.syncing
+        if name == "erase" and self.asking:
+            self.asking = False                   # "no"
+        elif name in ("leave", "delete", "erase") and self.sure != name:
             self.sure = name                      # a second click within a few seconds does it
             QTimer.singleShot(SURE_MS, self, self._not_sure)
         elif name == "invite":
@@ -285,13 +301,27 @@ class GroupsPage(QWidget):
         elif name in ("new", "goal", "rename"):
             self.mode = "join" if self.mode == name else name
             self.entry.setFocus()
+        elif name == "sync":
+            if syncing.sync.on:
+                syncing.turn_off()
+            elif self.asking:
+                self.asking = False
+                syncing.turn_on()
+            else:
+                self.asking, self.sure = True, None
+        elif name == "erase":
+            self.sure, self.wrong = None, ""
+            syncing.erase(self.win.show_problem)
         elif name == "leave":
             self.sure = None
             tid = club["board"]["id"]
             self._do(lambda: account.call("DELETE", f"/groups/{tid}/members/me"))
+        elif name == "delete":
+            self.sure = None
+            self._do(account.delete, syncing.sync.erased)
         else:
             self.sure = None
-            self._do(account.delete if name == "delete" else account.sign_out)
+            self._do(account.sign_out)
         self.refresh(animate=False)
 
     def _not_sure(self):

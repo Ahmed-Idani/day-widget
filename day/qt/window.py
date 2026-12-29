@@ -19,6 +19,7 @@ from day import teams
 from day.account import Account
 from day.qt.groups import GroupsPage, Net
 from day.qt.painter import PainterCanvas
+from day.qt.syncing import Syncing
 from day.qt.today import TodayPage
 from day.qt.track import TrackPage
 from day.timelog import BEAT_EVERY, TimeLog, path_beside
@@ -175,6 +176,7 @@ class DayWindow(QWidget):
         self.club = None                # what the server said last: me, groups, board
         self.group = None               # id of the group to show; None: the first
         self.signing_in = False
+        self.syncing = Syncing(self)
         self.page_name = "today"
         self.stats = None               # the statistics window, once opened
         self._day = store.key
@@ -288,6 +290,7 @@ class DayWindow(QWidget):
                 self.share()
         else:
             self._share.stop()
+        self.syncing.watch()
 
     def share(self, wrong=""):
         """Tell the groups the minutes of the last days, and get their boards."""
@@ -297,7 +300,7 @@ class DayWindow(QWidget):
             if not self.account.signed_in:
                 self.club = self.group = None
             self._watch_account()
-            self._show_club(wrong or problem)
+            self.show_problem(wrong or problem)
         if not self.account.signed_in or self.preview:
             then(None, "")
             return
@@ -308,11 +311,12 @@ class DayWindow(QWidget):
         def then(_answer, problem):
             self.signing_in = False
             self._watch_account()
-            self._show_club("" if problem.endswith("cancelled.") else problem)
+            self.show_problem("" if problem.endswith("cancelled.") else problem)
         self.signing_in = True
         self.net.run(lambda: self.account.sign_in(open_browser, lambda: not self.signing_in), then)
 
-    def _show_club(self, wrong):
+    def show_problem(self, wrong):
+        """The answer to something the user did on the GROUPS page; "" if all went well."""
         if self.page_name == "groups":
             self.page.wrong = wrong
             self.page.refresh()
@@ -326,6 +330,7 @@ class DayWindow(QWidget):
     def closeEvent(self, e):
         if not self.preview:
             self.log.beat()             # keep the last seconds; reopened soon, it goes on
+            self.syncing.close()
         self.net.closing, self.signing_in = True, False
         if self.stats is not None:
             self.stats.close()
