@@ -1,0 +1,442 @@
+"""Day's server, without a network: accounts, groups, sync, and what must never work."""
+import base64
+import datetime as dt
+import hashlib
+import json
+import os
+import re
+import sys
+import urllib.parse
+
+import pytest
+
+pytest.importorskip("fastapi")
+from fastapi.testclient import TestClient  # noqa: E402
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
+from server.app import create_app  # noqa: E402
+
+NOW = dt.datetime(2026, 12, 30, 12, tzinfo=dt.timezone.utc).timestamp()      # a Wednesday
+MONDAY = "2026-12-28"
+VERIFIER = "v" * 50
+CHALLENGE = base64.urlsafe_b64encode(hashlib.sha256(VERIFIER.encode()).digest()).rstrip(b"=").decode()
+
+
+def id_token(**claims):
+    body = base64.urlsafe_b64encode(json.dumps(claims).encode()).rstrip(b"=").decode()
+    return f"x.{body}.x"
+
+
+class World:
+    def __init__(self, tmp_path, stage="testing", **env):
+        self.time, self.claims, self.nonce = NOW, {}, None
+        self.path = tmp_path / f"{stage}.db"
+        self.app = create_app({
+            "DAY_ENV": stage, "DAY_DB": str(self.path), "DAY_URL": "https://day.test",
+            "DAY_SECRET": "s" * 40, "DAY_DEV_KEY": "dev", "GOOGLE_CLIENT_ID": "client",
+            "GOOGLE_CLIENT_SECRET": "hush", **env}, clock=lambda: self.time, exchange=self.exchange)
+        self.http = self.browser()
+
+    def browser(self):
+        return TestClient(self.app, base_url="https://day.test", follow_redirects=False)
+
+    def exchange(self, client, secret, redirect, code):
+        assert (client, secret, redirect) == ("client", "hush", "https://day.test/auth/callback")
+        return id_token(**{"iss": "https://accounts.google.com", "aud": "client", "sub": code,
+                           "exp": self.time + 60, "nonce": self.nonce, **self.claims})
+
+    def user(self, name):
+        r = self.http.post(f"/dev/login/{name}", headers={"X-Dev-Key": "dev"})
+        assert r.status_code == 200, r.text
+        client = self.browser()
+        client.headers["Authorization"] = f"Bearer {r.json()['token']}"
+        client.patch("/me", json={"nickname": name})
+        self.app.state.limiter.hits.clear()
+        return client
+
+    def start(self, browser, **kw):
+        r = browser.get("/auth/start", params={"challenge": CHALLENGE, "state": "a" * 20,
+                                               "port": 4321, **kw})
+        if r.status_code == 302:
+            q = urllib.parse.parse_qs(urllib.parse.urlsplit(r.headers["location"]).query)
+            self.nonce = q["nonce"][0]
+            return q
+        return r
+
+
+@pytest.fixture
+def world(tmp_path):
+    return World(tmp_path)
+
+
+def finish(world, browser, q, sub="google-id-1"):
+    return browser.get("/auth/callback", params={"state": q["state"][0], "code": sub})
+
+
+# ── signing in with Google ──
+
+def sign_in(world, sub="google-id-1"):
+    browser = world.browser()
+    r = finish(world, browser, world.start(browser), sub)
+    assert r.status_code == 302, r.text
+    back = urllib.parse.urlsplit(r.headers["location"])
+    q = urllib.parse.parse_qs(back.query)
+    assert (back.scheme, back.netloc, q["state"]) == ("http", "127.0.0.1:4321", ["a" * 20])
+    return q["code"][0]
+
+
+def test_sign_in_from_start_to_session(world):
+    code = sign_in(world)
+    r = world.http.post("/auth/token", json={"code": code, "verifier": VERIFIER})
+    me = world.http.get("/me", headers={"Authorization": f"Bearer {r.json()['token']}"}).json()
+    assert re.fullmatch(r"Nomad \d{4}", me["nickname"]) and me["plan"] == "free"
+    again = world.http.post("/auth/token", json={"code": sign_in(world), "verifier": VERIFIER})
+    assert world.http.get("/me", headers={"Authorization": f"Bearer {again.json()['token']}"}
+                          ).json()["id"] == me["id"]
+
+
+def test_only_the_openid_scope_is_asked_for(world):
+    q = world.start(world.browser())
+    assert q["scope"] == ["openid"] and "hush" not in str(q)
+
+
+def test_nothing_on_disk_identifies_the_person_or_lets_anyone_in(world):
+    code = sign_in(world, "google-id-secret")
+    token = world.http.post("/auth/token", json={"code": code, "verifier": VERIFIER}).json()["token"]
+    raw = b"".join(p.read_bytes() for p in world.path.parent.iterdir())
+    for secret in ("google-id-secret", code, token):
+        assert secret.encode() not in raw
+    assert world.path.stat().st_mode & 0o077 == 0
+
+
+def test_a_code_works_once_only_with_its_verifier_and_not_for_long(world):
+    code = sign_in(world)
+    assert world.http.post("/auth/token", json={"code": code, "verifier": "w" * 50}).status_code == 400
+    assert world.http.post("/auth/token", json={"code": code, "verifier": VERIFIER}).status_code == 400
+    code = sign_in(world)
+    world.time += 61
+    assert world.http.post("/auth/token", json={"code": code, "verifier": VERIFIER}).status_code == 400
+
+
+def test_a_sign_in_can_only_be_finished_in_the_browser_that_started_it(world):
+    q = world.start(world.browser())
+    assert finish(world, world.browser(), q).status_code == 400
+
+
+def test_a_sign_in_expires_and_cannot_be_replayed(world):
+    browser = world.browser()
+    q = world.start(browser)
+    assert finish(world, browser, q).status_code == 302
+    assert finish(world, browser, q).status_code == 400
+    q = world.start(browser)
+    world.time += 601
+    assert finish(world, browser, q).status_code == 400
+
+
+@pytest.mark.parametrize("claims", [{"aud": "other"}, {"iss": "https://evil.test"}, {"exp": 1},
+                                    {"nonce": "old"}, {"sub": ""}, {"sub": 5}])
+def test_id_tokens_meant_for_others_are_refused(world, claims):
+    world.claims = claims
+    browser = world.browser()
+    assert finish(world, browser, world.start(browser)).status_code == 400
+
+
+@pytest.mark.parametrize("kw", [{"port": 80}, {"port": 99999}, {"challenge": "x"},
+                                {"state": "x&next=//evil.test/12345"}, {"port": "1@evil.test"}])
+def test_the_app_cannot_be_sent_anywhere_else(world, kw):
+    assert world.start(world.browser(), **kw).status_code == 422
+
+
+def test_without_google_keys_signing_in_says_so(tmp_path):
+    w = World(tmp_path, GOOGLE_CLIENT_ID="")
+    assert w.start(w.browser()).status_code == 503
+    assert w.http.get("/health").json()["google"] is False
+
+
+@pytest.mark.parametrize("stage", ["staging", "production"])
+def test_the_dev_login_exists_only_in_testing(tmp_path, stage):
+    w = World(tmp_path, stage)
+    assert w.http.post("/dev/login/x", headers={"X-Dev-Key": "dev"}).status_code == 404
+
+
+def test_the_dev_login_needs_its_key(world):
+    assert world.http.post("/dev/login/x").status_code == 404
+    assert world.http.post("/dev/login/x", headers={"X-Dev-Key": "nope"}).status_code == 404
+
+
+def test_a_weak_secret_stops_the_server(tmp_path):
+    with pytest.raises(RuntimeError):
+        World(tmp_path, DAY_SECRET="short")
+
+
+# ── sessions and accounts ──
+
+PRIVATE = [("GET", "/me"), ("PATCH", "/me"), ("DELETE", "/me"), ("GET", "/me/export"),
+           ("GET", "/groups"), ("POST", "/groups"), ("POST", "/groups/join"),
+           ("PATCH", "/groups/x"), ("POST", "/groups/x/invite"), ("DELETE", "/groups/x/members/me"),
+           ("GET", "/groups/x/board"), ("PUT", "/totals"), ("POST", "/sync"), ("POST", "/auth/logout")]
+
+
+@pytest.mark.parametrize("header", [None, "Bearer nope", "Bearer ", "Basic abc"])
+@pytest.mark.parametrize("method, path", PRIVATE)
+def test_everything_private_needs_a_session(world, method, path, header):
+    r = world.http.request(method, path, headers={"Authorization": header} if header else {})
+    assert r.status_code == 401
+
+
+def test_every_route_is_public_on_purpose_or_in_the_list_above(world):
+    public = {"/health", "/", "/auth/start", "/auth/callback", "/auth/token", "/dev/login/{name}"}
+    private = {re.sub(r"/x\b", "/{tid}", p).replace("members/me", "members/{uid}") for _m, p in PRIVATE}
+    assert {r.path for r in world.app.routes} == public | private
+
+
+def test_sessions_end(world):
+    a = world.user("ann")
+    world.time += 89 * 86400
+    assert a.get("/me").status_code == 200                # used: it goes on
+    world.time += 91 * 86400
+    assert a.get("/me").status_code == 401
+    a, b = world.user("ann"), world.user("ann")
+    a.post("/auth/logout")
+    assert a.get("/me").status_code == 401 and b.get("/me").status_code == 200
+    a = world.user("ann")
+    a.post("/auth/logout?everywhere=true")
+    assert b.get("/me").status_code == 401
+
+
+def test_too_many_requests_are_slowed_down(world):
+    a = world.user("ann")
+    codes = {a.post("/groups/join", json={"invite": "AAAAAAAAAA"}).status_code for _ in range(12)}
+    assert codes == {404, 429}
+
+
+@pytest.mark.parametrize("name", ["x", " ", "a" * 25, "<script>", "a\u202eb", "a\nb\x00"])
+def test_nicknames_are_plain(world, name):
+    assert world.user("ann").patch("/me", json={"nickname": name}).status_code == 422
+
+
+def test_export_and_delete_leave_nothing(world):
+    a, b = world.user("ann"), world.user("bob")
+    g = a.post("/groups", json={"name": "Study"}).json()
+    b.post("/groups/join", json={"invite": g["invite"]})
+    a.put("/totals", json={"totals": [{"day": MONDAY, "minutes": 60, "tasks": 2}]})
+    a.post("/sync", json={"since": 0, "changes": [item("t1", 1, "my secret plan")]})
+    out = a.get("/me/export").json()
+    assert out["totals"][0]["minutes"] == 60 and out["items"][0]["body"] == "my secret plan"
+    assert a.delete("/me").json() == {"ok": True} and a.get("/me").status_code == 401
+    board = b.get(f"/groups/{g['id']}/board", params={"week": MONDAY}).json()
+    assert [m["nickname"] for m in board["members"]] == ["bob"] and board["owner"] is True
+
+
+# ── groups ──
+
+def test_a_week_in_a_group(world):
+    a, b = world.user("ann"), world.user("bob")
+    g = a.post("/groups", json={"name": "Study", "goal": 600}).json()
+    code = f"{g['invite'][:5]}-{g['invite'][5:]}".lower()            # as people type it
+    assert b.post("/groups/join", json={"invite": code}).json()["id"] == g["id"]
+    b.post("/groups/join", json={"invite": code})                    # twice is fine
+    a.put("/totals", json={"totals": [{"day": "2026-12-29", "minutes": 50, "tasks": 1}]})
+    b.put("/totals", json={"totals": [{"day": "2026-12-29", "minutes": 90, "tasks": 3},
+                                      {"day": "2026-12-30", "minutes": 9, "tasks": 0}]})
+    b.put("/totals", json={"totals": [{"day": "2026-12-30", "minutes": 10, "tasks": 0}]})
+    board = a.get(f"/groups/{g['id']}/board", params={"week": MONDAY}).json()
+    assert [(m["nickname"], m["minutes"], m["tasks"], m["you"]) for m in board["members"]] == \
+        [("bob", 100, 3, False), ("ann", 50, 1, True)]
+    assert board["minutes"] == 150 and board["goal"] == 600
+
+
+def test_a_group_does_not_exist_for_others(world):
+    a, eve = world.user("ann"), world.user("eve")
+    tid = a.post("/groups", json={"name": "Study"}).json()["id"]
+    me = a.get("/me").json()["id"]
+    for r in (eve.get(f"/groups/{tid}/board", params={"week": MONDAY}),
+              eve.patch(f"/groups/{tid}", json={"name": "Mine"}),
+              eve.post(f"/groups/{tid}/invite"), eve.delete(f"/groups/{tid}/members/me"),
+              eve.delete(f"/groups/{tid}/members/{me}")):
+        assert r.status_code == 404
+    assert eve.get("/groups").json() == []
+
+
+def test_only_the_owner_manages_a_group(world):
+    a, b, c = world.user("ann"), world.user("bob"), world.user("cat")
+    g = a.post("/groups", json={"name": "Study"}).json()
+    for u in (b, c):
+        u.post("/groups/join", json={"invite": g["invite"]})
+    cat = c.get("/me").json()["id"]
+    assert b.patch(f"/groups/{g['id']}", json={"name": "Mine"}).status_code == 403
+    assert b.post(f"/groups/{g['id']}/invite").status_code == 403
+    assert b.delete(f"/groups/{g['id']}/members/{cat}").status_code == 403
+    assert a.delete(f"/groups/{g['id']}/members/{cat}").status_code == 200
+    assert c.get("/groups").json() == []
+    new = a.post(f"/groups/{g['id']}/invite").json()["invite"]
+    assert c.post("/groups/join", json={"invite": g["invite"]}).status_code == 404
+    assert c.post("/groups/join", json={"invite": new}).status_code == 200
+
+
+def test_when_the_owner_leaves_the_oldest_member_takes_over(world):
+    a, b = world.user("ann"), world.user("bob")
+    g = a.post("/groups", json={"name": "Study"}).json()
+    b.post("/groups/join", json={"invite": g["invite"]})
+    a.delete(f"/groups/{g['id']}/members/me")
+    assert b.get("/groups").json()[0]["owner"] is True
+    b.delete(f"/groups/{g['id']}/members/me")
+    assert world.user("cat").post("/groups/join", json={"invite": g["invite"]}).status_code == 404
+
+
+def test_the_free_plan_has_limits(world):
+    a = world.user("ann")
+    got = [a.post("/groups", json={"name": f"Group {i}"}).status_code for i in range(4)]
+    assert got == [200, 200, 200, 402]
+    full = world.user("bob").post("/groups", json={"name": "Full"}).json()
+    users = [world.user(f"user {i}") for i in range(20)]
+    codes = [u.post("/groups/join", json={"invite": full["invite"]}).status_code for u in users]
+    assert codes == [200] * 19 + [402]
+
+
+def test_time_from_before_joining_stays_private(world):
+    a, b = world.user("ann"), world.user("bob")
+    b.put("/totals", json={"totals": [{"day": MONDAY, "minutes": 300, "tasks": 1}]})
+    g = a.post("/groups", json={"name": "Study"}).json()
+    b.post("/groups/join", json={"invite": g["invite"]})
+    board = a.get(f"/groups/{g['id']}/board", params={"week": MONDAY}).json()
+    assert board["minutes"] == 0
+
+
+@pytest.mark.parametrize("total", [
+    {"day": "2026-12-01", "minutes": 5, "tasks": 1}, {"day": "2027-01-05", "minutes": 5, "tasks": 1},
+    {"day": MONDAY, "minutes": 1441, "tasks": 1}, {"day": MONDAY, "minutes": -1, "tasks": 1},
+    {"day": MONDAY, "minutes": "5", "tasks": 1}, {"day": "2026-13-40", "minutes": 5, "tasks": 1},
+    {"day": MONDAY, "minutes": 5, "tasks": 1, "user": "bob"}])
+def test_impossible_totals_are_refused(world, total):
+    assert world.user("ann").put("/totals", json={"totals": [total]}).status_code == 422
+
+
+def test_a_day_counts_at_most_sixteen_hours(world):
+    a = world.user("ann")
+    tid = a.post("/groups", json={"name": "Study"}).json()["id"]
+    a.put("/totals", json={"totals": [{"day": "2026-12-30", "minutes": 1440, "tasks": 0}]})
+    assert a.get(f"/groups/{tid}/board", params={"week": MONDAY}).json()["minutes"] == 960
+
+
+# ── sync ──
+
+def item(iid, changed, body, kind="task"):
+    return {"kind": kind, "id": iid, "changed": changed, "body": body}
+
+
+def push(user, *changes, since=0):
+    r = user.post("/sync", json={"since": since, "changes": list(changes)})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_two_computers_meet(world):
+    home, uni = world.user("ann"), world.user("ann")
+    first = push(home, item("t1", 1000, "a"), item("t2", 1000, "b"))
+    got = push(uni, item("t1", 2000, "a2"), item("t3", 1500, None))
+    assert {c["id"]: c["body"] for c in got["changes"]} == {"t1": "a2", "t2": "b", "t3": None}
+    news = push(home, since=first["cursor"])
+    assert [c["id"] for c in news["changes"]] == ["t1", "t3"]
+    assert push(home, since=news["cursor"])["changes"] == []
+
+
+def test_the_latest_change_wins_whoever_sends_first(world):
+    a = world.user("ann")
+    push(a, item("t1", 2000, "new"))
+    assert push(a, item("t1", 1000, "old"))["changes"][0]["body"] == "new"
+
+
+def test_a_clock_far_ahead_does_not_win_for_ever(world):
+    a = world.user("ann")
+    push(a, item("t1", 9 * 10 ** 15, "from the future"))
+    world.time += 3600
+    assert push(a, item("t1", int(world.time * 1000), "now"))["changes"][0]["body"] == "now"
+
+
+def test_nobody_sees_anybody_elses_items(world):
+    a, eve = world.user("ann"), world.user("eve")
+    push(a, item("t1", 1000, "secret"))
+    assert push(eve)["changes"] == []
+    push(eve, item("t1", 5000, "mine"))
+    assert push(a)["changes"][0]["body"] == "secret"
+
+
+def test_long_histories_come_in_pages(world):
+    a = world.user("ann")
+    for start in range(0, 1200, 400):
+        push(a, *[item(f"t{i}", 1000, "x") for i in range(start, start + 400)], since=10 ** 9)
+    seen, cursor, more = [], 0, True
+    while more:
+        r = push(a, since=cursor)
+        seen += [c["id"] for c in r["changes"]]
+        cursor, more = r["cursor"], r["more"]
+    assert len(seen) == len(set(seen)) == 1200
+
+
+def test_a_full_plan_keeps_what_was_there(world, monkeypatch):
+    from server import app
+    monkeypatch.setitem(app.PLANS, "free", {**app.PLANS["free"], "bytes": 3000})
+    a = world.user("ann")
+    push(a, item("t1", 1000, "x" * 1000))
+    r = a.post("/sync", json={"since": 0, "changes": [item("t2", 1000, "y" * 3000)]})
+    assert r.status_code == 402 and [c["id"] for c in push(a)["changes"]] == ["t1"]
+
+
+@pytest.mark.parametrize("bad", [item("../x", 1, "a"), item("t", 1, "a", "user"), item("t", -1, "a"),
+                                 item("t", 1, "a" * 4001), item("t", 1, 5), {"id": "t"}])
+def test_odd_changes_are_refused(world, bad):
+    r = world.user("ann").post("/sync", json={"since": 0, "changes": [bad]})
+    assert r.status_code == 422
+
+
+def test_huge_and_unmeasured_bodies_are_refused(world):
+    a = world.user("ann")
+    assert a.post("/sync", content=b"x" * (1024 * 1024 + 1)).status_code == 413
+    assert a.post("/sync", content=iter([b"x"])).status_code == 413
+
+
+def test_answers_are_never_cached_or_framed(world):
+    h = world.http.get("/health").headers
+    assert h["cache-control"] == "no-store" and "frame-ancestors 'none'" in h["content-security-policy"]
+
+
+def test_the_api_describes_itself_to_nobody(world):
+    assert [world.http.get(p).status_code for p in ("/docs", "/redoc", "/openapi.json")] == [404] * 3
+
+
+def test_backups_are_whole_private_and_few(world):
+    from server.backup import backup
+    push(world.user("ann"), item("t1", 1000, "keep me"))
+    for i in range(16):
+        last = backup(str(world.path), now=dt.datetime(2026, 12, 1 + i))
+    kept = sorted(last.parent.iterdir())
+    assert len(kept) == 14 and last == kept[-1] and last.stat().st_mode & 0o077 == 0
+    import sqlite3
+    assert sqlite3.connect(last).execute("SELECT body FROM items").fetchone()[0] == "keep me"
+
+
+def test_the_numbers_for_the_dashboard(world):
+    a, b = world.user("ann"), world.user("bob")
+    g = a.post("/groups", json={"name": "Secret Study"}).json()
+    b.post("/groups/join", json={"invite": g["invite"]})
+    a.put("/totals", json={"totals": [{"day": MONDAY, "minutes": 60, "tasks": 2}]})
+    a.get(f"/groups/{g['id']}/board", params={"week": MONDAY})
+    a.get("/wp-admin/setup.php")
+    text = world.app.state.metrics.text()
+    lines = text.splitlines()
+    for line in ("day_users 2", "day_groups_shared 1", "day_minutes_7d 60",
+                 'day_requests_total{route="/groups/{tid}/board",method="GET",status="200"} 1',
+                 'day_requests_total{route="other",method="any",status="404"} 1'):
+        assert line in lines, line
+    for private in ("ann", "Secret", g["id"], g["invite"], "wp-admin", a.get("/me").json()["id"]):
+        assert private not in text
+
+
+def test_the_numbers_have_a_port_of_their_own(world):
+    import urllib.request
+    assert world.http.get("/metrics").status_code == 404          # not on the public one
+    server = world.app.state.metrics.serve(0)
+    url = f"http://127.0.0.1:{server.server_address[1]}"
+    assert b"day_users 0" in urllib.request.urlopen(f"{url}/metrics").read()
+    server.shutdown()

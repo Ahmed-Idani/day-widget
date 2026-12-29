@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# Runs Day's environments. Lives on the server in ~/day, next to compose.yml.
+#
+#   day status                    what runs, and which version
+#   day build VERSION             build ~/day/src and put it on testing
+#   day promote staging           what is on testing goes to staging
+#   day promote production        what is on staging goes to production
+#   day domain example.com        serve day-api[-testing|-staging].example.com
+#   day google                    set the Google client id and secret
+#   day backup                    back up production now (also runs every night)
+#   day logs testing
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+STAGES=(testing staging production)
+CADDY="${CADDY:-leads-caddy-1}"             # the web server that owns ports 80 and 443
+CADDYFILE="${CADDYFILE:-$HOME/leads/Caddyfile}"
+
+fail() { echo "error: $*" >&2; exit 1; }
+stage() { [[ " ${STAGES[*]} " == *" ${1:-} "* ]] || fail "which one: ${STAGES[*]}"; }
+host() { if [[ "$1" == production ]]; then echo "day-api.$2"; else echo "day-api-$1.$2"; fi; }
+compose() { local s="$1"; shift; sudo STAGE="$s" docker compose -p "day-$s" -f compose.yml "$@"; }
+
+put() {                                      # put KEY VALUE FILE, without showing the value
+  local tmp; tmp="$(mktemp)"
+  { grep -v "^$1=" "$3" || true; printf '%s=%s\n' "$1" "$2"; } > "$tmp"
+  cat "$tmp" > "$3"; rm -f "$tmp"
+}
+
+prepare() {
+  local s="$1" f="env/$1.env"
+  mkdir -p -m 700 env
+  if [[ ! -f "$f" ]]; then
+    (umask 077; {
+      echo "DAY_ENV=$s"; echo "DAY_DB=/data/day.db"; echo "DAY_URL=https://not-set.invalid"
+      echo "DAY_SECRET=$(openssl rand -hex 32)"
+      echo "GOOGLE_CLIENT_ID="; echo "GOOGLE_CLIENT_SECRET="
+      if [[ "$s" == testing ]]; then echo "DAY_DEV_KEY=$(openssl rand -hex 24)"; fi
+    } > "$f")
+  fi
+  sudo docker network inspect "day-$s" >/dev/null 2>&1 || sudo docker network create "day-$s" >/dev/null
+  sudo docker network connect "day-$s" "$CADDY" 2>/dev/null || true       # already connected
+}
+
+up() {
+  compose "$1" up -d --wait --wait-timeout 60 2>&1 | tail -1 || true
+  health "$1" || fail "$1 is not healthy: day logs $1"
+}
+health() {
+  compose "$1" exec -T api python -c \
+    "import urllib.request as u; print(u.urlopen('http://127.0.0.1:8000/health', timeout=4).read().decode())"
+}
+
+release() {                                  # release STAGE IMAGE: with a way back
+  local s="$1"
+  prepare "$s"
+  if sudo docker image inspect "day-server:$s" >/dev/null 2>&1; then
+    sudo docker tag "day-server:$s" "day-server:$s-before"
+    if [[ "$s" == production ]]; then compose "$s" exec -T api python -m server.backup || true; fi
+  fi
+  sudo docker tag "$2" "day-server:$s"
+  if ! (up "$s"); then
+    sudo docker image inspect "day-server:$s-before" >/dev/null 2>&1 || fail "$s did not start"
+    echo "going back to the version before" >&2
+    sudo docker tag "day-server:$s-before" "day-server:$s"
+    up "$s"
+    exit 1
+  fi
+}
+
+case "${1:-}" in
+  status)
+    for s in "${STAGES[@]}"; do printf '%-11s' "$s"; health "$s" 2>/dev/null || echo "not running"; done
+    sudo docker stats --no-stream --format '{{.Name}}  {{.MemUsage}}  {{.CPUPerc}}' | grep '^day-' || true ;;
+  build)
+    [[ "${2:-}" =~ ^[A-Za-z0-9._-]{1,40}$ ]] || fail "day build VERSION"
+    sudo docker build -q --pull -f src/server/Dockerfile -t "day-server:build" src >/dev/null
+    printf 'FROM day-server:build\nENV DAY_VERSION=%s\n' "$2" | sudo docker build -q -t "day-server:$2" - >/dev/null
+    release testing "day-server:$2" ;;
+  promote)
+    case "${2:-}" in
+      staging) release staging day-server:testing ;;
+      production) release production day-server:staging ;;
+      *) fail "day promote staging|production" ;;
+    esac ;;
+  domain)
+    [[ "${2:-}" =~ ^[a-z0-9.-]+\.[a-z]{2,}$ ]] || fail "day domain example.com"
+    only=("${@:3}"); [[ ${#only[@]} -gt 0 ]] || only=("${STAGES[@]}")
+    me="$(curl -4fsS https://api.ipify.org)"
+    for s in "${only[@]}"; do                # asking for a certificate too early gets us blocked
+      stage "$s"; h="$(host "$s" "$2")"
+      getent ahostsv4 "$h" | grep -q "^$me " || fail "$h does not point to $me yet. Wait for DNS, then run this again."
+    done
+    cp "$CADDYFILE" "$CADDYFILE.before-day-$(date +%Y%m%d%H%M%S)"
+    new="$(mktemp)"; cp "$CADDYFILE" "$new"
+    for s in "${only[@]}"; do
+      h="$(host "$s" "$2")"
+      sed -i "/^# day-$s {{{/,/^# }}} day-$s/d" "$new"
+      cat >> "$new" <<SITE
+# day-$s {{{
+$h {
+	request_body {
+		max_size 1MB
+	}
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+	}
+	reverse_proxy day-$s:8000
+}
+# }}} day-$s
+SITE
+    done
+    sudo docker cp -q "$new" "$CADDY:/tmp/Caddyfile.new"
+    sudo docker exec "$CADDY" caddy validate --adapter caddyfile --config /tmp/Caddyfile.new >/dev/null 2>&1 \
+      || fail "the new web server settings are not valid, nothing was changed"
+    cat "$new" > "$CADDYFILE"; rm -f "$new"  # same inode: the container has this file mounted
+    sudo docker exec "$CADDY" caddy reload --adapter caddyfile --config /etc/caddy/Caddyfile >/dev/null 2>&1
+    for s in "${only[@]}"; do
+      put DAY_URL "https://$(host "$s" "$2")" "env/$s.env"; up "$s" >/dev/null; echo "https://$(host "$s" "$2")"
+    done ;;
+  google)
+    read -rp "Client id: " id; read -rsp "Client secret (not shown): " secret; echo
+    [[ "$id" == *.apps.googleusercontent.com && -n "$secret" ]] || fail "that is not a Google client id"
+    for s in "${STAGES[@]}"; do
+      put GOOGLE_CLIENT_ID "$id" "env/$s.env"; put GOOGLE_CLIENT_SECRET "$secret" "env/$s.env"; up "$s"
+    done ;;
+  backup) compose production exec -T api python -m server.backup ;;
+  logs) stage "${2:-}"; compose "$2" logs --tail 100 api ;;
+  *) sed -n '2,13p' "$0" ;;
+esac
