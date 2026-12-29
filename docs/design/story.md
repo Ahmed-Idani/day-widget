@@ -6,7 +6,7 @@ You walk only while you focus. One hour of focus is one hour of road. 20 places,
 
 **The world.** Nobody remembers its name. Once it was green. Tall lamps stood in a ring, and a giant worm followed their light, round and round. Its tunnels carried water everywhere. Then the lamps went out. The worm lost its way, and the land dried. Today people only know the sand, and they fear the worm. You see one last light, far in the east.
 
-**Who walks.** You, with a lamp. One pack animal. Later a small machine (place 4) and an old woman (place 13).
+**Who walks.** You, in a long cloak and a mask, with a lamp. Two friends. A sled with a sail that floats over the sand. Later a small machine (place 4) and an old woman (place 13). There are no animals from Earth. The only animal is the worm.
 
 **Daily goal.** You walked far enough for the worm to see your lamp. It rises. In the first places it stays far away. Later it comes close.
 
