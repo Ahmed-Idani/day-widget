@@ -2,6 +2,7 @@
 import contextlib
 import os
 import sqlite3
+import threading
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -60,13 +61,37 @@ def prepare(path):
     con.close()
 
 
+class Busy(Exception):
+    pass
+
+
+# The server is one process, so its threads can queue here. Left to SQLite, whoever
+# waits asks again now and then, and under load some wait for seconds.
+_turn = threading.Lock()
+
+
 @contextlib.contextmanager
 def writing(con):
     """One writer at a time; everything inside happens, or nothing."""
-    con.execute("BEGIN IMMEDIATE")
+    if not _turn.acquire(timeout=10):
+        raise Busy
     try:
-        yield con
-    except BaseException:
-        con.execute("ROLLBACK")
-        raise
-    con.execute("COMMIT")
+        try:
+            con.execute("BEGIN IMMEDIATE")
+        except sqlite3.OperationalError as e:           # another process, for more than 10 s
+            raise Busy from e
+        try:
+            yield con
+        except BaseException:
+            con.execute("ROLLBACK")
+            raise
+        con.execute("COMMIT")
+    finally:
+        _turn.release()
+
+
+def forget_old_pages(con):
+    """Clear the write-ahead log, which still holds what was just deleted. If a reader
+    is in the way it is cleared a little later, when the last connection closes."""
+    con.execute("PRAGMA busy_timeout = 500")
+    con.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()

@@ -37,7 +37,7 @@ server technically could.</li>
 and for nothing else.</p>
 <h2>How to get rid of it</h2>
 <p>"Delete account" on the GROUPS page removes everything at once. Backups are made every night and
-only the last 14 are kept, so it is gone from there about two weeks later. You can also ask for a
+kept for 14 days, so it is gone from there about two weeks later. You can also ask for a
 copy of what is stored.</p>
 <h2>Who runs this</h2>
 <p>Ahmed Idani, who makes Day. Questions: open an issue on

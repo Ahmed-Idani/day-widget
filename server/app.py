@@ -7,10 +7,15 @@ Who sees what:
 Settings come from the environment (server/deploy/): DAY_ENV, DAY_DB, DAY_URL,
 DAY_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, DAY_DEV_KEY (testing only).
 """
+import asyncio
 import base64
+import collections
+import contextlib
 import datetime as dt
 import hashlib
 import hmac
+import ipaddress
+import json
 import os
 import re
 import secrets
@@ -18,17 +23,24 @@ import threading
 import time
 import unicodedata
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.requests import ClientDisconnect
 
 from server import db, google, pages
 from server.metrics import Metrics
 
 SESSION_DAYS = 90
 LOGIN_SECS, CODE_SECS = 600, 60
-MAX_BODY = 1024 * 1024
+MAX_BODY = 1024 * 1024                 # only for /sync, only with a session
+SMALL_BODY = 16 * 1024                 # plenty for everything else
+BODY_SECS = 20                         # a body that takes longer is dropped
+PAGE_BYTES = 1024 * 1024               # the app reads answers of up to 4 MB
+GOOGLE_AT_ONCE = 8                     # sign-ins waiting for Google, of 40 threads
 MAX_DAY_MINUTES = 16 * 60              # nobody works longer: a typing mistake, or cheating
+METHODS = ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
 KINDS = ("task", "entry", "estimate")
 PAGE = 500
 PLANS = {
@@ -45,27 +57,53 @@ def sha(text):
 def clean_name(text, longest=24):
     """A nickname or group name: visible letters only, or 422."""
     text = " ".join(unicodedata.normalize("NFKC", text).split())
-    if not 2 <= len(text) <= longest or not re.fullmatch(r"[\w .'\-!&+]+", text):
+    if not 2 <= len(text) <= longest or not re.fullmatch(r"[\w .'\-!&+]+", text) \
+            or re.search("[\u115f\u1160\u3164\uffa0]", text):       # "letters" that draw nothing
         raise HTTPException(422, f"Use 2 to {longest} letters, digits or spaces.")
     return text
+
+
+# Letters that look like another one: Cyrillic, Greek, then the ones people mix up in Latin.
+ALIKE = str.maketrans("авезкмнорстухѕј" "αβεκνορτυχ" "iіι1ı0", "abe3kmhopctyxsj" "abeknoptyx" "lllllo")
+
+
+def looks(name):
+    """The same text for names that look the same: "Bob", "b0b", and "Bоb" with a Russian о."""
+    plain = unicodedata.normalize("NFKD", name.casefold()).translate(ALIKE)
+    return "".join(ch for ch in plain if ch.isalnum()) or name
+
+
+def network(host):
+    """Whom a limit is for. Anybody can have 2^64 IPv6 addresses, but only a few networks."""
+    try:
+        addr = ipaddress.ip_address(host)
+    except ValueError:
+        return host[:64]
+    if addr.version == 4 or addr.ipv4_mapped:
+        return str(getattr(addr, "ipv4_mapped", None) or addr)
+    return str(ipaddress.ip_network((addr, 64), strict=False))
 
 
 class Limiter:
     """At most `n` calls a minute per key, in memory (the server is one process)."""
 
     def __init__(self):
-        self.lock, self.hits = threading.Lock(), {}
+        self.lock, self.hits, self.swept = threading.Lock(), {}, 0.0
 
-    def check(self, key, n):
+    def full(self, key, n):
         now = time.monotonic()
         with self.lock:
-            if len(self.hits) > 50_000:
-                self.hits = {k: v for k, v in self.hits.items() if now - v[0] < 60}
+            # not on every call: going through them all is what an attacker would like
+            if len(self.hits) > 50_000 and now - self.swept > 20:
+                self.hits, self.swept = {k: v for k, v in self.hits.items() if now - v[0] < 60}, now
             start, count = self.hits.get(key, (now, 0))
             if now - start >= 60:
                 start, count = now, 0
             self.hits[key] = (start, count + 1)
-        if count >= n:
+        return count >= n
+
+    def check(self, key, n):
+        if self.full(key, n):
             raise HTTPException(429, "Too many requests. Wait a minute.", {"Retry-After": "60"})
 
 
@@ -109,7 +147,7 @@ class Change(Strict):
 
 
 class SyncIn(Strict):
-    since: int = Field(ge=0)
+    since: int = Field(ge=0, lt=2 ** 63)                     # what SQLite can hold
     changes: list[Change] = Field(max_length=PAGE)
 
 
@@ -128,6 +166,8 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
     app = FastAPI(title="Day", docs_url=None, redoc_url=None, openapi_url=None)
     limiter = app.state.limiter = Limiter()
     metrics = app.state.metrics = Metrics(path, clock)
+    big = collections.Counter()                         # user -> large bodies on their way in
+    asking, exporting = threading.BoundedSemaphore(GOOGLE_AT_ONCE), threading.BoundedSemaphore(2)
     if env.get("DAY_METRICS_PORT"):
         metrics.serve(int(env["DAY_METRICS_PORT"]))
 
@@ -144,14 +184,40 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
             return response
         finally:
             route = getattr(request.scope.get("route"), "path", "other")
-            metrics.seen(route, request.method if route != "other" else "any", status,
+            # the sender can make up methods, and each one would stay in memory for ever
+            method = request.method if request.method in METHODS else "other"
+            metrics.seen(route, method if route != "other" else "any", status,
                          time.perf_counter() - began)
 
     async def answer(request, call_next):
+        if limiter.full(f"all {ip(request)}", 1200):
+            return JSONResponse({"detail": "Too many requests. Wait a minute."}, 429, {"Retry-After": "60"})
         length = request.headers.get("content-length", "0")
         if "transfer-encoding" in request.headers or not length.isdigit() \
-                or int(length) > MAX_BODY:
+                or int(length) > (MAX_BODY if request.url.path == "/sync" else SMALL_BODY):
             return JSONResponse({"detail": "Too large."}, 413)
+        # Bodies wait in memory until they are complete. Strangers get little of it, and
+        # one person can't take it all.
+        who = None
+        if int(length) > SMALL_BODY:
+            who = await run_in_threadpool(who_is, request)
+            if who is None:
+                return JSONResponse({"detail": "Sign in first."}, 401)
+            if big[who] >= 2 or sum(big.values()) >= 40:
+                return JSONResponse({"detail": "The server is busy. Try again."}, 503, {"Retry-After": "5"})
+            big[who] += 1
+        try:
+            async with asyncio.timeout(BODY_SECS):
+                await request.body()
+        except TimeoutError:
+            return JSONResponse({"detail": "That took too long."}, 408, {"Connection": "close"})
+        except ClientDisconnect:
+            return Response(status_code=400)
+        finally:
+            if who is not None:
+                big[who] -= 1
+                if not big[who]:
+                    del big[who]
         response = await call_next(request)
         response.headers.update({
             "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
@@ -159,6 +225,10 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
             "Content-Security-Policy": pages.POLICY if request.url.path in ("/", "/privacy")
             else "default-src 'none'; frame-ancestors 'none'"})
         return response
+
+    @app.exception_handler(db.Busy)
+    def busy(_request, _exc):
+        return JSONResponse({"detail": "The server is busy. Try again."}, 503, {"Retry-After": "5"})
 
     def con():
         c = db.connect(path)
@@ -168,21 +238,42 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
             c.close()
 
     def ip(request: Request):
-        return request.client.host if request.client else "?"
+        return network(request.client.host) if request.client else "?"
+
+    def bearer(authorization):
+        kind, _, token = authorization.partition(" ")
+        return sha(token) if kind.lower() == "bearer" and token else None
+
+    def who_is(request):
+        """The id of who sends this, or None. Before the body is read."""
+        with contextlib.closing(db.connect(path)) as c:
+            row = c.execute("SELECT user FROM sessions WHERE token = ? AND used >= ?", (
+                bearer(request.headers.get("authorization", "")), now() - SESSION_DAYS * 86400)).fetchone()
+        return row and row["user"]
 
     def me(request: Request, authorization: str = Header(""), c=Depends(con)):
-        kind, _, token = authorization.partition(" ")
-        if kind.lower() != "bearer" or not token:
+        token = bearer(authorization)
+        if token is None:
             raise HTTPException(401, "Sign in first.")
         row = c.execute("SELECT u.*, s.used, s.token FROM sessions s JOIN users u ON u.id = s.user "
-                        "WHERE s.token = ?", (sha(token),)).fetchone()
+                        "WHERE s.token = ?", (token,)).fetchone()
         if row is None or row["used"] < now() - SESSION_DAYS * 86400:
             limiter.check(f"bad {ip(request)}", 30)
             raise HTTPException(401, "Sign in again.")
         limiter.check(f"user {row['id']}", 120)
         if row["used"] < now() - 3600:
-            c.execute("UPDATE sessions SET used = ? WHERE token = ?", (now(), row["token"]))
+            with db.writing(c):
+                c.execute("UPDATE sessions SET used = ? WHERE token = ?", (now(), row["token"]))
         return row
+
+    @contextlib.contextmanager
+    def acting(c, user):
+        """Write something as `user`, unless the session ended since the request came in:
+        the account may be deleted, or signed out everywhere, at this very moment."""
+        with db.writing(c):
+            if c.execute("SELECT 1 FROM sessions WHERE token = ?", (user["token"],)).fetchone() is None:
+                raise HTTPException(401, "Sign in again.")
+            yield
 
     def open_session(c, user):
         token = secrets.token_urlsafe(32)
@@ -243,6 +334,8 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
         if login is None or login["created"] < now() - LOGIN_SECS \
                 or not hmac.compare_digest(cookie.encode(), state.encode()):
             return HTMLResponse("<p>This sign-in has expired. Start again from Day.</p>", 400)
+        if not asking.acquire(blocking=False):          # Google is slow: keep threads for the others
+            return HTMLResponse("<p>Too many people are signing in. Try again from Day.</p>", 503)
         try:
             if not code:
                 raise google.SignInError("cancelled")
@@ -250,6 +343,8 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
                                      login["nonce"], clock())
         except google.SignInError:
             return HTMLResponse("<p>Signing in did not work. Start again from Day.</p>", 400)
+        finally:
+            asking.release()
         once = secrets.token_urlsafe(32)
         with db.writing(c):
             c.execute("DELETE FROM codes WHERE created < ?", (now() - CODE_SECS,))
@@ -263,16 +358,18 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
     @app.post("/auth/token")
     def auth_token(request: Request, body: TokenIn, c=Depends(con)):
         limiter.check(f"auth {ip(request)}", 20)
+        digest = hashlib.sha256(body.verifier.encode()).digest()
+        challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
+        token = None
         with db.writing(c):                             # used once, right or wrong
             row = c.execute("DELETE FROM codes WHERE code = ? RETURNING *",
                             (sha(body.code),)).fetchone()
-        digest = hashlib.sha256(body.verifier.encode()).digest()
-        challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
-        if row is None or row["created"] < now() - CODE_SECS \
-                or not hmac.compare_digest(challenge, row["challenge"]):
+            if row and row["created"] >= now() - CODE_SECS \
+                    and hmac.compare_digest(challenge, row["challenge"]):
+                token = open_session(c, row["user"])
+        if token is None:
             raise HTTPException(400, "This code is not valid (any more).")
-        with db.writing(c):
-            return {"token": open_session(c, row["user"])}
+        return {"token": token}
 
     if dev_key:                                         # only ever in the testing environment
         @app.post("/dev/login/{name}")
@@ -285,10 +382,11 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
 
     @app.post("/auth/logout")
     def logout(everywhere: bool = False, user=Depends(me), c=Depends(con)):
-        if everywhere:
-            c.execute("DELETE FROM sessions WHERE user = ?", (user["id"],))
-        else:
-            c.execute("DELETE FROM sessions WHERE token = ?", (user["token"],))
+        with db.writing(c):
+            if everywhere:
+                c.execute("DELETE FROM sessions WHERE user = ?", (user["id"],))
+            else:
+                c.execute("DELETE FROM sessions WHERE token = ?", (user["token"],))
         return {"ok": True}
 
     # ── the account ──
@@ -300,12 +398,25 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
     @app.patch("/me")
     def rename(body: MeIn, user=Depends(me), c=Depends(con)):
         name = clean_name(body.nickname)
-        c.execute("UPDATE users SET nickname = ? WHERE id = ?", (name, user["id"]))
+        with acting(c, user):
+            no_twin(name, c.execute(
+                "SELECT DISTINCT u.id, u.nickname FROM members mine JOIN members m ON m.team = mine.team "
+                "JOIN users u ON u.id = m.user WHERE mine.user = ?", (user["id"],)), user)
+            c.execute("UPDATE users SET nickname = ? WHERE id = ?", (name, user["id"]))
         return {"nickname": name}
 
     @app.get("/me/export")
     def export(user=Depends(me), c=Depends(con)):
         """Everything the server knows about you."""
+        limiter.check(f"export {user['id']}", 5)
+        if not exporting.acquire(blocking=False):       # each can take many times 5 MB of memory
+            raise HTTPException(503, "The server is busy. Try again.", {"Retry-After": "5"})
+        try:
+            return Response(json.dumps(everything(user, c), ensure_ascii=False), media_type="application/json")
+        finally:
+            exporting.release()
+
+    def everything(user, c):
         def all_of(sql):
             return [dict(r) for r in c.execute(sql, (user["id"],))]
         return {"nickname": user["nickname"], "plan": user["plan"], "created": user["created"],
@@ -317,13 +428,19 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
     @app.delete("/me")
     def delete_me(user=Depends(me), c=Depends(con)):
         """The account and all it has. A group you own goes to its oldest other member."""
-        with db.writing(c):
+        with acting(c, user):
             for t in c.execute("SELECT id FROM teams WHERE owner = ?", (user["id"],)).fetchall():
                 leave(c, t["id"], user["id"])
             c.execute("DELETE FROM users WHERE id = ?", (user["id"],))
+        db.forget_old_pages(c)
         return {"ok": True}
 
     # ── groups ──
+    def no_twin(name, people, user):
+        """In a group, nobody can pass for somebody else."""
+        if any(looks(p["nickname"]) == looks(name) for p in people if p["id"] != user["id"]):
+            raise HTTPException(409, "Somebody in the group has a nickname like this. Pick another one.")
+
     def new_invite():
         return "".join(secrets.choice(INVITE_LETTERS) for _ in range(10))
 
@@ -369,7 +486,7 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
     @app.post("/groups")
     def create_group(body: TeamIn, user=Depends(me), c=Depends(con)):
         name, tid = clean_name(body.name, 40), secrets.token_hex(8)
-        with db.writing(c):
+        with acting(c, user):
             room_for_group(c, user)
             c.execute("INSERT INTO teams VALUES (?, ?, ?, ?, ?, ?)",
                       (tid, name, new_invite(), user["id"], body.goal, now()))
@@ -381,41 +498,47 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
         limiter.check(f"join {user['id']}", 10)         # guessing codes is hopeless, and slow
         limiter.check(f"join {ip(request)}", 30)
         invite = re.sub(r"[\s-]", "", body.invite).upper()
-        with db.writing(c):
+        with acting(c, user):
             team = c.execute("SELECT * FROM teams WHERE invite = ?", (invite,)).fetchone()
             if team is None:
                 raise HTTPException(404, "No group has this code.")
-            here = [r["user"] for r in c.execute("SELECT user FROM members WHERE team = ?",
-                                                 (team["id"],))]
-            if user["id"] not in here:
+            here = c.execute("SELECT u.id, u.nickname FROM members m JOIN users u ON u.id = m.user "
+                             "WHERE m.team = ?", (team["id"],)).fetchall()
+            if user["id"] not in [p["id"] for p in here]:
                 room_for_group(c, user)
                 plan = c.execute("SELECT plan FROM users WHERE id = ?", (team["owner"],)).fetchone()
                 if len(here) >= PLANS[plan["plan"]]["members"]:
                     raise HTTPException(402, "This group is full.")
+                no_twin(user["nickname"], here, user)
                 c.execute("INSERT INTO members VALUES (?, ?, ?)", (team["id"], user["id"], now()))
         return show(team, user)
 
     @app.patch("/groups/{tid}")
     def change_group(tid: str, body: TeamIn, user=Depends(me), c=Depends(con)):
-        owned(c, tid, user)
-        c.execute("UPDATE teams SET name = ?, goal = ? WHERE id = ?",
-                  (clean_name(body.name, 40), body.goal, tid))
+        name = clean_name(body.name, 40)
+        with acting(c, user):
+            owned(c, tid, user)
+            c.execute("UPDATE teams SET name = ?, goal = ? WHERE id = ?", (name, body.goal, tid))
         return show(team_of(c, tid, user), user)
 
     @app.post("/groups/{tid}/invite")
     def renew_invite(tid: str, user=Depends(me), c=Depends(con)):
         """A new code; the old one stops working."""
-        owned(c, tid, user)
-        c.execute("UPDATE teams SET invite = ? WHERE id = ?", (new_invite(), tid))
+        with acting(c, user):
+            owned(c, tid, user)
+            c.execute("UPDATE teams SET invite = ? WHERE id = ?", (new_invite(), tid))
         return show(team_of(c, tid, user), user)
 
     @app.delete("/groups/{tid}/members/{uid}")
     def remove_member(tid: str, uid: str, user=Depends(me), c=Depends(con)):
-        """Leave (uid "me"), or, as the owner, remove somebody."""
+        """Leave (uid "me"), or, as the owner, remove somebody. Who is removed knows the
+        invite code, so the group gets a new one."""
         uid = user["id"] if uid == "me" else uid
-        (team_of if uid == user["id"] else owned)(c, tid, user)
-        with db.writing(c):
+        with acting(c, user):
+            (team_of if uid == user["id"] else owned)(c, tid, user)
             leave(c, tid, uid)
+            if uid != user["id"]:
+                c.execute("UPDATE teams SET invite = ? WHERE id = ?", (new_invite(), tid))
         return {"ok": True}
 
     @app.get("/groups/{tid}/board")
@@ -450,7 +573,7 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
                 raise HTTPException(422, "Not a day.") from None
             if not -1 <= ago <= 8:
                 raise HTTPException(422, "Only the last week can change.")
-        with db.writing(c):
+        with acting(c, user):
             c.executemany("INSERT INTO totals VALUES (?, ?, ?, ?) ON CONFLICT (user, day) "
                           "DO UPDATE SET minutes = excluded.minutes, tasks = excluded.tasks",
                           [(user["id"], t.day, min(t.minutes, MAX_DAY_MINUTES), t.tasks)
@@ -464,31 +587,40 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
 
         Go on with the returned cursor while `more` is true.
         """
-        uid, soon = user["id"], (now() + 300) * 1000
-        with db.writing(c):
-            seq = c.execute("SELECT seq FROM users WHERE id = ?", (uid,)).fetchone()["seq"]
-            for ch in body.changes:
-                changed = min(ch.changed, soon)         # a clock far ahead must not win for ever
-                old = c.execute("SELECT changed FROM items WHERE user = ? AND kind = ? AND id = ?",
-                                (uid, ch.kind, ch.id)).fetchone()
-                if old and old["changed"] >= changed:
-                    continue
-                seq += 1
-                c.execute("INSERT INTO items VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT "
-                          "(user, kind, id) DO UPDATE SET seq = excluded.seq, "
-                          "changed = excluded.changed, body = excluded.body",
-                          (uid, ch.kind, ch.id, seq, changed, ch.body))
-            c.execute("UPDATE users SET seq = ? WHERE id = ?", (seq, uid))
-            if body.changes:
-                used = c.execute("SELECT coalesce(sum(length(CAST(coalesce(body, '') AS BLOB)) "
-                                 "+ 100), 0) FROM items WHERE user = ?", (uid,)).fetchone()[0]
-                if used > PLANS[user["plan"]]["bytes"]:
-                    raise HTTPException(402, "Your sync space is full.")    # nothing is kept
-            rows = c.execute("SELECT seq, kind, id, changed, body FROM items WHERE user = ? "
-                             "AND seq > ? ORDER BY seq LIMIT ?", (uid, body.since, PAGE + 1)).fetchall()
-        more, rows = len(rows) > PAGE, rows[:PAGE]
-        return {"cursor": rows[-1]["seq"] if rows else max(body.since, 0), "more": more,
+        uid = user["id"]
+        if body.changes:                                # only asking needs no turn to write
+            with acting(c, user):
+                store(c, user, body.changes)
+        rows, size, more = [], 0, False
+        for r in c.execute("SELECT seq, kind, id, changed, body FROM items WHERE user = ? "
+                           "AND seq > ? ORDER BY seq LIMIT ?", (uid, body.since, PAGE + 1)):
+            size += len((r["body"] or "").encode()) + 100
+            if len(rows) == PAGE or (rows and size > PAGE_BYTES):
+                more = True
+                break
+            rows.append(r)
+        return {"cursor": rows[-1]["seq"] if rows else body.since, "more": more,
                 "changes": [{k: r[k] for k in ("kind", "id", "changed", "body")} for r in rows]}
+
+    def store(c, user, changes):
+        uid, soon = user["id"], (now() + 300) * 1000
+        seq = c.execute("SELECT seq FROM users WHERE id = ?", (uid,)).fetchone()["seq"]
+        for ch in changes:
+            changed = min(ch.changed, soon)             # a clock far ahead must not win for ever
+            old = c.execute("SELECT changed FROM items WHERE user = ? AND kind = ? AND id = ?",
+                            (uid, ch.kind, ch.id)).fetchone()
+            if old and old["changed"] >= changed:
+                continue
+            seq += 1
+            c.execute("INSERT INTO items VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT "
+                      "(user, kind, id) DO UPDATE SET seq = excluded.seq, "
+                      "changed = excluded.changed, body = excluded.body",
+                      (uid, ch.kind, ch.id, seq, changed, ch.body))
+        c.execute("UPDATE users SET seq = ? WHERE id = ?", (seq, uid))
+        used = c.execute("SELECT coalesce(sum(length(CAST(coalesce(body, '') AS BLOB)) "
+                         "+ 100), 0) FROM items WHERE user = ?", (uid,)).fetchone()[0]
+        if used > PLANS[user["plan"]]["bytes"]:
+            raise HTTPException(402, "Your sync space is full.")            # nothing is kept
 
     @app.exception_handler(404)
     def missing(_request, exc):
