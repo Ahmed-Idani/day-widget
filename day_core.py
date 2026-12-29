@@ -9,7 +9,8 @@ The file format is a single JSON document:
       "pos": [x, y],
       "settings": {"theme": "desert", "tz": "", "anim": true, "size": "m", "pixel": 3,
                    "updates": true},
-      "last_update_check": "2026-12-19T09:00:00+00:00"
+      "last_update_check": "2026-12-19T09:00:00+00:00",
+      "gone": ["a1b2c3d4"]
     }
 
 prio: 1 = high, 2 = medium, 3 = low.
@@ -18,6 +19,9 @@ moved: set on a past task once it has been carried over to a later day.
 was:   the id of the task a carried copy was made from.
 updates / last_update_check: whether to look for a new release once a day,
 and when that last happened (optional; see updates.py).
+gone:  ids of deleted tasks that the other computers don't know about yet. Only
+there once sync was turned on. A task that is missing without being in this
+list was lost, not deleted, and day/sync.py brings it back.
 """
 import datetime as dt
 import json
@@ -83,10 +87,12 @@ PRIORITIES = (1, 2, 3)
 STALE_AFTER = 3          # days of rolling over before a task asks to be done or dropped
 DEFAULT_PRIO = 2
 MAX_TITLE = 500
+MAX_GONE = 10_000
 
 
 def new_id():
-    return uuid.uuid4().hex[:8]
+    """Long enough that two computers never give two tasks the same id."""
+    return uuid.uuid4().hex[:16]
 
 
 def parse_task(text, default_prio=DEFAULT_PRIO):
@@ -169,12 +175,27 @@ class Store:
     def __init__(self, path, clock=None):
         self.path = path
         self._clock = clock
+        self.on_save = None              # called after each save
         self.data = {"days": {}, "pos": None, "settings": dict(DEFAULT_SETTINGS)}
         self.recovered_from = None       # path of a backup made from an unreadable file
         self._load()
 
     # ── file ──
+    def _make_private(self):
+        """Only the user may read their tasks. Day 0.3 and older left the file readable
+        by others; the folder is only touched when it is Day's own."""
+        folder = os.path.dirname(os.path.abspath(self.path))
+        for path, mode in ((self.path, 0o600), (folder, 0o700)):
+            if path == folder and os.path.basename(folder) != "day-widget":
+                continue
+            try:
+                if os.stat(path).st_mode & 0o077:
+                    os.chmod(path, mode)
+            except OSError:
+                pass                    # no file yet, or not ours to change
+
     def _load(self):
+        self._make_private()
         try:
             with open(self.path, encoding="utf-8") as f:
                 raw = json.load(f)
@@ -210,6 +231,9 @@ class Store:
         checked = clean_moment(raw.get("last_update_check"))
         if checked:
             self.data["last_update_check"] = checked
+        if isinstance(raw.get("gone"), list):
+            self.data["gone"] = [i for i in raw["gone"] if isinstance(i, str)
+                                 and 0 < len(i) <= 64][-MAX_GONE:]
 
     def _backup_broken(self):
         """Never silently overwrite a file we could not read: keep a copy."""
@@ -222,13 +246,20 @@ class Store:
 
     def save(self):
         folder = os.path.dirname(os.path.abspath(self.path))
-        os.makedirs(folder, exist_ok=True)
+        os.makedirs(folder, mode=0o700, exist_ok=True)
         tmp = self.path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
+        try:
+            os.remove(tmp)              # left by a crash, maybe readable by others
+        except OSError:
+            pass
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with open(fd, "w", encoding="utf-8") as f:
             json.dump(self.data, f, indent=1, ensure_ascii=False)
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, self.path)
+        if self.on_save:
+            self.on_save()
 
     # ── settings ──
     @property
@@ -350,6 +381,15 @@ class Store:
         self.ensure_today()
         return self.data["days"][self.key]
 
+    def roots(self):
+        """{task id: id of its first copy}. A task gets a new id each day it rolls over;
+        this keeps what belongs to it (its time) together."""
+        roots, days = {}, self.data["days"]
+        for day in sorted(days):
+            for t in days[day]:
+                roots[t["id"]] = roots.get(t.get("was"), t["id"])
+        return roots
+
     def ordered(self):
         """Today's tasks as shown: open first, then by priority, keeping manual order."""
         return sorted(self.tasks, key=lambda t: (t["done"], t["prio"]))
@@ -383,6 +423,15 @@ class Store:
             self.save()
         return t
 
+    def set_prio(self, tid, prio):
+        t = self.find(tid)
+        if not t or prio not in PRIORITIES or isinstance(prio, bool):
+            return None
+        if prio != t["prio"]:
+            t["prio"] = prio
+            self.save()
+        return t
+
     def cycle_prio(self, tid):
         t = self.find(tid)
         if t:
@@ -393,6 +442,8 @@ class Store:
     def delete(self, tid):
         t = self.find(tid)
         if t:
+            if "gone" in self.data and self.roots()[tid] == tid:    # no older copy is left
+                self.data["gone"].append(tid)
             self.tasks.remove(t)
             self.save()
         return t

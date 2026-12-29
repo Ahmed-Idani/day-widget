@@ -25,17 +25,21 @@ Python 3.10+ and **Qt** (PySide6), one UI on every OS. Everything except the UI 
 | `day/updates.py`, `day/platform.py` | Updating; per-OS paths and start-at-login | Standard library only. |
 | `day/qt/` | The UI: app, window, one module per page, widgets, the QPainter canvas | **The only place that imports PySide6.** Thin: turns view models into widgets. |
 | `MANIFEST.txt` | The files that make up an installed app | The installer and the updater both read it. |
-| `requirements.txt` | PySide6, pinned | Change only on purpose, in its own PR. |
-| `install.sh` | Linux installer: venv, app, launcher, autostart; `--uninstall`, `--purge` | Must pass `shellcheck`. Never run as root. |
+| `day/onlyone.py`, `day/preview.py` | One Day at a time on a data file; `day-widget --new` | Standard library only. |
+| `requirements.txt` | PySide6, pinned with checksums (how to regenerate: in the file) | Change only on purpose, in its own PR. |
+| `install.sh` | Linux installer: app, launcher, autostart; `--new` (venv, "Day (new)"), `--uninstall`, `--purge` | Must pass `shellcheck`. Never run as root. |
 | `site/` | Install page, built by `site/build.sh` | Nothing loaded from other sites. Commands must match the README (a test checks). |
+| `server/` | The optional server: sign-in, groups, sync, and how it is deployed | Own dependencies, never imported by the app. See `server/README.md`. |
 | `docs/` | `architecture.md` (contributors), `guide.md` (users), screenshots | Keep both up to date with what you change. |
 | `tests/` | Unit, scene contract, architecture, UI smoke, golden images | See "Run and test". |
 
 ## Run and test
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest pyflakes
+python3 -m venv .venv && .venv/bin/pip install --require-hashes -r requirements.txt
+.venv/bin/pip install pytest pyflakes                       # apart: requirements.txt has checksums
 .venv/bin/python day_widget.py                              # run from the clone
+.venv/bin/python -m day.qt.app                              # the Qt UI (today page so far)
 QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q     # everything, no screen needed
 .venv/bin/python -m pytest -q tests/test_core.py            # data model only, instant
 .venv/bin/python -m pyflakes day_widget.py day tests        # lint, as CI does
@@ -43,7 +47,7 @@ DAY_WIDGET_DATA=/tmp/x.json DAY_WIDGET_THEME=desert QT_QPA_PLATFORM=offscreen \
   .venv/bin/python day_widget.py --snapshot /tmp/x.png today          # render to PNG
 ```
 
-`--snapshot` views: `today`, `history`, `settings`. Env overrides (snapshots only): `DAY_WIDGET_THEME`, `DAY_WIDGET_SIZE=s|m|l`, `DAY_WIDGET_PIXEL=2|3|4`, `DAY_WIDGET_EVENT=worm|done`, `DAY_WIDGET_TODAY=YYYY-MM-DD`. **Look at the PNG** after any visual change; a passing test doesn't mean it looks right.
+`--snapshot` views: `today`, `history`, `settings`; the Qt UI (`python -m day.qt.app --snapshot`) has `today`, `time`, `groups`, `settings` and no `DAY_WIDGET_PIXEL`. Env overrides (snapshots only): `DAY_WIDGET_THEME`, `DAY_WIDGET_SIZE=s|m|l`, `DAY_WIDGET_PIXEL=2|3|4`, `DAY_WIDGET_EVENT=worm|done`, `DAY_WIDGET_TODAY=YYYY-MM-DD`. **Look at the PNG** after any visual change; a passing test doesn't mean it looks right.
 
 Golden images (`tests/golden/`) are compared on the reference system only: Ubuntu 24.04 with the PySide6 from `requirements.txt`. If your PR changes the look on purpose, regenerate them there with `DAY_WIDGET_UPDATE_GOLDEN=1` and show before/after.
 
@@ -56,7 +60,7 @@ Always set `DAY_WIDGET_DATA` to a temp file when experimenting: never touch the 
 3. **Never break existing data.** Old `data.json` files must keep loading. New fields are optional with defaults; `Store._load` cleans and validates whatever it reads. No migrations that drop information.
 4. **Visual changes:** put a before/after screenshot in the PR description (use `--snapshot`).
 5. **Dependencies.** At run time: Python 3.10+ and PySide6 (pinned in `requirements.txt`, installed into Day's own venv). Nothing else. A new runtime dependency needs a very good reason, explained in the PR. Tests may use pytest and pyflakes.
-6. **Stay small and calm, and private.** No accounts, no telemetry, no notification spam. The only network traffic is the update check (one request a day to GitHub, on by default, off in Settings) and the download when the user updates. Nothing about the user is ever sent: no ids, no data, only a generic `User-Agent: Day-widget/<version>`. Tests and `--snapshot` never touch the network.
+6. **Stay small and calm, and private.** The Qt UI has four pages with one main action each. A new page, button or setting has to replace something or earn its place. No telemetry, no notification spam, and Day is complete without an account. Without one, the only network traffic is the update check (one request a day to GitHub, on by default, off in Settings) and the download when the user updates, with nothing about the user in it: no ids, no data, only a generic `User-Agent: Day-widget/<version>`. Someone who signs in for groups sends their nickname, and minutes and finished tasks per day, never the name of a task. **Sync** (`day/sync.py`) does send tasks and time entries with their names, so it is a separate choice: off until the user turns it on after reading what is sent and that whoever runs the server can read it. A group never sees any of it. Sending anything more needs a new, clear choice by the user. Tests and `--snapshot` never touch the network.
 7. **Respect the architecture.** Dependencies point down (see `docs/architecture.md`; a test checks). Logic goes in the plain-Python layers, never in `day/qt/`. A PR that changes a layer or an interface updates `docs/architecture.md`.
 8. **Update the docs you affect.** A change users can see updates `docs/guide.md` (and the README if it's there). A change to how the code is organised updates this file or `docs/architecture.md`.
 9. **Say what you didn't test**, e.g. "not tried on a real desktop", "only Linux", "only X11". Honesty gets PRs merged faster.
@@ -71,10 +75,14 @@ Always set `DAY_WIDGET_DATA` to a temp file when experimenting: never touch the 
 ## Known pitfalls (learned the hard way)
 
 - **Don't show/hide widgets under the pointer on hover.** On X11 it loops enter/leave events and the cursor twitches. Change opacity instead (the × on a task row).
-- **Don't keep the window below others with a toolkit flag** (GTK's `keep_below`, Qt's `WindowStaysOnBottomHint`). GNOME's desktop-icons window then swallows every click. Lower the window when it loses focus instead.
+- **Don't keep the window below others with a toolkit flag** (GTK's `keep_below`, Qt's `WindowStaysOnBottomHint`) on Linux. GNOME's desktop-icons window then swallows every click. Lower the window when it loses focus instead. On Windows and macOS the Qt UI does use the flag (see `window_flags()` in `day/qt/window.py`); on Windows that is being tried on a real machine, on macOS not yet.
+- **A second window must be a dialog on X11** (`WA_X11NetWmWindowTypeDialog`). GNOME keeps a Tool window, which the widget is, in front of the program's normal windows, even after `lower()`.
+- **Qt counts a `Qt.Tool` window as no window** when deciding to quit: without `WA_QuitOnClose`, closing the widget (Alt+F4) leaves the program running unseen. A test checks it.
+- **Cairo and Qt round translucent colours differently** (cairo down, Qt to the nearest), so colours drawn both ways may differ by up to 2; coverage and alpha may not. `tests/test_qt_painter.py` allows exactly that. Keep Qt's antialiasing off.
 - **Linux + Wayland:** a window can't place itself there, so Day runs through XWayland (`QT_QPA_PLATFORM=xcb`) to remember where you put it. Keep it.
 - Anything that reads today's list goes through `Store.tasks` / `ensure_today()` so carry-over runs first (see PR #1).
 - `Store.set` checks types strictly: `True` is not `1`.
+- **Changing carry-over, ids, `was`, `moved` or deleting?** Sync reads all of them. Read the top of `day/sync.py`, then run the storm for a while: `PYTHONPATH=.:tests python tests/sync_world.py 0 100 300` (three computers, random changes, random time offline; it says which seed fails).
 - **Existing installs call `day_widget.py`** with the system Python. It must find Day's venv and restart itself in it, or every update to a new layout breaks people's widgets.
 
 ## Wanted

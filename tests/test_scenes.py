@@ -10,6 +10,7 @@ sys.path.insert(0, ROOT)
 import themes  # noqa: E402
 from look import look_from_settings  # noqa: E402
 from scenes import DRAW_CALLS, SCENES  # noqa: E402
+import desert  # noqa: E402
 import nightshift  # noqa: E402
 
 
@@ -136,24 +137,45 @@ def test_a_stopped_scene_wants_no_frames(name):
 
 @pytest.mark.parametrize("name", list(SCENES))
 def test_idle_frames_are_slow(name):
-    """Idle CPU stays near zero: no more than ~20 frames a second while nothing happens."""
+    """Idle CPU stays near zero: a few frames a second while nothing happens."""
     host = Host("desert")
     scene = SCENES[name](host)
     scene.start()
-    assert scene.interval() >= 50
+    assert scene.interval() >= 250
+
+
+@pytest.mark.parametrize("name", list(SCENES))
+def test_a_scene_nobody_looks_at_rests(name):
+    """Behind other windows the widget costs nothing: after a minute no timer runs."""
+    host = Host("desert")
+    scene = SCENES[name](host)
+    scene.progress = (1, 3)
+    scene.start()
+    host.t += 59
+    scene.tick()
+    assert scene.interval() is not None
+    host.t += 2
+    scene.tick()
+    assert scene.interval() is None
+    scene.noticed()                              # the pointer comes over the card
+    assert scene.interval() is not None
+    host.t += 61
+    scene.tick()
+    scene.task_done()                            # so does finishing a task
+    assert scene.interval() < 50
 
 
 def test_desert_frames_speed_up_for_the_worm_and_slow_down_after():
     host = Host("desert")
     scene = SCENES["desert"](host)
     scene.start()
-    assert scene.interval() == 50
+    assert scene.interval() == desert.IDLE_MS
     scene.task_done()
-    assert scene.interval() == 33
+    assert scene.interval() == desert.BUSY_MS
     for _ in range(30):
         host.t += 0.1
         assert scene.tick() is True              # the sand always drifts
-    assert scene.worm is None and scene.interval() == 50
+    assert scene.worm is None and scene.interval() == desert.IDLE_MS
 
 
 def test_robot_frames_speed_up_while_cheering_and_slow_down_after():

@@ -4,6 +4,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash
 #
 # Options (after `bash -s --` when piping):
+#   --new         also set up the new interface, as a second app "Day (new)"
 #   --uninstall   remove the app, keep your tasks
 #   --purge       remove the app and your tasks
 #   --no-start    install without launching it
@@ -12,6 +13,8 @@
 #   DAY_WIDGET_VERSION=v0.3.0   install that release
 #   DAY_WIDGET_BRANCH=main      install a branch (newest code, not a release)
 set -euo pipefail
+
+{ # bash reads up to the closing brace before it runs anything: half a download does nothing
 
 REPO="Ahmed-Idani/day-widget"
 BRANCH="${DAY_WIDGET_BRANCH:-}"
@@ -25,20 +28,30 @@ BIN="$HOME/.local/bin/day-widget"
 DESKTOP_FILE="$DATA_HOME/applications/$APP_ID.desktop"
 AUTOSTART_FILE="$CONFIG_HOME/autostart/$APP_ID.desktop"
 ICON_FILE="$DATA_HOME/icons/hicolor/scalable/apps/$APP_ID.svg"
+VENV="$DATA_HOME/day-widget/venv"                                 # only with --new
+NEW_DESKTOP_FILE="$DATA_HOME/applications/$APP_ID.New.desktop"    # only with --new
+LOCK_FILE="$HOME/.local/share/day-widget/data.json.lock"          # day/onlyone.py
 
 bold() { printf '\033[1m%s\033[0m\n' "$*"; }
 info() { printf '  \033[38;5;208m•\033[0m %s\n' "$*"; }
 fail() { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
+# Asks a running Day to close, and waits: the new interface still saves the
+# time it is tracking, which must not happen after its folder was removed.
 stop_running() {
-  pkill -f "$APP_DIR/day_widget.py" 2>/dev/null || true
+  pkill -f "$APP_DIR/day_widget.py" 2>/dev/null || return 0
+  for _ in $(seq 50); do
+    pgrep -f "$APP_DIR/day_widget.py" >/dev/null 2>&1 || return 0
+    sleep 0.1
+  done
+  pkill -KILL -f "$APP_DIR/day_widget.py" 2>/dev/null || true
 }
 
 uninstall() {
   bold "Removing Day widget"
   stop_running
-  rm -rf "$APP_DIR"
-  rm -f "$BIN" "$DESKTOP_FILE" "$AUTOSTART_FILE" "$ICON_FILE"
+  rm -rf "$APP_DIR" "$VENV"
+  rm -f "$BIN" "$DESKTOP_FILE" "$NEW_DESKTOP_FILE" "$AUTOSTART_FILE" "$ICON_FILE" "$LOCK_FILE"
   if [[ "${1:-}" == "purge" ]]; then
     rm -rf "$DATA_HOME/day-widget"
     info "Removed the app and your tasks."
@@ -49,18 +62,28 @@ uninstall() {
 }
 
 START=1
+NEW=0
 for arg in "$@"; do
   case "$arg" in
     --uninstall) uninstall ;;
     --purge) uninstall purge ;;
     --no-start) START=0 ;;
-    -h|--help) sed -n '2,15p' "$0" 2>/dev/null || true; exit 0 ;;
+    --new) NEW=1 ;;
+    -h|--help) sed -n '2,14p' "$0" 2>/dev/null || true; exit 0 ;;
     *) fail "unknown option: $arg" ;;
   esac
 done
 
 [[ "$(id -u)" -eq 0 ]] && fail "run this as your normal user, not with sudo (it asks for sudo only to install packages)."
 [[ "$(uname -s)" == "Linux" ]] || fail "Day is a Linux desktop widget."
+
+# Before anything is changed: Debian and Ubuntu ship Python without venv.
+if [[ "$NEW" -eq 1 ]] && ! python3 -c 'import ensurepip, venv' 2>/dev/null; then
+  if command -v apt-get >/dev/null; then
+    fail "the new interface needs python3-venv. Run: sudo apt install python3-venv   then run this again."
+  fi
+  fail "the new interface needs Python's venv and ensurepip modules. Install them, then run this again."
+fi
 
 bold "Installing Day widget"
 
@@ -132,12 +155,21 @@ else
   fi
   if [[ -n "$VERSION" ]]; then
     info "Downloading Day $VERSION"
-    URL="https://github.com/$REPO/archive/refs/tags/$VERSION.tar.gz"
+    # The very archive the release was tested with, and its checksum, as in updates.py.
+    NAME="day-widget-$VERSION.tar.gz"
+    URL="https://github.com/$REPO/releases/download/$VERSION"
+    for f in "$NAME" SHA256SUMS; do
+      curl -fsSL -o "$TMP/$f" "$URL/$f" || fail "could not download $URL/$f"
+    done
+    SUM="$(sha256sum "$TMP/$NAME" | cut -d' ' -f1)"
+    grep -qFx "$SUM  $NAME" "$TMP/SHA256SUMS" \
+      || fail "the download is damaged: its checksum is wrong. Nothing was changed. Try again."
+    tar -xzf "$TMP/$NAME" -C "$TMP" || fail "could not unpack $NAME"
   else
     info "Downloading $REPO@$BRANCH (a branch, not a release)"
     URL="https://github.com/$REPO/archive/refs/heads/$BRANCH.tar.gz"
+    curl -fsSL "$URL" | tar -xz -C "$TMP" || fail "could not download $URL"
   fi
-  curl -fsSL "$URL" | tar -xz -C "$TMP" || fail "could not download $URL"
   SRC="$(find "$TMP" -mindepth 1 -maxdepth 1 -type d | head -1)"
   [[ -f "$SRC/day_widget.py" ]] || fail "download looks wrong (no day_widget.py)."
 fi
@@ -191,14 +223,14 @@ EOF
 chmod 755 "$BIN"
 
 # ── 3. app menu entry + start at login ─────────────────────────────────
-write_desktop() {
+write_desktop() {   # FILE [NAME ARGUMENT]
   cat > "$1" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Day
+Name=${2:-Day}
 GenericName=Today's tasks
 Comment=A small widget for today's tasks, by priority
-Exec=$BIN
+Exec=$BIN${3:+ $3}
 Icon=$APP_ID
 Terminal=false
 Categories=Utility;
@@ -218,13 +250,94 @@ fi
 
 info "Added \"Day\" to your apps and to startup"
 
-# ── 4. launch ──────────────────────────────────────────────────────────
+# ── 4. the new interface (only with --new, or when it is there already) ──
+# Libraries PySide6 needs from the system and doesn't find, one per line.
+missing_libraries() {
+  local qt
+  qt="$(echo "$VENV"/lib/python3*/site-packages/PySide6)"
+  ldd "$qt"/QtWidgets.abi3.so "$qt"/QtNetwork.abi3.so "$qt"/Qt/plugins/platforms/libqxcb.so \
+    2>/dev/null | awk '/not found/ { print $1 }' | sort -u
+}
+
+install_libraries() {
+  [[ -n "$(missing_libraries)" ]] || return 0
+  if command -v apt-get >/dev/null; then
+    info "Installing the system libraries Qt needs (needs your password)"
+    sudo apt-get update -qq || true
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+      libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 \
+      libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libxkbcommon-x11-0 libegl1 libgl1 \
+      libdbus-1-3 libfontconfig1 libgssapi-krb5-2 >/dev/null || true
+  elif command -v dnf >/dev/null; then
+    info "Installing the system libraries Qt needs (needs your password)"
+    sudo dnf install -y -q xcb-util-cursor xcb-util-wm xcb-util-image xcb-util-keysyms \
+      xcb-util-renderutil libxkbcommon-x11 libglvnd-egl libglvnd-glx || true
+  elif command -v pacman >/dev/null; then
+    info "Installing the system libraries Qt needs (needs your password)"
+    sudo pacman -S --needed --noconfirm xcb-util-cursor xcb-util-wm xcb-util-image \
+      xcb-util-keysyms xcb-util-renderutil libxkbcommon-x11 libglvnd || true
+  fi
+  local missing
+  missing="$(missing_libraries | paste -sd ' ')"
+  [[ -z "$missing" ]] || { info "Qt still misses these system libraries: $missing"; return 1; }
+}
+
+# Installs exactly what requirements.txt pins, checksums included. A copy of the
+# file stays in the venv, so Day can tell when an update wants other versions.
+fill_venv() {
+  local wanted="$APP_DIR/requirements.txt"
+  if cmp -s "$wanted" "$VENV/requirements.txt" \
+      && "$VENV/bin/python" -c 'import PySide6' 2>/dev/null; then
+    return 0
+  fi
+  info "Downloading what the new interface runs on (PySide6, about 85 MB)"
+  "$VENV/bin/python" -m pip install -q --disable-pip-version-check --only-binary :all: \
+    --require-hashes -r "$wanted" || return 1
+  cp "$wanted" "$VENV/requirements.txt"
+}
+
+setup_new() {
+  if [[ ! -f "$APP_DIR/day/preview.py" || ! -f "$APP_DIR/requirements.txt" ]]; then
+    info "This version of Day does not have the new interface yet."
+    rm -f "$NEW_DESKTOP_FILE"
+    return 1
+  fi
+  # Missing, or made by a Python that is gone (a new Ubuntu version): make it afresh.
+  if ! "$VENV/bin/python" -m pip --version >/dev/null 2>&1; then
+    python3 -m venv --clear "$VENV" || { rm -rf "$VENV"; return 1; }
+  fi
+  fill_venv || { info "Could not download them. Check your connection and run this again."; return 1; }
+  install_libraries || return 1
+  write_desktop "$NEW_DESKTOP_FILE" "Day (new)" --new
+  info "Added \"Day (new)\" to your apps. Same tasks; opening one Day closes the other."
+}
+
+NEW_FAILED=0
+if [[ "$NEW" -eq 1 ]]; then
+  setup_new || NEW_FAILED=1
+elif [[ -e "$NEW_DESKTOP_FILE" ]]; then
+  # Set up earlier: a plain update keeps it working. It must not break the update.
+  if [[ ! -f "$APP_DIR/day/preview.py" ]]; then
+    info "This version of Day does not have the new interface: removing \"Day (new)\""
+    rm -f "$NEW_DESKTOP_FILE"
+  elif ! fill_venv 2>/dev/null; then
+    info "\"Day (new)\" could not be updated. Run this again with --new to repair it."
+  fi
+fi
+
+# ── 5. launch ──────────────────────────────────────────────────────────
 if [[ "$START" -eq 1 && -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
   nohup "$BIN" >/dev/null 2>&1 &
   disown || true
   info "Started. Minimise your windows (Super+D) to see it."
 fi
 
+if [[ "$NEW_FAILED" -eq 1 ]]; then
+  fail "the new interface is not set up (see above). Day itself is installed and works as before."
+fi
+
 bold "Done ✓"
 echo "  Remove it any time with:"
 echo "  curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | bash -s -- --uninstall"
+exit 0
+}

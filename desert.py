@@ -8,6 +8,9 @@ import random
 
 import pixel
 
+IDLE_MS, BUSY_MS = 250, 33         # frame interval: ambient / worm, sparks, storm
+REST_AFTER = 60                    # seconds without anyone looking until it stands still
+
 
 class DesertScene:
     """Draws the card background for the desert theme and runs its animations.
@@ -33,10 +36,16 @@ class DesertScene:
         self.storm_until = 0.0
         self._last = host.now()
         self.active = False
+        self.seen = host.now()
         self.progress = (0, 0)      # (done, total); this scene does not show it
+        self._laid = (None, None)   # (for which size, _layout() of it)
 
     def start(self):
         self.active = True
+        self.noticed()
+
+    def noticed(self):
+        self.seen = self.host.now()
 
     def stop(self):
         self.active = False
@@ -45,14 +54,17 @@ class DesertScene:
         return self.worm is not None or self.sparks or now < self.storm_until
 
     def interval(self):
-        """~20 fps ambient, faster frames while something is happening."""
+        """Slow ambient frames, fast ones while something is happening, none at rest."""
         if not self.active:
             return None
-        return 33 if self._busy(self.host.now()) else 50
+        now = self.host.now()
+        if self._busy(now):
+            return BUSY_MS
+        return IDLE_MS if now - self.seen < REST_AFTER else None
 
     def tick(self):
         t = self.host.now()
-        dt_ = min(0.1, t - self._last)
+        dt_ = min(0.3, t - self._last)
         self._last = t
         W, _H = self.host.size()
         storm = 3.5 if t < self.storm_until else 1.0
@@ -93,20 +105,38 @@ class DesertScene:
                                 self.rng.uniform(0.9, 1.8), self.rng.choice(cols)])
 
     def task_done(self):
+        self.noticed()
         self.breach()
 
     def day_done(self):
+        self.noticed()
         self.breach(big=True)
         self.burst()
 
     def arrive(self):
         """The theme was just picked."""
+        self.noticed()
         self.storm()
 
     def storm(self):
         self.storm_until = self.host.now() + 1.4
 
     # drawing
+    def _layout(self, W, H, hz, s):
+        """What only moves when the card changes: (upper grains, stars, lower grains).
+        Kept until then, so a calm frame does not work it out again."""
+        size = (W, H, hz, s)
+        if self._laid[0] != size:
+            low = hz + 3 * s
+            self._laid = size, (
+                [(pixel.snap(gx * W, s), pixel.snap(hz + gy * (H - hz), s))
+                 for gx, gy in self.grains],
+                [(pixel.snap(sx * W, s), pixel.snap(sy * hz * 0.6, s), ph)
+                 for sx, sy, ph in self.stars],
+                [(pixel.snap(gx * W, s), pixel.snap(low + gy * (H - low), s))
+                 for gx, gy in self.grains])
+        return self._laid[1]
+
     def draw(self, cr):
         look = self.host.look()
         T, s = look.theme, look.px
@@ -114,6 +144,7 @@ class DesertScene:
         now = self.host.now()
         t = now - self.t0 if look.anim else 0.0
         hz = pixel.snap(self.host.horizon(), s)
+        upper, stars, lower = self._layout(W, H, hz, s)
 
         cr.save()
         pixel.stepped_rect(cr, 0, 0, W, H, s, steps=3)
@@ -123,9 +154,8 @@ class DesertScene:
         cr.set_source_rgb(*T["ground"])
         cr.paint()
         cr.set_source_rgba(*T["grain"], 1)
-        for gx, gy in self.grains:
-            y = hz + gy * (H - hz)
-            cr.rectangle(pixel.snap(gx * W, s), pixel.snap(y, s), s, s)
+        for x, y in upper:
+            cr.rectangle(x, y, s, s)
         cr.fill()
 
         # sky: hard colour bands with a dithered seam, like a palette-limited sprite
@@ -144,11 +174,10 @@ class DesertScene:
                 cr.fill()
 
         # stars
-        for sx, sy, ph in self.stars:
-            y = sy * hz * 0.6
+        for x, y, ph in stars:
             a = 0.25 + 0.75 * max(0.0, math.sin(t * 1.4 + ph))
             cr.set_source_rgba(1, 0.95, 0.85, a * 0.8)
-            cr.rectangle(pixel.snap(sx * W, s), pixel.snap(y, s), s, s)
+            cr.rectangle(x, y, s, s)
             cr.fill()
 
         # two moons
@@ -166,9 +195,8 @@ class DesertScene:
 
         # far dunes
         cr.set_source_rgb(*T["dune_far"])
-        for x in range(0, W + s, s):
-            y = pixel.snap(pixel.dune_y(x, t, hz - 6, 9, seed=1.3), s)
-            cr.rectangle(x, y, s, hz + s - y)
+        for x, y, w in pixel.dune_steps(W, s, t, hz - 6, 9, seed=1.3):
+            cr.rectangle(x, y, w, hz + s - y)
         cr.fill()
 
         # the worm rises between the two dune layers
@@ -177,18 +205,16 @@ class DesertScene:
 
         # near dunes
         cr.set_source_rgb(*T["dune_near"])
-        for x in range(0, W + s, s):
-            y = pixel.snap(pixel.dune_y(x, t * 1.6, hz + 2, 6, seed=4.1), s)
-            cr.rectangle(x, y, s, hz + 3 * s - y)
+        for x, y, w in pixel.dune_steps(W, s, t * 1.6, hz + 2, 6, seed=4.1):
+            cr.rectangle(x, y, w, hz + 3 * s - y)
         cr.fill()
         cr.set_source_rgb(*T["ground"])
         cr.rectangle(0, hz + 3 * s, W, H)
         cr.fill()
         # re-grain the ground under the dunes
         cr.set_source_rgba(*T["grain"], 1)
-        for gx, gy in self.grains:
-            y = hz + 3 * s + gy * (H - hz - 3 * s)
-            cr.rectangle(pixel.snap(gx * W, s), pixel.snap(y, s), s, s)
+        for x, y in lower:
+            cr.rectangle(x, y, s, s)
         cr.fill()
 
         # drifting sand over everything

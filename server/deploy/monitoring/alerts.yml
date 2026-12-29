@@ -1,0 +1,28 @@
+groups:
+  - name: day
+    rules:
+      - alert: Day is down
+        expr: up{job="day", env="production"} == 0 or probe_success{env="production"} == 0
+        for: 3m
+      - alert: Many requests fail
+        expr: >
+          sum(rate(day_requests_total{env="production", status=~"5.."}[10m]))
+          / sum(rate(day_requests_total{env="production", route!="/health"}[10m])) > 0.05
+        for: 10m
+      - alert: Slow answers
+        expr: >
+          histogram_quantile(0.95, sum by (le) (rate(day_request_seconds_bucket{env="production",
+          route!="/health", route!="/auth/callback"}[10m]))) > 1
+        for: 15m
+      - alert: No backup for more than a day
+        expr: time() - day_backup_time_seconds{env="production"} > 30 * 3600
+        for: 10m
+      - alert: Disk almost full
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.15
+        for: 10m
+      - alert: Memory almost full
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 10m
+      - alert: Certificate ends soon
+        expr: probe_ssl_earliest_cert_expiry - time() < 14 * 86400
+        for: 1h

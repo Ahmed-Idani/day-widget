@@ -1,7 +1,9 @@
-"""Pixel-art helpers for the Deep Desert theme (cairo only, no GTK).
+"""Pixel-art helpers for every theme. No GTK, no Qt.
 
-A 5×7 bitmap font, stepped "pixel" shapes, dune silhouettes and the
-sandworm's flight path. Everything snaps to a grid of `s`-sized pixels.
+A 5×7 bitmap font, stepped "pixel" shapes, dune silhouettes, the sandworm's
+flight path, and the checkbox and progress ring both UIs draw. Everything
+snaps to a grid of `s`-sized pixels. Drawing goes through the calls in
+scenes.DRAW_CALLS only: a cairo context in GTK, day/qt/painter.py in Qt.
 """
 import math
 import unicodedata
@@ -86,15 +88,27 @@ def text_cells(text):
     return cells
 
 
+def runs(cells):
+    """[(col, row, width)]: neighbouring cells of a row joined, so there is less to paint."""
+    out = []
+    for c, r in sorted(cells, key=lambda cell: (cell[1], cell[0])):
+        if out and out[-1][1] == r and out[-1][0] + out[-1][2] == c:
+            out[-1] = (out[-1][0], r, out[-1][2] + 1)
+        else:
+            out.append((c, r, 1))
+    return out
+
+
 def draw_text(cr, text, x, y, s, rgba, shadow=None):
+    lit = runs(text_cells(text))
     if shadow:
         cr.set_source_rgba(*shadow)
-        for c, r in text_cells(text):
-            cr.rectangle(x + c * s + s, y + r * s + s, s, s)
+        for c, r, n in lit:
+            cr.rectangle(x + c * s + s, y + r * s + s, n * s, s)
         cr.fill()
     cr.set_source_rgba(*rgba)
-    for c, r in text_cells(text):
-        cr.rectangle(x + c * s, y + r * s, s, s)
+    for c, r, n in lit:
+        cr.rectangle(x + c * s, y + r * s, n * s, s)
     cr.fill()
 
 
@@ -119,8 +133,12 @@ def disc_cells(cx, cy, r, s):
 
 
 def disc(cr, cx, cy, r, s):
-    for x, y in disc_cells(cx, cy, r, s):
-        cr.rectangle(x, y, s, s)
+    """The cells of disc_cells(), one rectangle a row (a disc has no gaps)."""
+    rows = {}
+    for x, y in disc_cells(cx, cy, r, s):       # left to right
+        rows[y] = (rows[y][0] if y in rows else x, x + s)
+    for y, (x0, x1) in rows.items():
+        cr.rectangle(x0, y, x1 - x0, s)
 
 
 def stepped_rect(cr, x, y, w, h, s, steps=3):
@@ -149,11 +167,33 @@ def stepped_outline(W, H, s, steps=3):
     return out
 
 
+def dune_line(xs, t, base, amp, seed=0.0):
+    """Heights of a rolling dune line at each x (pixels), drifting slowly with time t."""
+    sin, drift, out = math.sin, t * 0.05, []
+    for x in xs:
+        u = x / 52.0 + drift + seed
+        out.append(base - amp * (0.55 * sin(u) + 0.30 * sin(u * 2.3 + 1.7 + seed)
+                                 + 0.15 * sin(u * 5.1 + 0.4)))
+    return out
+
+
 def dune_y(x, t, base, amp, seed=0.0):
-    """Height of a rolling dune line at x (pixels), drifting slowly with time t."""
-    u = x / 52.0 + t * 0.05 + seed
-    return base - amp * (0.55 * math.sin(u) + 0.30 * math.sin(u * 2.3 + 1.7 + seed)
-                         + 0.15 * math.sin(u * 5.1 + 0.4))
+    """The height at one x."""
+    return dune_line((x,), t, base, amp, seed)[0]
+
+
+def dune_steps(W, s, t, base, amp, seed=0.0):
+    """A dune line across W pixels as [(x, y, width)]: neighbours of one height joined."""
+    steps, x0, last = [], 0, None
+    xs = range(0, W + s, s)
+    for x, y in zip(xs, dune_line(xs, t, base, amp, seed)):
+        y = math.floor(y / s)
+        if y != last:
+            if last is not None:
+                steps.append((x0, last * s, x - x0))
+            x0, last = x, y
+    steps.append((x0, last * s, xs[-1] + s - x0))
+    return steps
 
 
 def worm_segments(u_head, x0, x1, base, height, radius, n=16, spacing=0.034):
@@ -179,3 +219,61 @@ def ring_blocks(cx, cy, r, count):
     """Centres of `count` blocks spaced round a circle, starting at 12 o'clock."""
     return [(cx + r * math.sin(2 * math.pi * i / count),
              cy - r * math.cos(2 * math.pi * i / count)) for i in range(count)]
+
+
+def draw_check(cr, W, H, color, done, hover, ground, s=2):
+    """The pixel checkbox in a W×H box: an 8×8 frame, filled with a tick when done.
+
+    color: the priority's colour; hover: tint an open box; ground: the tick's colour.
+    """
+    n = 8                                   # box is 8×8 pixels
+    x0, y0 = (W - n * s) // 2, (H - n * s) // 2
+    cr.set_source_rgba(*color, 1)
+    if done:
+        stepped_rect(cr, x0, y0, n * s, n * s, s, steps=1)
+        cr.fill()
+        cr.set_source_rgba(*ground, 1)
+        for c, r in ((1, 4), (2, 5), (3, 6), (4, 5), (5, 4), (6, 3), (6, 2)):
+            cr.rectangle(x0 + c * s, y0 + (r - 1) * s, s, s)
+        cr.fill()
+    else:
+        for i in range(1, n - 1):
+            for (c, r) in ((i, 0), (i, n - 1), (0, i), (n - 1, i)):
+                cr.rectangle(x0 + c * s, y0 + r * s, s, s)
+        cr.fill()
+        if hover:
+            cr.set_source_rgba(*color, 0.35)
+            cr.rectangle(x0 + 2 * s, y0 + 2 * s, (n - 4) * s, (n - 4) * s)
+            cr.fill()
+
+
+def draw_ring(cr, W, H, v, flash, text, px, color, track, track_alpha, text_color):
+    """The progress ring in a W×H box: blocks lit up to v (0..1), the text in the middle.
+
+    flash (0..1) makes the lit blocks glow (the end of the day); px is the art
+    pixel size. Small rings (under 30 px, the history list) use fewer, smaller
+    blocks and no text.
+    """
+    s = 2 if W < 30 else px
+    count = 12 if W < 30 else 20
+    r = min(W, H) / 2 - s * 1.5
+    blocks = ring_blocks(W / 2, H / 2, r, count)
+    lit = round(v * count)
+    for i, (bx, by) in enumerate(blocks):
+        on = i < lit
+        if on:
+            glow = 0.25 + 0.75 * flash
+            cr.set_source_rgba(*color, 1)
+            cr.rectangle(snap(bx - s, 1), snap(by - s, 1), 2 * s, 2 * s)
+            cr.fill()
+            if flash > 0:
+                cr.set_source_rgba(1, 0.9, 0.6, glow * 0.6)
+                cr.rectangle(snap(bx - s, 1), snap(by - s, 1), s, s)
+                cr.fill()
+        else:
+            cr.set_source_rgba(*track, track_alpha + 0.08)
+            cr.rectangle(snap(bx - s, 1), snap(by - s, 1), 2 * s, 2 * s)
+            cr.fill()
+    if text and W >= 30:
+        tw, th = text_size(text, 2)
+        draw_text(cr, text, round((W - tw) / 2), round((H - th) / 2), 2, (*text_color, 1))

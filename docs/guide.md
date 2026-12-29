@@ -5,9 +5,13 @@ Day is a small widget that sits on your desktop and shows what you have to do to
 > **Coming with the next version:** Day is moving to a new UI toolkit (Qt) so it can run on Windows and macOS too. The **Updates** setting and the **[ UPDATE ]** button arrive with it. Everything else here works today.
 
 - [Install](#install)
+- [Trying the new interface](#trying-the-new-interface)
 - [Your first day](#your-first-day)
 - [Tasks](#tasks)
 - [Days, carry-over and streaks](#days-carry-over-and-streaks)
+- [Tracking your time](#tracking-your-time)
+- [Groups](#groups)
+- [Sync](#sync)
 - [History](#history)
 - [Settings](#settings)
 - [Updates](#updates)
@@ -26,6 +30,21 @@ curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install
 It installs the latest release into your home folder, adds **Day** to your apps and to startup, and opens it. It may ask for your password once, to install a few system packages. Prefer clicking? Use the [install page](https://ahmed-idani.github.io/day-widget/).
 
 **Windows and macOS** are on the way ([#2](https://github.com/Ahmed-Idani/day-widget/issues/2), [#3](https://github.com/Ahmed-Idani/day-widget/issues/3)).
+
+## Trying the new interface
+
+The next Day has a new, simpler interface with [time tracking](#tracking-your-time), your week at a glance and [groups](#groups). On Linux you can try it now, next to the Day you have:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash -s -- --new
+```
+
+- **What it does:** updates Day, downloads PySide6 (about 85 MB, 265 MB on disk) into Day's own folder, and adds **Day (new)** to your apps. In a terminal it is `day-widget --new`. On Ubuntu it needs `python3-venv`, and tells you if that is missing. It may ask for your password to install a few system libraries.
+- **Your tasks are the same** in both. Only one Day is open at a time: opening one closes the other. Everything is saved when you do it; only a text you are still typing is lost.
+- **Day stays the default.** It is still the one that opens when you log in.
+- **It can't slow your computer down:** where systemd allows it, it gets at most 400 MB of memory and one CPU core.
+- **After an update** it may say that it wants other libraries. Run the command above again.
+- **Remove it:** [uninstalling](#uninstall) Day removes both.
 
 ## Your first day
 
@@ -49,21 +68,82 @@ It installs the latest release into your home folder, adds **Day** to your apps 
 
 Tasks are always shown open first, then by priority, then in your own order.
 
+**In the [new interface](#trying-the-new-interface)** a task is important or it isn't: click the **!** on its row, or the one next to **ADD** before you add it. Click a task's name to change it.
+
 ## Days, carry-over and streaks
 
 - **A new day starts at midnight** in your time zone (see [Settings](#settings)).
 - **Nothing gets lost.** A task you didn't finish moves to the next day and shows how long it has been rolling, for example *↪ 3rd day*.
-- **Nothing rots.** After three days of rolling over, a task turns orange and offers **let go**: do it, or drop it. It stays in History either way.
+- **Nothing rots.** After three days of rolling over, a task turns orange and offers **let go**: do it, or drop it. It stays in History either way. (The new interface only turns the line orange; **×** deletes the task.)
 - **The ring** fills as you finish today's tasks.
 - **The streak** counts the days in a row on which you finished everything.
+
+## Tracking your time
+
+> In the [new interface](#trying-the-new-interface) only.
+
+Four places at the bottom, on every page: **TASKS**, **TIME**, **GROUPS** and a gear for the settings. **▮▮** next to TIME means that something is running.
+
+| To… | Do this |
+|---|---|
+| Time a task | Click **▶** on it. Click **▮▮** to pause. |
+| Time anything else | On **TIME**, type what you're doing and click **START**. |
+| Change the name of what runs | Click its name, or the pen. If it is a task, the task gets the new name too. |
+| Go on with something from before | Click **▶** on its entry. |
+| Correct an entry | Click it, and change the name or the times. |
+| Add time you forgot to track | Start it, pause it after a few seconds, then click the entry and correct its times. |
+| Delete an entry | Hover over it and click **×**. |
+
+**One thing at a time.** While something runs, nothing else can be started: pause it first.
+
+**What happens to the time when…**
+
+- **you finish the task:** the timer stops, and the time is kept.
+- **you delete the task:** the time stays, under the task's last name. To remove it, delete the entry.
+- **the task moves to tomorrow:** its time goes on adding up.
+- **the computer sleeps, or Day closes:** the entry ends at the last full minute.
+
+Day never watches your keyboard or mouse, so it can't know that you walked away.
+
+**Your week** is the seven bars on the TIME page. Click a day to see what you did on it: what you tracked, and the tasks you finished (**✓**). **7 DAYS** shows how long each thing took over the whole week. **◂** and **▸** go to older and newer weeks. Two entries at the same time count once in the totals.
+
+## Groups
+
+> In the [new interface](#trying-the-new-interface) only.
+
+Study or work next to each other: a private group sees who worked how long this week. You need an account for this and for [sync](#sync), and for nothing else.
+
+- **Sign in with Google** on the GROUPS page. Your browser opens. Day learns neither your email nor your name; you start as "Nomad 1234" and can change that in the settings.
+- **NEW GROUP** makes one. **INVITE** next to its name copies its code: send it to your friends. **JOIN WITH A CODE** if you got one; the code you just copied is already filled in.
+- **All your groups** are on one page, with everybody in them. You can be in 3 groups, with up to 20 people each.
+- **The goal** is for everybody together, in hours a week. Who started the group sets it, under **⋯**.
+- **The week** starts on Monday. Time from before you joined stays private.
+- **Leave a group** under **⋯**. **SIGN OUT** and **delete account** are in the settings. Deleting removes everything at once; the server's nightly backups forget it within 14 days.
+
+## Sync
+
+> In the [new interface](#trying-the-new-interface) only.
+
+The same tasks and tracked time on all your computers. It is **off until you turn it on**, because it sends more than groups do: your tasks and your tracked time, with their names, go to Day's server, and whoever runs it can read them. Your groups can't.
+
+- **Turn it on** on each computer: click the gear, sign in with the same account, click **On** next to **Same tasks on all my computers**, read what is sent, click **YES, SEND THEM**.
+- **When:** a few seconds after a change, at the start, and every five minutes. Offline, Day works as always and catches up later, even after weeks.
+- **Changed on both computers?** A tick here and a new name there both stay. If both changed the same thing, the later change wins. If you delete a task on one and change it later on the other, it stays.
+- **What stays on its computer:** settings, the window's place and a running timer. A time entry travels once you pause it.
+- **The first time,** the lists of both computers are put together. A task you had typed on both is there twice: delete one.
+- **Off** stops it on this computer. The server keeps its copy, and turning it on again goes on from there.
+- **erase the synced copy**, which appears once sync is off, deletes the server's copy. Your computers keep all their tasks, and your other computers stop syncing too.
+- **Your clock may be hours off.** If it is off by more than a day, sync waits until you set it right.
 
 ## History
 
 Click **[ HISTORY ]** to see every past day: what you did, and what moved on. Click a day to open or close it. **[ < TODAY ]** takes you back.
 
+The [new interface](#trying-the-new-interface) has no History page: its TIME page shows the tasks you finished on each day. Nothing is deleted, and Day itself still shows all of it.
+
 ## Settings
 
-Click **[ SETTINGS ]**.
+Click **[ SETTINGS ]**, or the gear in the [new interface](#trying-the-new-interface).
 
 | Setting | Choices | Default | What it does |
 |---|---|---|---|
@@ -73,6 +153,8 @@ Click **[ SETTINGS ]**.
 | Pixel size | 2, 3, 4 | 3 | How chunky the pixel art is. |
 | Time zone | System, or a common zone | System | Decides when "today" starts. |
 | Updates | On, Off | On | Checks once a day for a new version. See [Updates](#updates). |
+
+The new interface shows the first three, your account and [sync](#sync). A time zone or pixel size you chose before stays saved: it still uses the time zone, and always draws with pixel size 3.
 
 ## Updates
 
@@ -84,8 +166,12 @@ Running Day from a copy of the source code (a `git clone`)? Update with `git pul
 
 ## Privacy and your data
 
-- **No account, no cloud, no tracking.** Your tasks never leave your computer.
-- **The only network traffic** is the daily update check while **Updates** is on, and the download when you click update. Nothing about you is sent: no id, no tasks, no usage data.
+- **No account needed, no tracking.** Your tasks never leave your computer, unless you turn on [sync](#sync).
+- **If you sign in for groups,** Day sends your nickname, and for each of the last seven days your minutes. Never your tasks, their names or how many you finished. Your group sees the same.
+- **If you turn on sync,** Day sends your tasks, time entries and estimates with their names. They are stored so that whoever runs the server can read them, and only your own account gets them back. **erase the synced copy** deletes them at once; the server's nightly backups forget them within 14 days. Signing in alone never turns sync on.
+- **Without an account, the only network traffic** is the daily update check while **Updates** is on, and the download when you click update. Nothing about you is sent: no id, no tasks, no usage data.
+- **Your time** is in `time.json` in the same folder, and what sync remembers in `sync.json`.
+- **Only you can read these files.** Other users of the computer can't.
 - **Your tasks are one file:** `~/.local/share/day-widget/data.json` on Linux. Back it up, sync it, read it. It's plain JSON.
 - **Day never overwrites a file it can't read.** If `data.json` is ever damaged, Day keeps a copy next to it (`data.json.broken-…`) and starts fresh.
 

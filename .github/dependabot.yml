@@ -15,7 +15,7 @@ updates:
     commit-message:
       prefix: "CI"
 
-  # Python packages in requirements.txt (PySide6, once the Qt UI lands).
+  # Python packages in requirements.txt (PySide6).
   # PySide6 is pinned on purpose: a new version can change how text renders,
   # so its PR must regenerate the golden images on the reference system.
   - package-ecosystem: pip
@@ -26,3 +26,20 @@ updates:
     open-pull-requests-limit: 3
     commit-message:
       prefix: "Deps"
+
+  # The optional server: its Python packages and the image it runs on.
+  - package-ecosystem: pip
+    directory: /server
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "Server"
+  - package-ecosystem: docker
+    directory: /server
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "Server"

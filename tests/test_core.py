@@ -487,6 +487,15 @@ def test_rename_ignores_blank(path, clock):
     assert t["title"] == "new name"
 
 
+def test_set_priority(path, clock):
+    s = store(path, clock)
+    t = s.add("a")
+    assert s.set_prio(t["id"], 1)["prio"] == 1 and store(path, clock).tasks[0]["prio"] == 1
+    for bad in (0, 4, True, "1", None):
+        assert s.set_prio(t["id"], bad) is None
+    assert s.set_prio("nope", 1) is None and s.tasks[0]["prio"] == 1
+
+
 def test_cycle_priority_wraps(path, clock):
     s = store(path, clock)
     t = s.add("x", 1)
@@ -830,3 +839,97 @@ def test_task_rolling_for_days_then_dropped(path, clock):
 
 def test_day_stats_empty():
     assert Store.day_stats([]) == (0, 0, 0)
+
+
+# ── private files ──
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file modes")
+def test_a_new_data_file_is_private(tmp_path):
+    path = tmp_path / "day-widget" / "data.json"
+    old = os.umask(0o002)                          # Ubuntu's default: group may write
+    try:
+        Store(str(path), clock=lambda: dt.date(2026, 12, 29)).add("secret plan")
+    finally:
+        os.umask(old)
+    assert path.stat().st_mode & 0o777 == 0o600
+    assert path.parent.stat().st_mode & 0o777 == 0o700
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file modes")
+def test_an_old_readable_data_file_becomes_private_when_day_starts(tmp_path):
+    folder = tmp_path / "day-widget"
+    folder.mkdir()
+    folder.chmod(0o775)
+    path = folder / "data.json"
+    path.write_text('{"days": {}}')
+    path.chmod(0o664)
+    Store(str(path))
+    assert path.stat().st_mode & 0o777 == 0o600
+    assert folder.stat().st_mode & 0o777 == 0o700
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file modes")
+def test_a_folder_that_is_not_days_own_keeps_its_mode(tmp_path):
+    folder = tmp_path / "Documents"
+    folder.mkdir()
+    folder.chmod(0o755)
+    Store(str(folder / "data.json")).add("a")
+    assert folder.stat().st_mode & 0o777 == 0o755
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file modes")
+def test_a_readable_temp_file_left_by_a_crash_does_not_leak(tmp_path):
+    path = tmp_path / "data.json"
+    tmp = tmp_path / "data.json.tmp"
+    tmp.write_text("old")
+    tmp.chmod(0o666)
+    Store(str(path)).add("a")
+    assert path.stat().st_mode & 0o777 == 0o600
+
+
+def test_roots_follow_a_task_through_the_days_it_rolls_over(tmp_path):
+    day = [dt.date(2026, 12, 27)]
+    store = Store(str(tmp_path / "data.json"), clock=lambda: day[0])
+    first = store.add("write the report")["id"]
+    for _ in range(2):
+        day[0] += dt.timedelta(days=1)
+        store.ensure_today()
+    copy = store.tasks[0]["id"]
+    other = store.add("new today")["id"]
+    assert copy != first
+    assert store.roots()[copy] == store.roots()[first] == first
+    assert store.roots()[other] == other
+
+
+# ── for sync ──
+
+def test_deleted_tasks_are_written_down_once_somebody_asks(tmp_path):
+    day = [dt.date(2026, 12, 28)]
+    s = Store(str(tmp_path / "d.json"), clock=lambda: day[0])
+    s.delete(s.add("a")["id"])
+    assert "gone" not in s.data
+    s.data["gone"] = []
+    b, c = s.add("b"), s.add("c")
+    s.delete(b["id"])
+    day[0] += dt.timedelta(days=1)
+    s.delete(s.tasks[0]["id"])                           # yesterday's copy of c is still there
+    assert Store(s.path).data["gone"] == [b["id"]] and s.roots()[c["id"]] == c["id"]
+
+
+def test_odd_notes_of_deleted_tasks_are_dropped(tmp_path):
+    p = tmp_path / "d.json"
+    p.write_text(json.dumps({"days": {}, "gone": ["a", 5, None, "", "x" * 65]}))
+    assert Store(str(p)).data["gone"] == ["a"]
+    p.write_text(json.dumps({"days": {}, "gone": "a"}))
+    assert "gone" not in Store(str(p)).data
+
+
+def test_somebody_can_listen_to_saves(tmp_path):
+    s, saves = Store(str(tmp_path / "d.json")), []
+    s.on_save = lambda: saves.append(1)
+    s.add("a")
+    assert saves
+
+
+def test_ids_are_long_enough_for_several_computers(tmp_path):
+    assert len(Store(str(tmp_path / "d.json")).add("a")["id"]) == 16

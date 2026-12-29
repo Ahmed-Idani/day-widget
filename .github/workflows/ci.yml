@@ -21,14 +21,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: System packages (no GTK, no X server)
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends \
             python3-pytest python3-pyflakes python3-gi python3-cairo python3-yaml shellcheck
       - name: Lint the Python code
-        run: /usr/bin/python3 -m pyflakes *.py tests/*.py
+        run: /usr/bin/python3 -m pyflakes *.py day tests/*.py
       - name: Lint the shell scripts
         run: shellcheck install.sh site/build.sh .github/*.sh
       - name: Tests that need no screen
@@ -36,7 +36,38 @@ jobs:
           /usr/bin/python3 -m pytest -q -p no:cacheprovider tests/test_core.py \
             tests/test_pixel_and_themes.py tests/test_nightshift.py tests/test_site.py \
             tests/test_release.py tests/test_ci.py tests/test_look.py tests/test_scenes.py \
-            tests/test_updates.py
+            tests/test_updates.py tests/test_timelog.py tests/test_analytics.py tests/test_account.py tests/test_teams.py tests/test_sync.py \
+            tests/test_viewmodels.py tests/test_platform.py tests/test_onlyone.py tests/test_preview.py \
+            tests/test_architecture.py tests/test_repaint.py
+
+  # The optional server (server/): its tests, its scripts, and that its image builds.
+  server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install what the server runs with, and the test tools
+        run: |
+          /usr/bin/python3 -m venv /tmp/server
+          /tmp/server/bin/pip install -q --require-hashes -r server/requirements.txt
+          /tmp/server/bin/pip install -q pytest pyflakes httpx
+      - name: Lint
+        run: |
+          /tmp/server/bin/python -m pyflakes server
+          shellcheck server/deploy/day server/deploy/*.sh
+      - name: Tests
+        run: /tmp/server/bin/python -m pytest -q -p no:cacheprovider server/tests tests/test_sync.py
+      - name: The image builds and starts
+        run: |
+          docker build -q -f server/Dockerfile -t day-server .
+          docker run -d --name day --read-only --tmpfs /tmp --cap-drop ALL -v day:/data \
+            -e DAY_ENV=production -e DAY_DB=/data/day.db -e DAY_URL=https://day.invalid \
+            -e DAY_SECRET="$(openssl rand -hex 32)" day-server
+          for _ in $(seq 20); do
+            docker exec day python -c "import urllib.request as u; print(u.urlopen('http://127.0.0.1:8000/health').read())" && exit 0
+            sleep 1
+          done
+          docker logs day; exit 1
 
   # Decides if the slow jobs below are needed. Only a docs-only pull request skips them.
   changes:
@@ -45,7 +76,7 @@ jobs:
     outputs:
       gui: ${{ steps.diff.outputs.gui }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2          # a pull request checks out a merge commit: HEAD^1 is the base
       - id: diff
@@ -68,7 +99,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: System packages
         # Keeps recommended packages: they include icon and image loaders the widget draws with.
         run: |
@@ -80,6 +111,33 @@ jobs:
       - name: Hover test, alone (it moves the real mouse pointer)
         run: xvfb-run -a /usr/bin/python3 -m pytest -q -p no:cacheprovider -k hover_flicker
 
+  # The Qt UI on Qt's offscreen screen, and the check that the Qt canvas draws
+  # the pixel art exactly like cairo. PySide6 comes from pip, into a venv that
+  # also sees Ubuntu's pycairo for that comparison.
+  qt:
+    needs: changes
+    if: needs.changes.outputs.gui == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: System packages (Qt's own libraries come with PySide6)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends python3-venv python3-cairo \
+            python3-pytest libegl1 libgl1 libxkbcommon0 libdbus-1-3 libgssapi-krb5-2 \
+            libfontconfig1 libglib2.0-0t64 fonts-ubuntu
+      - name: PySide6, as pinned in requirements.txt
+        run: |
+          /usr/bin/python3 -m venv --system-site-packages /tmp/qt
+          /tmp/qt/bin/pip install -q --require-hashes -r requirements.txt
+          # Fail here, instead of every Qt test skipping itself, if a library is missing.
+          /tmp/qt/bin/python -c "import PySide6.QtWidgets, PySide6.QtTest, PySide6.QtNetwork, cairo"
+      - name: Qt tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: /tmp/qt/bin/python -m pytest -q -p no:cacheprovider -rs tests/test_qt_painter.py tests/test_qt_ui.py tests/test_qt_time.py tests/test_qt_groups.py tests/test_qt_settings.py tests/test_qt_repaint.py tests/test_qt_sync.py
+
   install:
     needs: changes
     if: needs.changes.outputs.gui == 'true'
@@ -87,7 +145,7 @@ jobs:
     timeout-minutes: 10
     container: ubuntu:24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install on a fresh Ubuntu as a normal user
         run: |
           apt-get update -qq && apt-get install -y -qq sudo xvfb xauth >/dev/null
@@ -99,6 +157,17 @@ jobs:
             ~/.local/bin/day-widget --version
             xvfb-run -a ~/.local/bin/day-widget --snapshot /tmp/shot.png today
             test -s /tmp/shot.png
+            # The new interface beside it: its own venv and app entry.
+            sudo apt-get install -y -qq python3-venv >/dev/null
+            DAY_WIDGET_LOCAL=1 bash ~/day-widget/install.sh --new --no-start
+            test -s ~/.local/share/applications/io.github.ahmed_idani.DayWidget.New.desktop
+            ~/.local/bin/day-widget --new --snapshot /tmp/new.png time
+            test -s /tmp/new.png
+            # On X11 it must stay up until it is stopped (124); a missing library ends it at once.
+            code=0; xvfb-run -a timeout 8 ~/.local/bin/day-widget --new || code=$?
+            test "$code" = 124
             bash ~/day-widget/install.sh --uninstall
             test ! -e ~/.local/bin/day-widget
+            test ! -e ~/.local/share/day-widget/venv
+            test ! -e ~/.local/share/applications/io.github.ahmed_idani.DayWidget.New.desktop
           '

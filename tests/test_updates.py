@@ -836,8 +836,18 @@ def test_a_failed_install_reports_no_deps_change(home, tmp_path, monkeypatch):
 
 # ───────────────────────── install.sh agrees ─────────────────────────
 
-def _run_installer(src, tmp_path):
-    """Run src/install.sh for real, into a throwaway home. Never reaches sudo or the network."""
+FAKE_CURL = """#!/bin/sh
+# Serves the files in $SERVED instead of the network: curl -fsSL -o TARGET URL
+[ "$2" = -o ] && cp "$SERVED/$(basename "$4")" "$3"
+"""
+
+
+def _run_installer(src, tmp_path, served=None, script=None):
+    """Run src/install.sh for real, into a throwaway home. Never reaches sudo or the network.
+
+    With `served`, a folder, it is piped into bash and "downloads" v0.4.0 from there;
+    returns how that ended.
+    """
     if hasattr(os, "geteuid") and os.geteuid() == 0:
         pytest.skip("install.sh refuses to run as root")
     probe = subprocess.run(["/usr/bin/python3", "-c", "import gi; gi.require_version('Gtk', '3.0');"
@@ -851,8 +861,17 @@ def _run_installer(src, tmp_path):
         os.chmod(fake_bin / tool, 0o755)
     home = tmp_path / "home"
     env = {"HOME": str(home), "XDG_DATA_HOME": str(home / "share"),
-           "XDG_CONFIG_HOME": str(home / "config"), "DAY_WIDGET_LOCAL": "1",
+           "XDG_CONFIG_HOME": str(home / "config"),
            "PATH": f"{fake_bin}:/usr/bin:/bin", "LANG": "C.UTF-8"}
+    if served:
+        (fake_bin / "curl").write_text(FAKE_CURL)
+        if script is None:
+            with open(os.path.join(src, "install.sh"), encoding="utf-8") as f:
+                script = f.read()
+        env.update(SERVED=str(served), DAY_WIDGET_VERSION="v0.4.0")
+        return subprocess.run(["bash", "-s", "--", "--no-start"], input=script, env=env, cwd=tmp_path,
+                              capture_output=True, text=True, timeout=60)
+    env["DAY_WIDGET_LOCAL"] = "1"
     out = subprocess.run(["bash", os.path.join(src, "install.sh"), "--no-start"], env=env,
                          capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stdout + out.stderr
@@ -881,6 +900,48 @@ def test_installer_and_updater_agree_on_other_layouts(tmp_path, manifest):
         assert tree(base / "app") == QT_APP
 
 
+@pytest.fixture
+def served(tmp_path):
+    """A release as GitHub has it: the archive and its checksum."""
+    src = make_release(str(tmp_path / "day-widget-v0.4.0"), "0.4.0")
+    os.makedirs(os.path.join(src, "assets"), exist_ok=True)
+    with open(os.path.join(src, "assets", "day-widget.svg"), "w") as f:
+        f.write("<svg/>")
+    folder = tmp_path / "served"
+    folder.mkdir()
+    name = "day-widget-v0.4.0.tar.gz"
+    with tarfile.open(folder / name, "w:gz") as tar:
+        tar.add(src, "day-widget-v0.4.0")
+    digest = hashlib.sha256((folder / name).read_bytes()).hexdigest()
+    (folder / "SHA256SUMS").write_text(f"{digest}  {name}\n")
+    return folder
+
+
+def test_installer_checks_what_it_downloads(tmp_path, served):
+    out = _run_installer(ROOT, tmp_path, served)
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert (tmp_path / "home" / "share" / "day-widget" / "app" / "day_widget.py").exists()
+
+
+def test_installer_refuses_a_changed_download(tmp_path, served):
+    with open(served / "day-widget-v0.4.0.tar.gz", "ab") as f:
+        f.write(b"x")
+    app = tmp_path / "home" / "share" / "day-widget" / "app"
+    os.makedirs(app)
+    (app / "day_widget.py").write_text("the one before")
+    out = _run_installer(ROOT, tmp_path, served)
+    assert out.returncode == 1 and "checksum" in out.stderr
+    assert (app / "day_widget.py").read_text() == "the one before"
+
+
+def test_half_an_installer_does_nothing(tmp_path, served):
+    with open(os.path.join(ROOT, "install.sh"), encoding="utf-8") as f:
+        script = f.read()
+    out = _run_installer(ROOT, tmp_path, served, script[:script.index("# ── 5. launch")])
+    assert out.returncode != 0 and "Installing" not in out.stdout
+    assert not (tmp_path / "home").exists()
+
+
 def test_installer_keeps_data_and_venv(tmp_path):
     base = tmp_path / "home" / "share" / "day-widget"
     os.makedirs(base / "app")
@@ -892,6 +953,20 @@ def test_installer_keeps_data_and_venv(tmp_path):
     assert (base / "data.json").read_text() == '{"days": {}}'
     assert snapshot_tree(venv) == before
     assert not (base / "app" / "stale_module.py").exists()      # app/ is rebuilt from the manifest
+
+
+def test_a_new_interface_that_cannot_be_refreshed_does_not_break_an_update(tmp_path):
+    """Set up with --new earlier; now its venv does not work (no network, broken Python)."""
+    base = tmp_path / "home" / "share" / "day-widget"
+    os.makedirs(base)
+    before = snapshot_tree(make_venv(base))
+    apps = tmp_path / "home" / "share" / "applications"
+    os.makedirs(apps)
+    entry = apps / "io.github.ahmed_idani.DayWidget.New.desktop"
+    entry.write_text("[Desktop Entry]")
+    _run_installer(ROOT, tmp_path)              # checks that the installer succeeds
+    assert snapshot_tree(base / "venv") == before
+    assert entry.exists() and (base / "app" / "day_widget.py").exists()
 
 
 def test_updates_imports_only_the_standard_library():

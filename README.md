@@ -1,6 +1,8 @@
 # Day
 
-A small, good-looking widget for your Ubuntu desktop that shows **what you have to do today**, most important first.
+A small widget for your Linux desktop that shows **what you have to do today**, most important first.
+
+**New, in preview:** [time your work, see where the week went](#new-in-preview), and do it together with friends.
 
 <p align="center">
   <img src="docs/demo.gif" width="380" alt="Deep Desert in action: a task is added, and a sandworm breaches the dunes each time one is ticked off; finishing the day sends a giant worm across the sky">
@@ -18,7 +20,33 @@ A small, good-looking widget for your Ubuntu desktop that shows **what you have 
 - **A Dune-inspired desert.** The default theme, **Deep Desert**, is pixel art straight out of the dune sea: two moons, drifting sand, and a sandworm that breaches every time you finish a task.
 - **A robot on the night shift.** In **Night Shift**, the second pixel-art theme, a small robot called Cron minds the server room and cheers when you finish a task.
 - **Lives on the desktop.** It stays behind your windows, remembers where you put it and starts when you log in.
-- No account, no cloud, no tracking. Your tasks are one JSON file on your computer.
+- **Works without an account.** Your tasks are one JSON file on your computer.
+
+## New in preview
+
+I'm rebuilding Day with a new, simpler interface: tasks, time, groups. That's it. It's a preview: it works, but expect a few rough edges. Linux only for now, Windows and macOS are in progress.
+
+<p align="center">
+  <img src="docs/desert-tasks.png" width="32%" alt="The tasks page: four tasks, and a timer running on the first">
+  <img src="docs/desert-time.png" width="32%" alt="The time page: a running timer, a bar for each of the last seven days, and what was done today">
+  <img src="docs/nightshift-groups.png" width="32%" alt="Two groups in Night Shift: a bar for everybody, and the goal of the first: 60 of 70 hours">
+</p>
+
+- **Track your time.** Press ▶ on a task and the clock runs. Forgot to start or stop it? Click the entry and correct the times.
+- **See your week.** Seven bars. Click a day to see what you did, or see how long each thing took.
+- **Do it together.** A private group for exam week, or a friendly race at work: who worked how long this week, and one goal for everybody. It starts again on Monday.
+
+The names and hours in these pictures are made up.
+
+**Privacy.** Tracking needs no account. Groups do: you sign in with Google, and Day never gets your email or your real name. Your group sees your nickname and your minutes. Never your tasks. Sync between your own computers is off until you turn it on, because it does send the names of your tasks to Day's server.
+
+Try it:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash -s -- --new
+```
+
+It downloads about 85 MB and adds a second app, **Day (new)**. You can also start it with `day-widget --new`. The normal Day stays. Both show the same tasks, and opening one closes the other. How it all works is in the [guide](docs/guide.md#tracking-your-time).
 
 ## Install (one command)
 
@@ -33,6 +61,16 @@ It installs the few system packages it needs (Python GTK 3 bindings, asks for yo
 It installs the latest release. To pick one, put `DAY_WIDGET_VERSION=v0.3.0` before `bash`; for the newest code, `DAY_WIDGET_BRANCH=main`. See [CHANGELOG.md](CHANGELOG.md) for what changed.
 
 Works on **Ubuntu 22.04 / 24.04** and other GNOME desktops (Debian, Fedora, Arch: the installer uses `apt`, `dnf` or `pacman`). Tested on a fresh Ubuntu 24.04.
+
+### Try the new interface
+
+Day is getting a new interface (Qt) with time tracking, your week at a glance and groups. You can try it next to the one you have:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash -s -- --new
+```
+
+It adds a second app, **Day (new)**, with the same tasks. **Day** stays the default. Opening one closes the other. Details in the [guide](docs/guide.md#trying-the-new-interface).
 
 ## Use it
 

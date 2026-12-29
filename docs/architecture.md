@@ -8,7 +8,7 @@ Day is a small desktop widget written in Python. One UI toolkit, **Qt** (through
 
 ```
             ┌─────────────────────────── day/qt/ ───────────────────────────┐
-            │  app · window · today · history · settings · widgets · painter │   the only code that imports PySide6
+            │  app · window · today · timer · groups · settings · widgets … │   the only code that imports PySide6
             └───────────────┬───────────────────────────────┬────────────────┘
                             │ uses                          │ draws scenes through
             ┌───────────────▼──────────────┐   ┌────────────▼─────────────┐
@@ -28,6 +28,10 @@ Day is a small desktop widget written in Python. One UI toolkit, **Qt** (through
 
 ## Modules
 
+**Where the move stands (December 2026).** In `day/` already: `viewmodels.py` (the today page), `tracking.py` (the time page), `teams.py` (the groups page), `platform.py` (where data lives) and `day/qt/` with all pages, the window, the widgets and the painter. Still at the top level, to move later: `day_core.py`, `themes.py`, `look.py`, `pixel.py`, `scenes.py` with `desert.py` and `nightshift.py`, `updates.py`. Until `day/canvas.py` exists, the drawing calls are `scenes.DRAW_CALLS`. Run the Qt UI from the repository root with `python -m day.qt.app`.
+
+**Two interfaces, until GTK goes.** Installs open the GTK widget. `install.sh --new` adds the venv and a second launcher, whose `day-widget --new` restarts itself with the venv's Python (`day/preview.py`), inside a systemd scope with a memory and CPU limit where that works. Two running programs would overwrite each other's `data.json`, so whoever shows the widget holds a lock on `data.json.lock` (`day/onlyone.py`). Starting the other interface sends the holder SIGTERM and waits for the lock before it reads the file; if the holder stays, it does not start. Day 0.3.0 has no lock, so the Qt UI also looks for its D-Bus name. Going back to 0.3.0 while the Qt UI runs is the one case nobody checks; the installer stops both first.
+
 | Module | Responsibility (one each) | May import |
 |---|---|---|
 | `day_widget.py` | Entry point only: finds the app's Python environment, reads the command line, starts `day.qt.app`. Kept at this name because launchers and autostart files of existing installs call it. | `day`, stdlib |
@@ -38,10 +42,20 @@ Day is a small desktop widget written in Python. One UI toolkit, **Qt** (through
 | `day/pixel.py` | The 5×7 pixel font, stepped shapes, dunes, the worm path. | `canvas` |
 | `day/canvas.py` | The `Canvas` protocol: the only drawing calls scenes and pixel helpers may use. | stdlib |
 | `day/scenes/` | One module per scene (`desert.py`, `nightshift.py`) plus the `Scene` protocol and the `SCENES` registry in `__init__.py`. | `canvas`, `pixel`, `look` |
-| `day/viewmodels.py` | What each page shows: titles, the empty message, ring value, task rows in order, history blocks, setting choices. Pure functions of `Store` + `Look` + today. | `core`, `look` |
+| `day/repaint.py` | `Recording`, a canvas that writes the drawing steps down, and `changed()`: which rectangles differ between two frames. | stdlib |
+| `day/viewmodels.py` | What each page shows: titles, the empty message, ring value, task rows in order, setting choices. Pure functions of `Store` + `Look` + today. | `core`, `look` |
+| `day/timelog.py` | `TimeLog`: time entries and the running one, in `time.json`. Estimates of older versions are kept and synced, but not shown. | stdlib |
+| `day/analytics.py` | Counting: time per day and per name, overlaps once, cut at midnight. Pure functions. | `timelog` |
+| `day/tracking.py` | View model of the TIME page, and what the user can do with the timer and the entries. One thing runs at a time: starting is refused while something runs. | `core`, `timelog`, `analytics` |
+| `day/charts.py` | The seven bars, a horizontal bar and the icons, drawn with the `Canvas` calls only. | `pixel` |
+| `day/account.py` | The optional account: signing in through the browser, calls to Day's server. Blocking; the UI runs it on a thread. | stdlib |
+| `day/teams.py` | What a group gets to know, and the view model of the GROUPS page. | `analytics`, `timelog`, `tracking` |
+| `day/sync.py` | `Sync`: the same tasks and time entries on all of a user's computers. Turns the lists into items and back, merges, keeps its own state in `sync.json`. The rules are at the top of the file. Off until the user turns it on. | `core`, `timelog`, `tracking`, `account` |
 | `day/updates.py` | Checking for a new release, downloading, verifying the checksum, installing, rollback. | stdlib |
 | `day/platform.py` | Per-OS facts: where data lives, how start-at-login works, whether self-update is possible. | stdlib |
-| `day/qt/` | The UI: `app.py` (start, single instance, snapshot mode), `window.py` (frameless card, placement, sinking behind windows), `today.py`, `history.py`, `settings.py` (one page each), `widgets.py` (ring, checkbox, pixel text, task row), `painter.py` (QPainter as a `Canvas`). | everything above, PySide6 |
+| `day/onlyone.py` | One Day at a time on a data file, GTK or Qt. | stdlib |
+| `day/preview.py` | `day-widget --new`: starting the Qt UI of an installed Day from its venv. | `updates` |
+| `day/qt/` | The UI: `app.py` (start, single instance, snapshot mode), `window.py` (frameless card, placement, sinking behind windows), `page.py` (what every page has: head, scene strip, tabs), `today.py`, `timer.py`, `groups.py`, `settings.py` (one page each), `syncing.py` (when to sync), `widgets.py` (ring, checkbox, buttons, chart, task row), `painter.py` (QPainter as a `Canvas`). | everything above, PySide6 |
 
 ## Interfaces
 
@@ -51,11 +65,21 @@ These are the seams. Change them on purpose, in their own PR.
 
 **`Scene`** (`day/scenes/__init__.py`): `draw(canvas, size, now)`, `tick(now) -> bool` (advance; returns whether another frame is wanted), `task_done()`, `day_done()`, `arrive()` and `progress = (done, total)`. A scene never owns a timer. The window drives it: a `QTimer` calls `tick` and repaints only while `tick` asks for frames, and never when animations are off. That keeps idle CPU near zero.
 
+A scene **rests** when nobody looks: 60 seconds after the UI last called `noticed()` (the pointer came over the card) `interval()` is None and no timer runs. Finishing a task wakes it too.
+
+**Repainting.** A scene always draws its whole picture and knows nothing of this. In Qt each frame is drawn into a `Recording` first, `changed()` compares it with the one before, and only the rectangles that differ are repainted, with the text on top of them. `Picture` in `painter.py` keeps the last recording (rectangles, no pixels), so when something in front of the scene is repainted the scene is not asked again. Repainting the whole card (`card.update()`) always draws the scene anew, so after a change of theme, size, page or progress call that and nothing old is left. The pixel-art widgets (`Drawn` in `widgets.py`) are painted from a recording in the same way.
+
+**Tasks and time** are separate. An entry has its own name and may point to a task by the id of the task's first copy (`Store.roots()`), so its time stays together while the task rolls over. After any change to the tasks the UI calls `tracking.follow()`, which pauses the timer of a finished or deleted task and keeps the time. While an entry runs the UI calls `TimeLog.beat()` once a minute; a late beat means the computer slept, and the entry ends at the last one. `time.json` is not part of `data.json` because older versions drop fields they don't know when they save.
+
+**`Sync`** (`day/sync.py`): one round is `job = begin(account)`, then `answer = exchange(account, job)` on a thread and `changed, job = finish(answer)` on the UI's thread, until there is no next job. `exchange` gets everything it needs in the job and never touches `Store` or `TimeLog`; `finish` first looks again for changes made while the network was busy. `note()` writes down what changed and when; `day/qt/syncing.py` calls it a few seconds after `Store.on_save` or `TimeLog.on_save`, and holds everything back while the user edits or drags. The server (`POST /sync`) only stores the latest text per item and never looks inside. Its unit is the whole task, not the copy per day, because each computer makes its own copies when a day starts.
+
 **`SCENES`**: maps a theme's `"scene"` name to a factory. A new theme with a new scene adds a module and one registry line; no UI file changes (open for extension, closed for modification).
+
+**`Page`** (`day/qt/page.py`): `fill()` builds a page, `refresh()` shows the present, `tick()` a passed minute. `commit()` keeps what is being typed; the window calls it before it replaces a page, and a page before it rebuilds its rows, so no typed name is lost.
 
 **View models**: each page is built from a plain object (for example `TodayView(title, subtitle, ring, rows, empty_text)`). The page only turns it into widgets. Any rule about *what* to show (ordering, "↪ 3rd day", when "let go" appears, streak text) lives in `viewmodels.py`, where it is tested without a screen.
 
-**`Store`**: the only way to read or change user data. The UI never touches `store.data`. Anything that reads today's list goes through `Store.tasks` / `ensure_today()` so carry-over runs first.
+**`Store`**: the only way to read or change user data. The UI never touches `store.data`. Besides `Store` itself only `day/sync.py` writes the lists, after a merge. Anything that reads today's list goes through `Store.tasks` / `ensure_today()` so carry-over runs first.
 
 ## SOLID, applied to a widget
 
@@ -76,16 +100,20 @@ These are the seams. Change them on purpose, in their own PR.
 | Start at login | autostart `.desktop` file | Startup folder | LaunchAgent |
 | Install | `install.sh` | PowerShell script (#2) | not started (#3) |
 
-Day's folder holds three things side by side:
+Day's folder holds these side by side:
 
 ```
 day-widget/
 ├── app/            the app's files, exactly what MANIFEST.txt lists (code, requirements.txt)
-├── venv/           Python environment with PySide6, made by the installer
-└── data.json       your tasks
+├── venv/           Python environment with PySide6, made by install.sh --new
+├── data.json.lock  held by the Day that is open
+├── data.json       your tasks
+├── time.json       your time entries
+├── account.json    the session, if you signed in
+└── sync.json       what the server has, if you turned sync on
 ```
 
-`MANIFEST.txt` in the repository lists which files make up the app. The installer and the updater both read it from the release they install, so a new release can add files or folders and an older updater still installs it correctly. An update swaps `app/` only (the old one is kept as `app.previous/` for rollback); `data.json` and `venv/` are never touched, and `venv/` is refreshed when `requirements.txt` changed.
+`MANIFEST.txt` in the repository lists which files make up the app. The installer and the updater both read it from the release they install, so a new release can add files or folders and an older updater still installs it correctly. An update swaps `app/` only (the old one is kept as `app.previous/` for rollback); `data.json` and `venv/` are never touched, and `venv/` is refreshed when `requirements.txt` changed: `install.sh` does it, and keeps a copy of the file in `venv/`. The updater doesn't run pip; after an update or a rollback that wants other versions, `day-widget --new` sees that the copy differs and says how to refresh it.
 
 On Linux the app sets `QT_QPA_PLATFORM=xcb` (XWayland) under Wayland, because Wayland doesn't let a window place itself, and Day must remember where you put it.
 
@@ -95,6 +123,9 @@ On Linux the app sets `QT_QPA_PLATFORM=xcb` (XWayland) under Wayland, because Wa
 |---|---|---|
 | Unit | `core`, `look`, `themes`, `viewmodels`, `updates`, `platform`, `pixel` | no |
 | Scene contract | every scene through the strict fake `Canvas` | no |
+| Canvas | every scene, the font, checkbox and ring drawn through cairo and through `day/qt/painter.py`: the same pixels (`tests/test_qt_painter.py`) | no (offscreen) |
+| Repainting | the window after many partial repaints against a whole one: the same pixels (`tests/test_qt_repaint.py`) | no (offscreen) |
+| Sync | several computers against a pretend server and against `server/app.py`, and random storms (`tests/sync_world.py`) | no |
 | Architecture | imports point down; only `day/qt/` imports PySide6 | no |
 | UI smoke | the real Qt window, each page, long lists, broken data | no: `QT_QPA_PLATFORM=offscreen` |
 | Golden images | each theme × page compared with `tests/golden/` | no (offscreen), reference system only |

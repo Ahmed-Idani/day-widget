@@ -14,6 +14,12 @@ import os
 import sys
 import datetime as dt
 
+if __name__ == "__main__" and sys.argv[1:2] == ["--new"]:    # the Qt interface; needs no GTK
+    from day.preview import enter_venv
+    enter_venv(sys.argv)
+    from day.qt.app import main
+    sys.exit(main(sys.argv[2:]))
+
 # GNOME on Wayland does not let apps place their own windows.
 # Running through XWayland lets us remember where the widget was put.
 os.environ.setdefault("GDK_BACKEND", "x11")
@@ -30,14 +36,14 @@ import pixel  # noqa: E402
 from look import look_from_settings  # noqa: E402
 from scenes import SCENES  # noqa: E402
 import themes  # noqa: E402
+from day import onlyone  # noqa: E402
+from day.platform import data_path  # noqa: E402
+from day.viewmodels import (today_view, prio_hint, next_prio_hint, PRIO_MARK,  # noqa: E402
+                            ADD_HINT, ADD_PLACEHOLDER, LET_GO, LET_GO_HINT)
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
-DATA_PATH = os.environ.get(
-    "DAY_WIDGET_DATA", os.path.expanduser("~/.local/share/day-widget/data.json"))
-
-PRIO_MARK = {1: "!!!", 2: "!!", 3: "!"}
-PRIO_NAME = {1: "High", 2: "Medium", 3: "Low"}
+DATA_PATH = data_path()
 
 def layout_css(k=1.0):
     """Sizes and spacing, scaled for the Small / Medium / Large setting."""
@@ -193,39 +199,12 @@ class Ring(Gtk.DrawingArea):
 
     def _draw(self, w, cr):
         W, H = w.get_allocated_width(), w.get_allocated_height()
-        v = max(0.0, min(1.0, self.value))
         T = self.look.theme
-        full = self.target >= 0.999
-        color = T["done"] if full else T["accent"]
+        color = T["done"] if self.target >= 0.999 else T["accent"]
         track, ta = T["track"]
-        self._draw_pixel(cr, W, H, v, color, track, ta)
+        pixel.draw_ring(cr, W, H, max(0.0, min(1.0, self.value)), self.flash, self.text,
+                        self.look.px, color, track, ta, T["text"])
         return False
-
-    def _draw_pixel(self, cr, W, H, v, color, track, ta):
-        s = 2 if W < 30 else self.look.px
-        count = 12 if W < 30 else 20
-        r = min(W, H) / 2 - s * 1.5
-        blocks = pixel.ring_blocks(W / 2, H / 2, r, count)
-        lit = round(v * count)
-        for i, (bx, by) in enumerate(blocks):
-            on = i < lit
-            if on:
-                glow = 0.25 + 0.75 * self.flash
-                cr.set_source_rgba(*color, 1)
-                cr.rectangle(pixel.snap(bx - s, 1), pixel.snap(by - s, 1), 2 * s, 2 * s)
-                cr.fill()
-                if self.flash > 0:
-                    cr.set_source_rgba(1, 0.9, 0.6, glow * 0.6)
-                    cr.rectangle(pixel.snap(bx - s, 1), pixel.snap(by - s, 1), s, s)
-                    cr.fill()
-            else:
-                cr.set_source_rgba(*track, ta + 0.08)
-                cr.rectangle(pixel.snap(bx - s, 1), pixel.snap(by - s, 1), 2 * s, 2 * s)
-                cr.fill()
-        if self.text and W >= 30:
-            tw, th = pixel.text_size(self.text, 2)
-            pixel.draw_text(cr, self.text, round((W - tw) / 2), round((H - th) / 2), 2,
-                            (*self.look.theme["text"], 1))
 
 
 class Check(Gtk.DrawingArea):
@@ -251,29 +230,9 @@ class Check(Gtk.DrawingArea):
         self.queue_draw()
 
     def _draw(self, w, cr):
-        W, H = w.get_allocated_width(), w.get_allocated_height()
         T = self.look.theme
-        color = T["prio"][self.prio]
-        s = 2
-        n = 8                                   # box is 8×8 pixels
-        x0, y0 = (W - n * s) // 2, (H - n * s) // 2
-        cr.set_source_rgba(*color, 1)
-        if self.done:
-            pixel.stepped_rect(cr, x0, y0, n * s, n * s, s, steps=1)
-            cr.fill()
-            cr.set_source_rgba(*T["ground"], 1)
-            for c, r in ((1, 4), (2, 5), (3, 6), (4, 5), (5, 4), (6, 3), (6, 2)):
-                cr.rectangle(x0 + c * s, y0 + (r - 1) * s, s, s)
-            cr.fill()
-        else:
-            for i in range(1, n - 1):
-                for (c, r) in ((i, 0), (i, n - 1), (0, i), (n - 1, i)):
-                    cr.rectangle(x0 + c * s, y0 + r * s, s, s)
-            cr.fill()
-            if self.hover:
-                cr.set_source_rgba(*color, 0.35)
-                cr.rectangle(x0 + 2 * s, y0 + 2 * s, (n - 4) * s, (n - 4) * s)
-                cr.fill()
+        pixel.draw_check(cr, w.get_allocated_width(), w.get_allocated_height(),
+                         T["prio"][self.prio], self.done, self.hover, T["ground"])
         return False
 
 
@@ -389,6 +348,9 @@ class DayWindow(Gtk.ApplicationWindow):
         # normal layer whenever we lose focus, so we stay behind other windows.
         self.connect("focus-out-event", lambda *_: self._sink())
         self.connect("map-event", lambda *_: GLib.timeout_add(300, self._sink))
+        # The scene rests while nobody looks; the pointer coming over wakes it.
+        self.add_events(Gdk.EventMask.ENTER_NOTIFY_MASK)
+        self.connect("enter-notify-event", self._noticed)
         self.set_skip_taskbar_hint(True)
         self.set_skip_pager_hint(True)
         self.stick()
@@ -432,6 +394,11 @@ class DayWindow(Gtk.ApplicationWindow):
             # Top centre: desktop icons usually live along the edges.
             geo = self._monitor_geometry()
             self.move(geo.x + (geo.width - self.look.card_w) // 2, geo.y + 60)
+
+    def _noticed(self, *_):
+        self.scene.noticed()
+        self.frames.wake()
+        return False
 
     # ── settings ──
     def apply_settings(self, announce=False):
@@ -649,8 +616,7 @@ class DayWindow(Gtk.ApplicationWindow):
         self.entry = Gtk.Entry()
         self.entry.get_style_context().add_class("add")
         self.entry.set_has_frame(False)
-        self.entry.set_tooltip_text("Enter to add · start or end with !!! / !! / ! for priority\n"
-                                    "Drag tasks to reorder · double-click to edit")
+        self.entry.set_tooltip_text(ADD_HINT)
         self.entry.connect("activate", self._on_add)
         add.pack_start(self.entry, True, True, 0)
         self.prio_pick = label("", "prio", xalign=1.0)
@@ -667,7 +633,7 @@ class DayWindow(Gtk.ApplicationWindow):
         gear.get_style_context().add_class("link")
         gear.connect("clicked", lambda *_: self.stack.set_visible_child_name("settings"))
         foot.pack_end(gear, False, False, 0)
-        self.entry.set_placeholder_text("> new task_")
+        self.entry.set_placeholder_text(ADD_PLACEHOLDER)
         v.pack_start(foot, False, False, 0)
         return v
 
@@ -722,7 +688,7 @@ class DayWindow(Gtk.ApplicationWindow):
             f'<span foreground="{hexc(self.look.theme["prio"][self.new_prio])}">'
             f'{PRIO_MARK[self.new_prio]}</span>')
         self.prio_pick.get_parent() and self.prio_pick.get_parent().set_tooltip_text(
-            f"{PRIO_NAME[self.new_prio]} priority for the next task · click to change")
+            next_prio_hint(self.new_prio))
 
     def _on_add(self, entry):
         # "!!! call mum" or "call mum !!!" also sets the priority.
@@ -733,39 +699,27 @@ class DayWindow(Gtk.ApplicationWindow):
         self.refresh()
 
     def refresh(self, animate=True):
-        T = self.look.theme
         self.store.ensure_today()
-        tasks = self.store.tasks
-        now = self.store.clock()
-        self.px_weekday.set_text(now.strftime("%A"))
-        self.px_bigdate.set_text(f"{now.day} {now:%B}")
-        done, total = self.store.progress()
-        left = total - done
-        self.scene.progress = (done, total)
-        # While tasks are open the ring already says "2/5": no "3 left" next to it.
-        if not tasks:
-            self.meta.set_text(T["fresh"])
-        elif left == 0:
-            self.meta.set_text(T["all_done"])
-        else:
-            self.meta.set_text("")
-        self.meta.set_visible(bool(self.meta.get_text()))
-        self.empty.set_text(T["empty"])
-        s = self.store.streak()
-        self.streak.set_text(f"◆ {s} days" if s >= 2 else "")
-        self.streak.set_visible(s >= 2)
-        self.ring.set_visible(bool(tasks))
-        self.ring.set(done / total if total else 0.0, f"{done}/{total}" if total else "",
-                      animate and self.look.anim)
+        view = today_view(self.store, self.look)
+        self.px_weekday.set_text(view.weekday)
+        self.px_bigdate.set_text(view.date)
+        self.scene.progress = (view.done, view.total)
+        self.meta.set_text(view.status)
+        self.meta.set_visible(bool(view.status))
+        self.empty.set_text(view.empty)
+        self.streak.set_text(view.streak)
+        self.streak.set_visible(bool(view.streak))
+        self.ring.set_visible(view.ring_shown)
+        self.ring.set(*view.ring, animate and self.look.anim)
         self._paint_new_prio()
 
         for row in self.list.get_children():
             self.list.remove(row)
-        for t in self.store.ordered():
-            self.list.add(self._task_row(t))
+        for r in view.rows:
+            self.list.add(self._task_row(r))
         self.list.show_all()
-        self.empty.set_visible(not tasks)
-        self.scroll.set_visible(bool(tasks))
+        self.empty.set_visible(not view.rows)
+        self.scroll.set_visible(bool(view.rows))
         self.resize(1, 1)
 
     def _task_done(self):
@@ -780,35 +734,36 @@ class DayWindow(Gtk.ApplicationWindow):
             self.scene.task_done()
         self.frames.wake()
 
-    def _task_row(self, t):
+    def _task_row(self, r):
+        """One task, from its row in the view model (day/viewmodels.py)."""
         look = self.look
         box = Gtk.Box(spacing=10)
         box.get_style_context().add_class("task")
 
         def toggle():
-            if not self.store.toggle(t["id"]):
+            if not self.store.toggle(r.id):
                 return
-            chk.done = t["done"]
+            chk.done = not r.done
             chk.queue_draw()
-            if t["done"]:
+            if chk.done:
                 self._task_done()
             GLib.timeout_add(140, lambda: (self.refresh(), False)[1])
 
-        chk = Check(look, t["prio"], t["done"], toggle, size=round(22 * look.scale))
+        chk = Check(look, r.prio, r.done, toggle, size=round(22 * look.scale))
         box.pack_start(chk, False, False, 0)
 
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
         texts.set_valign(Gtk.Align.CENTER)
-        if self.editing == t["id"]:
+        if self.editing == r.id:
             ent = Gtk.Entry()
             ent.get_style_context().add_class("edit")
             ent.set_has_frame(False)
-            ent.set_text(t["title"])
+            ent.set_text(r.title)
 
             def commit(*_):
-                if self.editing != t["id"]:
+                if self.editing != r.id:
                     return False
-                self.store.rename(t["id"], ent.get_text())
+                self.store.rename(r.id, ent.get_text())
                 self.editing = None
                 GLib.idle_add(lambda: (self.refresh(), False)[1])
                 return False
@@ -825,14 +780,13 @@ class DayWindow(Gtk.ApplicationWindow):
             GLib.idle_add(ent.grab_focus)
             texts.pack_start(ent, False, False, 0)
         else:
-            title = label(t["title"], "task-title", ellipsize=True)
-            if t["done"]:
+            title = label(r.title, "task-title", ellipsize=True)
+            if r.done:
                 title.get_style_context().add_class("done")
-                title.set_markup(f"<s>{GLib.markup_escape_text(t['title'])}</s>")
+                title.set_markup(f"<s>{GLib.markup_escape_text(r.title)}</s>")
             texts.pack_start(title, False, False, 0)
-            days = self.store.carried_days(t)
-            if days and not t["done"]:
-                texts.pack_start(self._carried_line(t, days), False, False, 0)
+            if r.carried:
+                texts.pack_start(self._carried_line(r), False, False, 0)
         box.pack_start(texts, True, True, 0)
 
         # The × is always there and only fades in on hover. Showing and hiding it
@@ -842,16 +796,16 @@ class DayWindow(Gtk.ApplicationWindow):
         dele = label("×", "del", xalign=0.5)
         dele.set_size_request(16, -1)
         dele.set_opacity(0.0)
-        del_box = clickable(dele, lambda: hovered[0] and self._delete(t["id"]))
+        del_box = clickable(dele, lambda: hovered[0] and self._delete(r.id))
         del_box.set_tooltip_text("Delete")
         box.pack_end(del_box, False, False, 0)
 
-        if not t["done"]:
+        if not r.done:
             mark = label("", "prio", xalign=1.0)
-            mark.set_markup(f'<span foreground="{hexc(look.theme["prio"][t["prio"]])}">'
-                            f'{PRIO_MARK[t["prio"]]}</span>')
-            pbox = clickable(mark, lambda: self._cycle_prio(t["id"]))
-            pbox.set_tooltip_text(f"{PRIO_NAME[t['prio']]} priority · click to change")
+            mark.set_markup(f'<span foreground="{hexc(look.theme["prio"][r.prio])}">'
+                            f'{r.mark}</span>')
+            pbox = clickable(mark, lambda: self._cycle_prio(r.id))
+            pbox.set_tooltip_text(prio_hint(r.prio))
             box.pack_end(pbox, False, False, 0)
 
         ev = Gtk.EventBox()
@@ -874,8 +828,8 @@ class DayWindow(Gtk.ApplicationWindow):
         ev.connect("leave-notify-event", hover, False)
 
         def press(_w, e):
-            if e.type == Gdk.EventType._2BUTTON_PRESS and not t["done"]:
-                self.editing = t["id"]
+            if e.type == Gdk.EventType._2BUTTON_PRESS and r.editable:
+                self.editing = r.id
                 GLib.idle_add(lambda: (self.refresh(), False)[1])
             return True
         ev.connect("button-press-event", press)
@@ -885,25 +839,22 @@ class DayWindow(Gtk.ApplicationWindow):
         ev.drag_dest_set(Gtk.DestDefaults.ALL, DND, Gdk.DragAction.MOVE)
         ev.connect("drag-begin", self._drag_begin, box)
         ev.connect("drag-data-get", lambda w, c, sel, i, tm: sel.set(
-            sel.get_target(), 8, t["id"].encode()))
+            sel.get_target(), 8, r.id.encode()))
         ev.connect("drag-data-received", lambda w, c, x, y, sel, i, tm: self._drop(
-            sel.get_data().decode(), t["id"], y < w.get_allocated_height() / 2))
+            sel.get_data().decode(), r.id, y < w.get_allocated_height() / 2))
         return ev
 
-    def _carried_line(self, t, days):
+    def _carried_line(self, r):
         """'↪ from yesterday', '↪ 3rd day', then once stale: '↪ 4th day · let go'."""
-        n = days + 1
-        nth = f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
         row = Gtk.Box(spacing=4)
-        if not self.store.is_stale(t):
-            text = "↪ from yesterday" if days == 1 else f"↪ {nth} day"
-            row.pack_start(label(text, "task-sub"), False, False, 0)
+        if not r.stale:
+            row.pack_start(label(r.carried, "task-sub"), False, False, 0)
             return row
-        stale = label(f"↪ {nth} day ·", "task-sub", "stale")
+        stale = label(r.carried, "task-sub", "stale")
         row.pack_start(stale, False, False, 0)
-        go = label("let go", "task-sub", "stale", "let-go")
-        box = clickable(go, lambda: self._delete(t["id"]))
-        box.set_tooltip_text("Drop it from today. It stays in History.")
+        go = label(LET_GO, "task-sub", "stale", "let-go")
+        box = clickable(go, lambda: self._delete(r.id))
+        box.set_tooltip_text(LET_GO_HINT)
         row.pack_start(box, False, False, 0)
         return row
 
@@ -1038,6 +989,10 @@ class DayApp(Gtk.Application):
 
     def do_activate(self):
         if self.win is None:
+            if not self.preview and not onlyone.take(DATA_PATH):    # asks the Qt Day to close
+                print(onlyone.BUSY, file=sys.stderr)
+                self.quit()
+                return
             self.win = DayWindow(self, Store(DATA_PATH, clock=self.clock), preview=self.preview)
             self.win.show_all()
             self.win.apply_settings()
@@ -1110,6 +1065,7 @@ def snapshot(path, view="today", theme=None, event=None, delay=900):
 
 
 USAGE = """usage: day_widget.py [--version] [--snapshot OUT.png [today|history|settings]]
+       day_widget.py --new        try the new interface (set it up with install.sh --new)
 
 Env: DAY_WIDGET_DATA=path/to/data.json  DAY_WIDGET_THEME=desert|nightshift
      DAY_WIDGET_SIZE=s|m|l  DAY_WIDGET_PIXEL=2|3|4  DAY_WIDGET_EVENT=worm|done

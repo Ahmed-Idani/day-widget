@@ -20,6 +20,9 @@ The scene: what the UI calls
                         every event, and moves its timer when the answer changes.
     scene.tick()        advance one frame; True if the card needs a redraw
     scene.draw(cr)      paint the whole card background
+    scene.noticed()     the pointer came over the card: somebody is looking. A scene
+                        rests (interval() is None) REST_AFTER seconds after that,
+                        so a widget behind other windows costs nothing
     scene.arrive()      events: the theme was just picked,
     scene.task_done()     a task was finished,
     scene.day_done()      the last task of the day was finished
@@ -31,6 +34,8 @@ animations off the UI never calls start(), so no timer runs at all.
 Drawing: draw(cr) may only use the calls in DRAW_CALLS, all from cairo's
 Context. A UI that is not cairo (QPainter) implements just these.
 tests/test_scenes.py draws every scene through a context that has nothing else.
+draw() paints the whole picture every time. The Qt UI finds out by itself which
+part of it changed and repaints only that (day/repaint.py).
 """
 from desert import DesertScene
 from nightshift import NightScene

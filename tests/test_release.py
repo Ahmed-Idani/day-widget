@@ -38,7 +38,7 @@ def test_installer_installs_the_latest_release():
     sh = _read("install.sh")
     assert "/releases/latest" in sh
     assert "/releases/tag/" in sh
-    assert "archive/refs/tags/$VERSION.tar.gz" in sh
+    assert "releases/download/$VERSION" in sh and "SHA256SUMS" in sh
     assert "archive/refs/heads/$BRANCH.tar.gz" in sh   # branch fallback still there
 
 

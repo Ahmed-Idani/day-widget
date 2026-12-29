@@ -13,6 +13,7 @@ import pixel
 CHEER_S, PARTY_S = 1.7, 3.4        # how long the robot celebrates, in seconds
 LAMPS = 8                          # the rack has room for this many
 IDLE_MS, BUSY_MS = 250, 40         # frame interval while waiting / celebrating
+REST_AFTER = 60                    # seconds without anyone looking until it stands still
 
 # ─────────────────────────── Cron, the robot ───────────────────────────
 
@@ -114,9 +115,14 @@ class NightScene:
         self._fast = False
         self._last = host.now()
         self._shown = None
+        self.seen = host.now()
 
     def start(self):
         self.active = True
+        self.noticed()
+
+    def noticed(self):
+        self.seen = self.host.now()
 
     def stop(self):
         self.active = False
@@ -124,7 +130,9 @@ class NightScene:
     def interval(self):
         if not self.active:
             return None
-        return BUSY_MS if self._fast else IDLE_MS
+        if self._fast:
+            return BUSY_MS
+        return IDLE_MS if self.host.now() - self.seen < REST_AFTER else None
 
     # events
     def arrive(self):
@@ -144,6 +152,7 @@ class NightScene:
         self._wake()
 
     def _wake(self):
+        self.noticed()
         if self.active:                        # fast frames from now on (the UI asks
             self._last = self.host.now()       # interval() again after an event)
             self._fast = True

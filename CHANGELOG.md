@@ -2,6 +2,27 @@
 
 All notable changes to Day. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+## [0.4.0] - 2026-12-29
+
+### Added
+- Try the new interface on an installed Day: `install.sh --new` adds **Day (new)** next to Day, with the same tasks. Day itself stays as it is and stays the default. Opening one closes the other, so they never write to your tasks at the same time.
+- The new interface has four pages, always one click away: TASKS, TIME, GROUPS and the settings.
+- Time tracking: ▶ on a task, or type what you're doing and click START. One thing runs at a time, and you can rename it while it runs. Click an entry to correct its name or times.
+- Your week on the same page: seven bars, what you did on a day, and how long each thing took.
+- Groups: sign in with Google, join with an invite code, and see who worked how long this week and your goal together. Optional; only a nickname and minutes are sent.
+- Sync: the same tasks and tracked time on all your computers. Off until you turn it on, because it sends the names of your tasks.
+
+### Changed
+- The scenes stand still a minute after you last pointed at the widget. Deep Desert used about 5% of a CPU core all day.
+- The Qt interface repaints only the stars, sand and dunes that moved, not the whole card. The picture is the same, for less than half the CPU in calm moments and about 45% less when a task is finished.
+
+### Security
+- Your tasks file can only be read by you. Existing files are fixed when Day starts.
+- Other users of the computer can't talk to a running Day (Qt interface), or sign it in to their own account.
+- The installer checks the release's checksum before it changes anything, and half a download does nothing.
+
 ## [0.3.0] - 2026-12-19
 
 ### Changed
@@ -39,5 +60,6 @@ First public version. It was never tagged as a release.
 - The cursor no longer twitches when moving over tasks.
 - The window comes to the front without GNOME warnings.
 
+[0.4.0]: https://github.com/Ahmed-Idani/day-widget/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Ahmed-Idani/day-widget/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Ahmed-Idani/day-widget/tree/57062be
