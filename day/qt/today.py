@@ -5,13 +5,13 @@ into widgets and passes clicks on to the Store.
 """
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPixmap
-from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 import pixel
 from day import tracking as tr
 from day.qt.painter import PainterCanvas
-from day.qt.widgets import (Clickable, PixelText, Ring, TaskRow, fill_list, footer,
-                            muted, plain_entry, px, qcolor, scroll_list, set_color, text_label)
+from day.qt.widgets import (Button, Clickable, IconButton, InputBox, PixelText, Ring,
+                            TaskRow, fill_list, footer, muted, px, qcolor, scroll_list, set_color, text_label)
 from day.timelog import duration
 from day.viewmodels import (ADD_HINT, ADD_PLACEHOLDER, PRIO_MARK, next_prio_hint,
                             today_view)
@@ -73,27 +73,23 @@ class TodayPage(QWidget):
         self.empty.setContentsMargins(0, 6, 0, 4)
         v.addWidget(self.empty)
 
-        add = QHBoxLayout()
-        add.setContentsMargins(0, px(look, 10), 0, px(look, 4))
-        add.setSpacing(10)
-        plus = text_label(look, "+", 19, qcolor(T["accent"]), QFont.Weight.Light)
-        plus.setFixedWidth(22)
-        plus.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        add.addWidget(plus)
-        self.entry = plain_entry(look, QLineEdit())
-        self.entry.setPlaceholderText(ADD_PLACEHOLDER)
+        v.addSpacing(px(look, 10))
+        add = InputBox(look, ADD_PLACEHOLDER, self._on_add)
+        self.entry = add.entry
         self.entry.setToolTip(ADD_HINT)
-        self.entry.returnPressed.connect(self._on_add)
-        add.addWidget(self.entry, 1)
         self.prio_pick = Clickable(look, "", 13, QColor(), self._cycle_new_prio,
                                    QFont.Weight.Bold)
         self.prio_pick.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        add.addWidget(self.prio_pick)
-        v.addLayout(add)
+        add.row.addWidget(self.prio_pick)
+        add.row.addWidget(Button(look, "ADD", self._on_add))
+        v.addWidget(add)
         foot, (*_others, self.track_link) = footer(look, [
             ("[ HISTORY ]", lambda: self.win.show_page("history")),
             ("[ STATS ]", lambda: self.win.show_page("summary")),
             ("[ TRACK ]", lambda: self.win.show_page("track"))])
+        foot.addStretch(1)
+        self.gear = IconButton(look, "gear", lambda: self.win.show_page("settings"), "Settings")
+        foot.addWidget(self.gear)
         v.addLayout(foot)
 
     # ── where the scene draws ──

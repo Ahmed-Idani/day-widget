@@ -74,6 +74,15 @@ def clean_title(text):
     return " ".join((text or "").split())[:MAX_TITLE]
 
 
+def same_work(a, b):
+    """Whether two names differ in their #tags only."""
+    return _without_tags(a) == _without_tags(b)
+
+
+def _without_tags(title):
+    return " ".join(w for w in title.split() if not w.startswith("#")) or title
+
+
 def parse_span(text):
     """'write report 9:00-10:30' -> ('write report', (9:00, 10:30)); no times: (text, None)."""
     m = _SPAN_RE.search(text or "")
@@ -298,6 +307,17 @@ class TimeLog:
         e = self.find(eid)
         return self.start(e.title, e.task) if e else False
 
+    def rename_running(self, title):
+        """Give what runs another name; the time goes on. False without a name."""
+        title = clean_title(title)
+        if not self.running or not title:
+            return False
+        if not same_work(title, self.running["title"]):
+            self.running["task"] = None         # as in edit()
+        self.running["title"] = title
+        self.save()
+        return True
+
     def is_running(self, task):
         """Whether the running entry belongs to this task."""
         return bool(self.running) and self.running["task"] == task
@@ -345,7 +365,7 @@ class TimeLog:
                            secs=secs if secs is not None else old.secs)
         if not new.title or not self._possible(new.start, new.secs):
             return False
-        if new.title != old.title:
+        if not same_work(new.title, old.title):
             new = new._replace(task=None)       # it says something else than the task now
         self.entries.remove(old)
         self._insert(new)

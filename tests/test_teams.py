@@ -82,3 +82,19 @@ def test_what_does_not_fit_is_cut():
     v = teams.group_view(long, WED)
     assert v.name == "The very long.." and v.together == "999h of 1000h"
     assert teams.group_view(board(("me", 0, 0)), WED).members[0].time == "0m"
+
+
+def test_all_groups_at_a_glance():
+    groups = [{"id": str(i), "name": "G", "goal": goal, "people": people, "minutes": 300, "place": place}
+              for i, (goal, people, place) in enumerate(((600, 5, 2), (0, 3, 0), (0, 1, 1), (0, 20, 11)))]
+    a, b, c, d = teams.group_cards(groups)
+    assert (a.about, a.time, a.goal) == ("you are 2nd of 5", "5h of 10h", 0.5)
+    assert (b.about, b.goal, c.about, d.about) == ("3 people", -1, "only you so far", "you are 11th of 20")
+    old = teams.group_cards([{"id": "g", "name": "G", "goal": 0}])[0]       # an older server
+    assert old.about == ""
+
+
+@pytest.mark.parametrize("text, code", [(" abcde-fghjk\n", "ABCDE-FGHJK"), ("ABCDEFGHJK", "ABCDEFGHJK"),
+                                        ("my password", ""), ("", ""), (None, "")])
+def test_only_a_code_is_taken_from_the_clipboard(text, code):
+    assert teams.code_in(text) == code

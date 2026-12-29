@@ -61,8 +61,8 @@ def test_days_newest_first_with_counts(world):
                   "2026-12-18": [task("c", done=True)],
                   "2026-12-14": [task("d", done=True)]}).view()
     assert view.summary == "3 of 4 tasks done · 3 days" and view.empty == view.more == ""
-    assert [(d.name, d.count, d.frac) for d in view.days] == [
-        ("Today", "1/2", 0.5), ("Yesterday", "1/1", 1.0), ("Mon 14 Dec", "1/1", 1.0)]
+    assert [(d.name, d.count) for d in view.days] == [
+        ("Today", "1/2"), ("Yesterday", "1/1"), ("Mon 14 Dec", "1/1")]
 
 
 def test_one_of_each_is_not_a_plural(world):
@@ -72,8 +72,8 @@ def test_one_of_each_is_not_a_plural(world):
 def test_done_first_then_by_priority(world):
     day = world({"2026-12-18": [task("low", 3, True), task("open", 1, moved=True),
                                 task("high", 1, True)]}).view().days[0]
-    assert [(r.title, r.prio, r.done) for r in day.rows] == [
-        ("high", 1, True), ("low", 3, True), ("open", 1, False)]
+    assert [(r.title, r.prio, r.state) for r in day.rows] == [
+        ("high", 1, "done"), ("low", 3, "done"), ("open", 1, "moved")]
 
 
 def test_without_a_tracker_nothing_speaks_of_time(world):
@@ -96,7 +96,7 @@ def test_a_day_without_tasks(world):
                  [entry("2026-12-16T09:00", 30)]).view()
     assert [d.key for d in view.days] == ["2026-12-17", "2026-12-16"]
     day = view.days[1]
-    assert (day.count, day.frac, day.time) == ("", 0.0, "30m")
+    assert (day.count, day.time) == ("", "30m") and day.rows[0].state == "work"
     assert shown(day) == [(OTHER_WORK, "30m")]
     assert view.summary == "1 of 1 task done · 2 days"
 
@@ -113,22 +113,22 @@ def test_a_rolled_over_task_counts_once_and_its_time_adds_up(world):
     view = w.view()
     assert view.summary == "1 of 1 task done · 3 days" and view.tracked == "54m tracked"
     assert [(d.name, d.count, d.time) for d in view.days] == [
-        ("Today", "1/1", "19m"), ("Yesterday", f"1 {MOVED}", "18m"),
-        ("Thu 17 Dec", f"1 {MOVED}", "17m")]
+        ("Today", "1/1", "19m"), ("Yesterday", "0/1", "18m"),
+        ("Thu 17 Dec", "0/1", "17m")]
     assert [shown(d) for d in view.days] == [
-        [("essay", "19m")], [("essay", "18m ↪")], [("essay", "17m ↪")]]
-    assert {d.rows[0].tip for d in view.days} == {"54m in all"}
+        [("essay", "19m")], [("essay", "18m")], [("essay", "17m")]]
+    assert [d.rows[0].state for d in view.days] == ["done", "moved", "moved"]
+    assert [d.rows[0].tip for d in view.days] == ["54m in all"] + 2 * [f"{MOVED}\n54m in all"]
 
 
 def test_moved_without_time_and_next_to_finished_ones(world):
     day = world({"2026-12-18": [task("a", done=True), task("b", moved=True)]}).view().days[0]
-    assert (day.count, day.frac) == ("1/1 · 1 ↪", 1.0)
-    assert shown(day) == [("a", ""), ("b", MOVED)]
+    assert day.count == "1/2" and [(r.state, r.tip) for r in day.rows] == [("done", ""), ("moved", MOVED)]
 
 
 def test_opening_it_on_a_new_day_runs_the_carry_over_first(world):
     view = world({"2026-12-18": [task("walk")]}).view()
-    assert [(d.name, d.count) for d in view.days] == [("Today", "0/1"), ("Yesterday", f"1 {MOVED}")]
+    assert [(d.name, d.count) for d in view.days] == [("Today", "0/1"), ("Yesterday", "0/1")]
 
 
 def test_time_on_a_task_that_is_not_on_that_day(world):
@@ -184,3 +184,19 @@ def test_a_year_is_shown_in_parts_and_quickly(world):
     assert view.summary == "2920 of 2920 tasks done · 365 days"
     assert w.view(364).more == "show more · 1 older day" and w.view(365).more == ""
     assert len(w.view(1000).days) == 365
+
+
+def test_the_calendar(world):
+    view = world({"2026-12-19": [task("a", done=True), task("b", done=True), task("c")],
+                  "2026-12-14": [task("d", done=True)], "2026-12-13": [task("e", moved=True)]},
+                 [entry("2026-12-12T09:00", 30)]).view()
+    days = {d.key: d for d in view.calendar}
+    assert dt.date.fromisoformat(view.calendar[0].key).weekday() == 0
+    assert view.calendar[-1].key == "2026-12-19" and len(days) == len(view.calendar)
+    assert [days[f"2026-12-{d}"].value for d in (19, 14, 13, 12, 11)] == [1, 0.5, 0, 0, 0]
+    assert [days[f"2026-12-{d}"].happened for d in (19, 14, 13, 12, 11)] == [True] * 4 + [False]
+    assert days["2026-12-19"].tip == "Today · 2 of 3 done"
+    assert days["2026-12-13"].tip == "Sun 13 Dec · 0 of 1 done · 1 moved on"
+    assert days["2026-12-12"].tip == "Sat 12 Dec · 30m" and days["2026-12-11"].tip == "Fri 11 Dec"
+    assert days["2026-12-07"].month == "Dec" and days["2026-12-14"].month == ""
+    assert world().view().calendar == ()

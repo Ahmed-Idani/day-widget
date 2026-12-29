@@ -188,7 +188,7 @@ class Account:
     def exchange(self, totals, week, group=None):
         """Send the days, get the groups: {"me", "groups", "board" of `group` or the first}."""
         self.call("PUT", "/totals", {"totals": totals})
-        me, groups = self.call("GET", "/me"), self.call("GET", "/groups")
+        me, groups = self.call("GET", "/me"), self.call("GET", f"/groups?week={week}")
         ids = [g["id"] for g in groups]
         shown = group if group in ids else ids[0] if ids else None
         board = self.call("GET", f"/groups/{shown}/board?week={week}") if shown else None

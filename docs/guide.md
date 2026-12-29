@@ -33,7 +33,7 @@ It installs the latest release into your home folder, adds **Day** to your apps 
 
 ## Trying the new interface
 
-The next Day has a new interface with [time tracking](#tracking-your-time), statistics and [groups](#groups). History and Settings are not in it yet. On Linux you can try it now, next to the Day you have:
+The next Day has a new interface with [time tracking](#tracking-your-time), statistics and [groups](#groups). On Linux you can try it now, next to the Day you have:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash -s -- --new
@@ -85,11 +85,12 @@ Tasks are what you plan. Time entries are what you did. They work together, but 
 | To… | Do this |
 |---|---|
 | Track a task | Click **▶** on it. Click **▮▮** to pause. Only one thing runs at a time. |
-| Track anything else | Open **[ TRACK ]**, type what you're doing, press <kbd>Enter</kbd>. |
+| Track anything else | Open **[ TRACK ]**, type what you're doing, click **START**. Or pick one of today's tasks there. |
+| Change the name of what runs | Click the name. |
 | Go on with something from before | Click **▶** on its entry. |
 | Add time you forgot to track | Type it with its times: `biology 9:00-10:30`. |
 | Correct an entry | Double-click it and change the name or the times. |
-| Sort your time into categories | Put a `#tag` in the name: `chapter 7 #biology`. |
+| Sort your time into categories | Put a `#tag` in the name: `chapter 7 #biology`. You can add it later, by changing the name. |
 | Plan how long a task takes | Add it when you type the task: `lab report ~45m`, `~1h30`. |
 
 **What happens to the time when…**
@@ -103,15 +104,18 @@ Day never watches your keyboard or mouse, so it can't know that you walked away.
 
 **[ STATS ]** shows the last 7, 30 or 90 days: hours a day and your categories. **[ BIGGER ]** opens a window with more: when you work best, priorities, and what you planned against what it took. Point at anything to see its exact value. Day only draws a conclusion when there is enough to go on.
 
+**[ HISTORY ]** starts with a calendar: the stronger the colour, the more you finished that day. Click a day to go to it. Every day shows a mark for each task: a full block is done, an arrow moved to the next day, an empty one is still open.
+
 ## Groups
 
 Study or work next to each other: a private group sees who did how much this week. Open it with **[ GROUPS ]** on the TRACK page. You need an account for this and for [sync](#sync), and for nothing else.
 
-- **Sign in with Google.** Your browser opens. Day learns neither your email nor your name; you start as "Nomad 1234" and can **rename** yourself.
-- **Start a group** with **new group** and send the invite code to your friends, or paste a code you got.
+- **Sign in with Google.** Your browser opens. Day learns neither your email nor your name; you start as "Nomad 1234" and can change that under **[ ACCOUNT ]**.
+- **NEW GROUP** makes one: **COPY INVITE** and send the code to your friends. **JOIN WITH A CODE** if you got one; the code you just copied is already filled in.
+- **All your groups** are on one page, with your place in each. Click one to see everybody. You can be in 3 groups, with up to 20 people each.
 - **The goal** is for everybody together, in hours a week. Who started the group sets it.
 - **The week** starts on Monday. Time from before you joined stays private.
-- **Leave**, **sign out** and **delete account** are at the bottom. Deleting removes everything at once; the server's nightly backups forget it within 14 days.
+- **Leave this group** is under its ranking, **sign out** and **delete account** are under **[ ACCOUNT ]**. Deleting removes everything at once; the server's nightly backups forget it within 14 days.
 
 ## Sync
 
@@ -119,7 +123,7 @@ Study or work next to each other: a private group sees who did how much this wee
 
 The same tasks and tracked time on all your computers. It is **off until you turn it on**, because it sends more than groups do: your tasks and your tracked time, with their names, go to Day's server, and whoever runs it can read them. Your groups can't.
 
-- **Turn it on** on the GROUPS page, on each computer: sign in with the same account, click **sync my computers**, read what is sent, click **yes, sync them**.
+- **Turn it on** on each computer: click the gear on the first page, sign in with the same account, open **ACCOUNT AND SYNC**, click **sync my computers**, read what is sent, click **yes, sync them**.
 - **When:** a few seconds after a change, at the start, and every five minutes. Offline, Day works as always and catches up later, even after weeks.
 - **Changed on both computers?** A tick here and a new name there both stay. If both changed the same thing, the later change wins. If you delete a task on one and change it later on the other, it stays.
 - **What stays on its computer:** settings, the window's place and a running timer. A time entry travels once you pause it.
@@ -140,7 +144,7 @@ In the new Qt interface, History also shows the time you tracked, for each day a
 
 ## Settings
 
-Click **[ SETTINGS ]**.
+Click **[ SETTINGS ]**, or the gear in the [new interface](#trying-the-new-interface).
 
 | Setting | Choices | Default | What it does |
 |---|---|---|---|

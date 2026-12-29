@@ -1,5 +1,6 @@
 """What the GROUPS page shows, and what a group gets to know. No GTK, no Qt, no network."""
 import datetime as dt
+import re
 from dataclasses import dataclass
 
 from day import analytics as an
@@ -10,10 +11,13 @@ WHAT = ("Study or work next to each other. A private group sees who did how much
         "and works on a goal together.")
 PRIVACY = ("Your group sees your nickname, your minutes and how many tasks you finished. "
            "Never what they are. Nothing is sent before you sign in.")
-ALONE = "You are in no group yet.\nPaste an invite code, or start your own."
-ASK = {"join": "> paste an invite code_", "new": "> name of the new group_",
-       "rename": "> your nickname_", "goal": "> hours a week, together_"}
+ALONE = "You are in no group yet. Start one and send the code to your friends, or join theirs."
+ASK = {"join": "Paste an invite code", "new": "Name of the new group",
+       "rename": "Your new name", "goal": "Hours a week, together"}
+GO = {"join": "JOIN", "new": "CREATE", "rename": "SAVE", "goal": "SET"}
 MAX_GOAL_HOURS = 1000
+
+_CODE = re.compile(r"\s*[A-Z2-9]{5}-?[A-Z2-9]{5}\s*", re.I)
 
 
 def _long(secs):
@@ -54,6 +58,48 @@ def goal_minutes(text):
     return round(hours * 60) if 0 <= hours <= MAX_GOAL_HOURS else None
 
 
+def code_in(text):
+    """The invite code, if that is all the text is (what the user copied), or ""."""
+    return text.strip().upper() if isinstance(text, str) and _CODE.fullmatch(text) else ""
+
+
+def days_left(today):
+    left = 7 - today.weekday()
+    return "last day of the week" if left == 1 else f"{left} days left"
+
+
+@dataclass(frozen=True)
+class GroupCard:
+    """One group in the list of all."""
+    id: str
+    name: str
+    about: str                     # "2nd of 5"
+    time: str                      # "12h 30m of 20h"
+    goal: float                    # 0..1, or -1 without a goal
+
+
+def nickname(club):
+    return _short((club.get("me") or {}).get("nickname") or "You")
+
+
+def group_cards(groups):
+    """groups: the server's answer to /groups."""
+    out = []
+    for g in groups:
+        people, place, total, goal = (g.get(k) or 0 for k in ("people", "place", "minutes", "goal"))
+        about = "only you so far" if people == 1 else \
+            f"you are {_nth(place)} of {people}" if place else f"{people} people" if people else ""
+        out.append(GroupCard(g["id"], g["name"], about,
+                             _hours(total) + (f" of {_hours(goal)}" if goal else ""),
+                             min(1.0, total / goal) if goal else -1.0))
+    return out
+
+
+def _nth(n):
+    end = "th" if n % 100 in (11, 12, 13) else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{end}"
+
+
 @dataclass(frozen=True)
 class Member:
     place: str                     # "1", or "-" before the first minute
@@ -88,12 +134,11 @@ def group_view(board, today):
                            _long(p["minutes"] * 60), f"{p['tasks']} done" if p["tasks"] else "",
                            p["minutes"] / top if top else 0.0, p["you"]))
     total, goal = board["minutes"], board["goal"]
-    left = 7 - today.weekday()
     return GroupView(
         name=_short(board["name"]), invite=f"{board['invite'][:5]}-{board['invite'][5:]}",
         together=_hours(total) + (f" of {_hours(goal)}" if goal else " together"),
         goal=min(1.0, total / goal) if goal else -1.0, nudge=_nudge(people, total, goal),
-        days_left="last day of the week" if left == 1 else f"{left} days left",
+        days_left=days_left(today),
         members=tuple(rows), owner=board["owner"])
 
 

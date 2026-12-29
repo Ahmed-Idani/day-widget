@@ -146,6 +146,7 @@ def test_nothing_is_sent_until_the_second_click(make, server):
     add(win, "secret")
     settle()
     win.show_page("groups")
+    win.page.go("account")
     settle()
     assert win.page.sync_text.isHidden() and win.page.links["erase"].isHidden()
     click(win, "sync")
@@ -164,6 +165,7 @@ def test_turning_it_off_and_erasing(make, server):
     add(win, "a")
     settle()
     win.show_page("groups")
+    win.page.go("account")
     click(win, "sync")
     assert not win.syncing.sync.on and len(server.items()) == 1 and not win.syncing.regular.isActive()
     win.account.online = False
@@ -183,6 +185,7 @@ def test_deleting_the_account_turns_it_off(make, server):
     add(win, "a")
     settle()
     win.show_page("groups")
+    win.page.go("account")
     settle()
     win.club = {"groups": [], "board": None}
     win.page.refresh()
@@ -232,6 +235,7 @@ def test_a_picture_never_syncs(tmp_path, server):
 def test_signed_out_by_the_server(make, server, monkeypatch):
     win = make("home")
     win.show_page("groups")
+    win.page.go("account")
 
     def refuse(*_a):
         raise sync.AccountError("Sign in again.", 401)

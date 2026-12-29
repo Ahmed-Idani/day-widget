@@ -19,8 +19,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT)
 import themes  # noqa: E402
 from day.qt.stats import Chart  # noqa: E402
-from day.qt.track import EntryRow  # noqa: E402
-from day.qt.widgets import Clickable, Elided, TaskRow  # noqa: E402
+from day.qt.track import EntryRow, PickRow  # noqa: E402
+from day.qt.widgets import Button, Clickable, Elided, TaskRow  # noqa: E402
 from day.qt.window import DayWindow  # noqa: E402
 from day_core import Store  # noqa: E402
 
@@ -123,7 +123,7 @@ def test_a_planned_time_is_typed_with_the_task(make):
 def test_to_the_track_page_and_back(make):
     win = make([task("walk")])
     click(link(win.page, "TRACK"))
-    assert win.page_name == "track" and "No time tracked yet" in texts(win.page)
+    assert win.page_name == "track" and "or start one of today's tasks" in texts(win.page)
     click(link(win.page, "TODAY"))
     assert win.page_name == "today" and len(rows(win, TaskRow)) == 1
 
@@ -272,3 +272,38 @@ def test_a_list_has_room_for_its_rows_after_every_change(make):
     fits()
     win.show_page("today")
     fits()
+
+
+def test_the_running_name_can_be_changed(make):
+    win = make([task("write")])
+    win.show_page("track")
+    click(win.page.list.findChildren(PickRow)[0])
+    QTest.qWait(20)
+    root = win.log.running["task"]
+    assert root and win.page.now.isVisible() and not win.page.list.findChildren(PickRow)
+    click(win.page.now_name)
+    assert win.page.now_edit.isVisible() and win.page.now_edit.hasFocus()
+    win.page.tick()                                     # a minute later it is still being typed
+    win.page.now_edit.setText("write #work")
+    click(win.page.now_link)
+    assert win.log.running["title"] == "write #work" and win.log.running["task"] == root
+    assert win.page.now_name.isVisible() and win.page.now_name.text == "write #work"
+    click(win.page.now_link)
+    win.page.now_edit.setText("no")
+    QTest.keyClick(win.page.now_edit, Qt.Key.Key_Escape)
+    assert win.log.running["title"] == "write #work"
+    click(win.page.now_link)
+    win.log.pause()
+    win.tracked()
+    assert win.page.editing is None and win.page.now.isHidden()
+
+
+def test_the_buttons_do_what_enter_does(make):
+    win = make()
+    QTest.keyClicks(win.page.entry, "walk")
+    click(next(b for b in win.page.findChildren(Button) if b.text() == "ADD"))
+    assert [t["title"] for t in win.store.tasks] == ["walk"]
+    win.show_page("track")
+    QTest.keyClicks(win.page.entry, "read")
+    click(win.page.go)
+    assert win.log.running["title"] == "read"

@@ -8,7 +8,7 @@ import pytest
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 pytest.importorskip("PySide6.QtWidgets")
-from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtCore import QPoint, Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QLabel, QWidget  # noqa: E402
 
@@ -153,3 +153,27 @@ def test_nothing_is_cut_off_or_widens_the_card(make, theme, size):
     assert "31 Dec 2026" in names(win)
     for head in heads:
         assert head.name.width() >= head.name.sizeHint().width(), head.day.name
+
+
+def test_a_click_on_the_calendar_goes_to_that_day(make):
+    win = make([tasks(ago, 3) for ago in range(60)])
+    win.show_page("history")
+    page = win.page
+    QTest.qWait(30)
+    target = page.days[-31].key
+    x, y, w, h, _i = next(hit for hit in page.calendar.hits if page.days[hit[4]].key == target)
+    at = QPoint(round(x + w / 2), round(y + h / 2))
+    QTest.mouseMove(page.calendar, at)
+    QTest.mouseClick(page.calendar, Qt.MouseButton.LeftButton, pos=at)
+    QTest.qWait(60)
+    assert page.open == {target} and len(listed(win, TaskLine)) == 3
+    head = page._head(target)
+    assert 0 <= head.mapTo(page.scroll, QPoint(0, 0)).y() < 20
+
+
+def test_a_day_with_nothing_opens_nothing(make):
+    win = make([tasks(0)])
+    win.show_page("history")
+    before = set(win.page.open)
+    win.page._show_day(0)
+    assert win.page.open == before

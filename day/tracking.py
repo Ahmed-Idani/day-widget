@@ -10,12 +10,16 @@ from day import analytics as an
 from day.timelog import duration, parse_span, split_estimate
 from day_core import nice_day, parse_task, zone
 
-TRACK_PLACEHOLDER = "> what are you working on?_"
+TRACK_PLACEHOLDER = "What are you working on?"
+SWITCH_PLACEHOLDER = "Switch to something else"
+RENAME = "Click to change the name"
 TRACK_HINT = ("Enter starts the timer · #tag makes a category\n"
               "Add past work with its times: write report 9:00-10:30")
 TAG_HINT = "Add #study to a name to give it a category."
-LONG_HINT = "Running for a long time. Forgot to pause? Double-click the entry later to correct it."
-EMPTY = "No time tracked yet.\nType what you are doing, or press ▶ on a task."
+LONG_HINT = "Running for a long time. Forgot to pause? Pause it, then double-click the entry to correct it."
+EMPTY = "Nothing tracked yet. Type what you are doing and press START."
+PICK = "or start one of today's tasks"
+PICKS = 4
 DAYS_SHOWN = 14                    # older entries are in the statistics
 SPANS = (7, 30, 90)
 
@@ -139,6 +143,7 @@ class TrackView:
     elapsed: str                   # "42m"
     long: bool                     # so long that it may have been forgotten
     days: tuple                    # EntryDay, newest first
+    picks: tuple                   # (id, title) of open tasks to start; none while something runs
     bars: tuple                    # (secs) of the last seven days
     finding: str                   # one line worth reading, or ""
     empty: str
@@ -185,11 +190,15 @@ def track_view(store, log):
     return TrackView(
         today=duration(an.total(an.between(parts, today, today))) if parts else
         duration(0) if log.running else "0m",
-        week=text, running=log.running["title"] if log.running else "",
+        week=text if days or before else "",          # else it is what the line above says
+        running=log.running["title"] if log.running else "",
         elapsed=duration(log.running_secs()) if log.running else "", long=log.long_running,
-        days=days, bars=tuple(s for _d, s in an.per_day(week, today - dt.timedelta(days=6), today)),
+        days=days, picks=() if log.running else tuple(
+            (t["id"], t["title"]) for t in store.ordered() if not t["done"])[:2 if days else PICKS],
+        bars=tuple(s for _d, s in an.per_day(week, today - dt.timedelta(days=6), today)),
         finding=found[0].text if found else TAG_HINT if parts and not any(
-            an.tags_of(p.title) for p in parts) else "", empty="" if days or log.running else EMPTY)
+            an.tags_of(p.title) for p in parts) else "", empty="" if days or log.running or any(
+            not t["done"] for t in store.tasks) else EMPTY)
 
 
 # ── the statistics window ──
@@ -274,6 +283,7 @@ def stats_view(store, log, span=7):
              f"{len(pairs)} tasks" if factor else f"{len(pairs)} of 5 tasks needed"),
     )
     tags = an.per_tag(parts, keep=6)
+    untagged = [t for t, _s in tags] == [an.UNTAGGED]       # one full bar would say nothing
     prios = an.per_prio(parts, tasks)
     top, top_prio = max(s for _t, s in tags), max(max(prios.values()), 1)
     found = an.findings(dict(store.history()), store.roots(), entries, log.estimates,
@@ -282,9 +292,9 @@ def stats_view(store, log, span=7):
         span=span, period=period, tiles=tiles,
         bars_title="hours a week" if span == 90 else "hours a day",
         bars=_bars(parts, first, last, span), heat=tuple(tuple(r) for r in an.heatmap(parts)),
-        tags=tuple(Line(t, duration(s), s / top, f"{t}: {an.share(s, now)}% of your time")
+        tags=() if untagged else tuple(Line(t, duration(s), s / top, f"{t}: {an.share(s, now)}% of your time")
                    for t, s in tags),
-        tag_hint=TAG_HINT if [t for t, _s in tags] == [an.UNTAGGED] else "",
+        tag_hint=TAG_HINT if untagged else "",
         prios=tuple(Line({1: "High", 2: "Medium", 3: "Low"}[p], duration(s) if s else "0m",
                          s / top_prio, f"{an.share(s, now)}% of your time", p)
                     for p, s in prios.items()) if any(prios.values()) else (),

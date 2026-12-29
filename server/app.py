@@ -479,10 +479,32 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
                 "invite": team["invite"], "owner": team["owner"] == user["id"]}
 
     @app.get("/groups")
-    def groups(user=Depends(me), c=Depends(con)):
-        return [show(t, user) for t in c.execute(
+    def groups(week: str = "", user=Depends(me), c=Depends(con)):
+        """All groups of the user; with a week also how each is doing, and the user's place."""
+        out = [show(t, user) for t in c.execute(
             "SELECT t.* FROM teams t JOIN members m ON m.team = t.id WHERE m.user = ? "
-            "ORDER BY m.joined, m.rowid", (user["id"],))]
+            "ORDER BY m.joined, m.rowid", (user["id"],)).fetchall()]
+        for g in out if week else ():
+            rows = ranking(c, g["id"], week)[1]
+            mine = next((r["minutes"] for r in rows if r["id"] == user["id"]), 0)
+            g.update(people=len(rows), minutes=sum(r["minutes"] for r in rows),
+                     place=1 + sum(r["minutes"] > mine for r in rows) if mine else 0)
+        return out
+
+    def ranking(c, tid, week):
+        """(first day, rows): the members and what they did in the seven days from `week` on."""
+        try:
+            first = dt.date.fromisoformat(week)
+            last = first + dt.timedelta(days=6)
+        except (ValueError, OverflowError):
+            raise HTTPException(422, "Which week?") from None
+        return first, c.execute(
+            "SELECT u.id, u.nickname, coalesce(sum(t.minutes), 0) minutes, "
+            "coalesce(sum(t.tasks), 0) tasks FROM members m JOIN users u ON u.id = m.user "
+            "LEFT JOIN totals t ON t.user = u.id AND t.day BETWEEN ? AND ? AND t.day >= "
+            "date(m.joined, 'unixepoch', '-1 day') WHERE m.team = ? "
+            "GROUP BY u.id ORDER BY minutes DESC, tasks DESC, u.nickname",
+            (first.isoformat(), last.isoformat(), tid)).fetchall()
 
     @app.post("/groups")
     def create_group(body: TeamIn, user=Depends(me), c=Depends(con)):
@@ -546,18 +568,7 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
     def board(tid: str, week: str, user=Depends(me), c=Depends(con)):
         """The seven days from `week` on: who did how much, most time first."""
         team = team_of(c, tid, user)
-        try:
-            first = dt.date.fromisoformat(week)
-            last = first + dt.timedelta(days=6)
-        except (ValueError, OverflowError):
-            raise HTTPException(422, "Which week?") from None
-        rows = c.execute(
-            "SELECT u.id, u.nickname, coalesce(sum(t.minutes), 0) minutes, "
-            "coalesce(sum(t.tasks), 0) tasks FROM members m JOIN users u ON u.id = m.user "
-            "LEFT JOIN totals t ON t.user = u.id AND t.day BETWEEN ? AND ? AND t.day >= "
-            "date(m.joined, 'unixepoch', '-1 day') WHERE m.team = ? "
-            "GROUP BY u.id ORDER BY minutes DESC, tasks DESC, u.nickname",
-            (first.isoformat(), last.isoformat(), tid)).fetchall()
+        first, rows = ranking(c, tid, week)
         return {**show(team, user), "week": first.isoformat(),
                 "minutes": sum(r["minutes"] for r in rows),
                 "members": [{"id": r["id"], "nickname": r["nickname"], "minutes": r["minutes"],

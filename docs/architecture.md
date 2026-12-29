@@ -28,7 +28,7 @@ Day is a small desktop widget written in Python. One UI toolkit, **Qt** (through
 
 ## Modules
 
-**Where the move stands (December 2026).** In `day/` already: `viewmodels.py` (the today page), `history.py` (the history page), `platform.py` (where data lives) and `day/qt/` with the today and history pages, the window, the widgets and the painter. Still at the top level, to move later: `day_core.py`, `themes.py`, `look.py`, `pixel.py`, `scenes.py` with `desert.py` and `nightshift.py`, `updates.py`. Until `day/canvas.py` exists, the drawing calls are `scenes.DRAW_CALLS`. Run the Qt UI from the repository root with `python -m day.qt.app`.
+**Where the move stands (December 2026).** In `day/` already: `viewmodels.py` (the today page), `history.py` (the history page), `platform.py` (where data lives) and `day/qt/` with all pages, the window, the widgets and the painter. Still at the top level, to move later: `day_core.py`, `themes.py`, `look.py`, `pixel.py`, `scenes.py` with `desert.py` and `nightshift.py`, `updates.py`. Until `day/canvas.py` exists, the drawing calls are `scenes.DRAW_CALLS`. Run the Qt UI from the repository root with `python -m day.qt.app`.
 
 **Two interfaces, until GTK goes.** Installs open the GTK widget. `install.sh --new` adds the venv and a second launcher, whose `day-widget --new` restarts itself with the venv's Python (`day/preview.py`), inside a systemd scope with a memory and CPU limit where that works. Two running programs would overwrite each other's `data.json`, so whoever shows the widget holds a lock on `data.json.lock` (`day/onlyone.py`). Starting the other interface sends the holder SIGTERM and waits for the lock before it reads the file; if the holder stays, it does not start. Day 0.3.0 has no lock, so the Qt UI also looks for its D-Bus name. Going back to 0.3.0 while the Qt UI runs is the one case nobody checks; the installer stops both first.
 
@@ -47,7 +47,7 @@ Day is a small desktop widget written in Python. One UI toolkit, **Qt** (through
 | `day/timelog.py` | `TimeLog`: time entries, the running one, estimates, in `time.json`. | stdlib |
 | `day/analytics.py` | Counting: sums, heatmap, estimates against reality, findings. Pure functions. | `timelog` |
 | `day/tracking.py` | View models of the TRACK page and the statistics window, and what the user can do there. | `core`, `timelog`, `analytics` |
-| `day/history.py` | View model of the HISTORY page: days, counts, and the time per day and per task. Only as many days as the page asks for. | `core`, `timelog`, `analytics`, `tracking` |
+| `day/history.py` | View model of the HISTORY page: the calendar, days, a state for each task, and the time per day and per task. Only as many days as the page asks for. | `core`, `timelog`, `analytics`, `tracking` |
 | `day/charts.py` | The charts, drawn with the `Canvas` calls only. | `pixel` |
 | `day/account.py` | The optional account: signing in through the browser, calls to Day's server. Blocking; the UI runs it on a thread. | stdlib |
 | `day/teams.py` | What a group gets to know, and the view model of the GROUPS page. | `analytics`, `timelog`, `tracking` |

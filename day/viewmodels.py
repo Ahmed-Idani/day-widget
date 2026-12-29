@@ -7,12 +7,17 @@ them, so they can't say different things.
 
 So far: the today page.
 """
+import os
 from dataclasses import dataclass
+
+import updates
+from day.platform import system_tz
+from day_core import TIMEZONES
 
 PRIO_MARK = {1: "!!!", 2: "!!", 3: "!"}
 PRIO_NAME = {1: "High", 2: "Medium", 3: "Low"}
 
-ADD_PLACEHOLDER = "> new task_"
+ADD_PLACEHOLDER = "Add a task"
 ADD_HINT = ("Enter to add · start or end with !!! / !! / ! for priority\n"
             "~30m plans half an hour · #tag makes a category\n"
             "Drag tasks to reorder · double-click to edit")
@@ -111,3 +116,25 @@ def today_view(store, look):
     return TodayView(weekday=day.strftime("%A"), date=f"{day.day} {day:%B}", status=status,
                      streak=f"◆ {days} days" if days >= 2 else "", done=done, total=total,
                      rows=tuple(rows), empty=theme["empty"])
+
+
+# ── settings ──
+
+SETTINGS = (("size", "Size", (("s", "S"), ("m", "M"), ("l", "L"))),
+            ("anim", "Animations", ((True, "On"), (False, "Off"))),
+            ("pixel", "Pixels", ((2, "2"), (3, "3"), (4, "4"))))
+
+
+def zones(current):
+    """The time zones to choose from; "" is the computer's. One from the file stays."""
+    return TIMEZONES if current in TIMEZONES else (*TIMEZONES, current)
+
+
+def zone_name(name):
+    return name.replace("_", " ") if name else f"System ({system_tz()})"
+
+
+def about(path):
+    version = updates.read_version(os.path.join(os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__))), updates.MAIN))
+    return f"Tasks are saved in {path}" + (f"\nDay {version}" if version else "")

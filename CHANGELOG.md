@@ -8,7 +8,8 @@ All notable changes to Day. The format follows [Keep a Changelog](https://keepac
 - Try the new interface on an installed Day: `install.sh --new` adds **Day (new)** next to Day, with the same tasks. Day itself stays as it is and stays the default. Opening one closes the other, so they never write to your tasks at the same time.
 - Time tracking in the Qt interface: ▶ on a task or the new TRACK page, entries you can edit, `~30m` estimates and `#tags`.
 - Groups: sign in with Google, join with an invite code, and see the week's ranking and your goal together. Optional; only minutes and counts are sent.
-- History in the Qt interface: every past day with its tasks, as before, and now the time you tracked on each day and task. Long histories open 14 days at a time.
+- History in the Qt interface: a calendar of your days, a mark for every task (done, moved on, open), and the time you tracked. Long histories open 14 days at a time.
+- Settings in the Qt interface, behind the gear on the first page.
 - Sync: the same tasks and tracked time on all your computers. Off until you turn it on, because it sends the names of your tasks.
 - Statistics: a STATS page in the widget with your hours and categories, and a bigger window with when you work and planned against taken.
 

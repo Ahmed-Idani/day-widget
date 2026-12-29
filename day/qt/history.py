@@ -1,4 +1,4 @@
-"""The HISTORY page: every past day, what got done on it and the time it took.
+"""The HISTORY page: a calendar, and every past day with a mark for each of its tasks.
 
 What it shows comes from day.history.history_view(); this only turns that into
 widgets. Only open days have rows, and older days come with "show more", so
@@ -8,11 +8,33 @@ from PySide6.QtCore import QPoint, Qt, QTimer
 from PySide6.QtGui import QFont, QPainter
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
+from day import charts
 from day import history as hi
-from day.qt.widgets import (Clickable, Elided, PixelText, Ring, fill_list, footer, font, muted,
+from day.qt.painter import PainterCanvas
+from day.qt.stats import Chart
+from day.qt.widgets import (Clickable, Elided, PixelText, fill_list, footer, font, muted,
                             px, qcolor, scroll_list, text_label)
 
-LIST_MAX_H = 430
+LIST_MAX_H = 360
+
+
+class Marks(QWidget):
+    """A mark for each task: done, moved to the next day, open. tasks: [(state, prio)]"""
+
+    def __init__(self, look, tasks, one=False):
+        super().__init__()
+        self.look, self.tasks = look, tasks
+        side = charts.MARK * charts.mark_px(look.px)
+        self.setFixedHeight(side)
+        if one:
+            self.setFixedWidth(side)
+
+    def paintEvent(self, _e):
+        T = self.look.theme
+        p = QPainter(self)
+        charts.marks(PainterCanvas(p), self.width(), self.height(), self.look.px, self.tasks,
+                     T["prio"], T["text"])
+        p.end()
 
 
 class DayHead(QWidget):
@@ -22,19 +44,21 @@ class DayHead(QWidget):
         super().__init__()
         self.look, self.day, self.on_click = look, day, on_click
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        row = QHBoxLayout(self)
+        v = QVBoxLayout(self)
         # Room on the right: the list's scroll bar may lie there.
-        row.setContentsMargins(0, px(look, 9), px(look, 6), px(look, 9))
+        v.setContentsMargins(0, px(look, 9), px(look, 6), px(look, 10))
+        v.setSpacing(px(look, 6))
+        row = QHBoxLayout()
         row.setSpacing(px(look, 7))
-        ring = Ring(look, round(20 * look.scale))
-        ring.set(day.frac, animate=False)
-        row.addWidget(ring)
         self.name = Elided(day.name, font(look, 14, QFont.Weight.DemiBold),
                            qcolor(look.theme["text"]))
         row.addWidget(self.name, 1)
         about = " · ".join(filter(None, (day.count, day.time)))
         row.addWidget(text_label(look, about, 11, muted(look, 0.6)))
         row.addWidget(text_label(look, "▾" if is_open else "▸", 12, muted(look, 0.6)))
+        v.addLayout(row)
+        self.marks = Marks(look, [(r.state, r.prio) for r in day.rows])
+        v.addWidget(self.marks)
 
     def mousePressEvent(self, e):
         e.accept()                      # a day is not a handle for moving the window
@@ -60,11 +84,9 @@ class TaskLine(QWidget):
         row = QHBoxLayout(self)
         row.setContentsMargins(px(look, 5), px(look, 3), px(look, 6), px(look, 3))
         row.setSpacing(8)
-        mark = "■" if r.done else "□" if r.prio else "+"
-        row.addWidget(text_label(look, mark, 11, qcolor(T["prio"][r.prio]) if r.prio
-                                 else muted(look, 0.5)))
-        faint = r.done or not r.prio
-        self.title = Elided(r.title, font(look, 13, strike=r.done),
+        row.addWidget(Marks(look, [(r.state, r.prio)], one=True))
+        faint = r.state in ("done", "work")
+        self.title = Elided(r.title, font(look, 13, strike=r.state == "done"),
                             muted(look, 0.5) if faint else qcolor(T["text"]))
         row.addWidget(self.title, 1)
         row.addWidget(text_label(look, r.note, 11, muted(look, 0.6)))
@@ -115,6 +137,21 @@ class HistoryPage(QWidget):
         self.gap.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         v.addWidget(self.gap)
 
+        self.days = ()
+        self.calendar = Chart(px(look, 7 * 14) + charts.CAL_FOOT, self._draw_calendar,
+                              lambda i: self.days[i].tip, look.anim and not win.preview,
+                              self._show_day)
+        v.addWidget(self.calendar)
+        self.legend = QWidget()
+        legend = QHBoxLayout(self.legend)
+        legend.setContentsMargins(0, px(look, 10), 0, px(look, 2))
+        legend.setSpacing(px(look, 5))
+        for state, text in hi.LEGEND:
+            legend.addWidget(Marks(look, [(state, 2)], one=True))
+            legend.addWidget(text_label(look, text, 11, muted(look, 0.7)))
+            legend.addSpacing(px(look, 8))
+        legend.addStretch(1)
+        v.addWidget(self.legend)
         self.scroll, self.list, self.rows = scroll_list(look)
         v.addWidget(self.scroll)
         self.empty = text_label(look, "", 13, muted(look, 0.5))
@@ -139,6 +176,12 @@ class HistoryPage(QWidget):
                             (self.empty, view.empty)):
             label.setText(text)
             label.setVisible(bool(text))
+        self.days = view.calendar[-7 * charts.calendar_weeks(
+            self.look.card_w - 2 * px(self.look, 20), self.calendar.height())
+            + 6 - self.win.store.clock().weekday():]        # whole weeks, the last one until today
+        self.calendar.setVisible(bool(self.days))
+        self.legend.setVisible(bool(self.days))
+        self.calendar.update()
         if self.open is None and view.days:
             self.open = {view.days[0].key}
         widgets = []
@@ -154,6 +197,37 @@ class HistoryPage(QWidget):
             widgets.append(more)
         fill_list(self.scroll, self.list, self.rows, widgets, LIST_MAX_H)
         self.win.card.update()
+
+    def _draw_calendar(self, cr, w, h, hot, grow):
+        T = self.look.theme
+        return charts.calendar(cr, w, h, [(d.value, d.happened, d.month) for d in self.days],
+                               T["accent"], T["text"], hot, grow)
+
+    def _show_day(self, i):
+        """A click on the calendar: open that day in the list, and go there."""
+        day = self.days[i]
+        if not day.happened:
+            return
+        self.open = {day.key}
+        while not self._head(day.key):
+            self.shown += hi.DAYS_SHOWN
+            self.refresh()
+        self.refresh()
+        # Once the list has its new height, or the scroll bar stops too early.
+        QTimer.singleShot(0, self, lambda: self._go_to(day.key))
+
+    def _go_to(self, key):
+        head = self._head(key)
+        if head is not None:
+            self.list.resize(self.list.width(), self.list.sizeHint().height())
+            self.rows.activate()
+            bar = self.scroll.verticalScrollBar()
+            bar.setMaximum(max(bar.maximum(), self.list.height() - self.scroll.height()))
+            bar.setValue(head.y())
+
+    def _head(self, key):
+        return next((w for w in (self.rows.itemAt(i).widget() for i in range(self.rows.count()))
+                     if isinstance(w, DayHead) and w.day.key == key), None)
 
     def tick(self):
         """A minute has passed: today's time grew."""

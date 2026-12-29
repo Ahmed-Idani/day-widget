@@ -414,3 +414,16 @@ def test_a_beat_does_not_count_as_a_change(tmp_path):
 
 
 NOW_FOR_SYNC = dt.datetime(2026, 12, 29, 12, tzinfo=dt.timezone.utc)
+
+
+def test_renaming_what_runs(open_log, clock):
+    log = open_log()
+    assert not log.rename_running("x")
+    log.start("write", "t1")
+    clock.work(600, log)
+    assert not log.rename_running("  ") and log.running["title"] == "write"
+    assert log.rename_running("write #work") and log.is_running("t1")       # only a tag more
+    assert log.rename_running("cook") and log.running["task"] is None       # something else
+    assert open_log().running["title"] == "cook"
+    log.pause()
+    assert secs(log) == [("cook", 600)]

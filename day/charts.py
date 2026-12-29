@@ -120,15 +120,15 @@ def heat(cr, W, H, grid, names, color, muted, hot=-1, grow=1.0):
     return hits
 
 
-def hbar(cr, W, H, s, frac, color, muted):
-    """One horizontal bar on its track."""
-    y = (H - 2 * s) // 2
+def hbar(cr, W, H, s, frac, color, muted, thick=2):
+    """One horizontal bar on its track, `thick` art pixels high."""
+    y, h = (H - thick * s) // 2, thick * s
     cr.set_source_rgba(*muted, 0.10)
-    cr.rectangle(0, y, W, 2 * s)
+    cr.rectangle(0, y, W, h)
     cr.fill()
     if frac > 0:
         cr.set_source_rgba(*color, 1)
-        cr.rectangle(0, y, max(s, pixel.snap(W * min(1.0, frac), s)), 2 * s)
+        cr.rectangle(0, y, max(s, pixel.snap(W * min(1.0, frac), s)), h)
         cr.fill()
 
 
@@ -145,13 +145,93 @@ def spark(cr, W, H, s, values, color, muted):
         cr.fill()
 
 
+_MARKS = {"moved": ("..#..", "...#.", "#####", "...#.", "..#.."),
+          "work": ("..#..", "..#..", "#####", "..#..", "..#..")}
+MARK = 5                           # a mark is 5x5 of its pixels
+
+
+def mark_px(s):
+    """The size of a mark's pixels: readable, whatever the size of the art's."""
+    return max(2, s - 1)
+
+
+def mark(cr, x, y, u, state, color, muted):
+    """One task: done is a full block, open an empty one, moved an arrow, work a plus."""
+    n = MARK * u
+    if state == "done":
+        cr.set_source_rgba(*color, 1)
+        pixel.stepped_rect(cr, x, y, n, n, u // 2, steps=1)
+    elif state == "open":
+        cr.set_source_rgba(*muted, 0.55)
+        for box in ((x, y, n, 1), (x, y + n - 1, n, 1), (x, y, 1, n), (x + n - 1, y, 1, n)):
+            cr.rectangle(*box)
+    else:
+        cr.set_source_rgba(*muted, 0.75 if state == "moved" else 0.45)
+        for r, line in enumerate(_MARKS[state]):
+            for c, on in enumerate(line):
+                if on == "#":
+                    cr.rectangle(x + c * u, y + r * u, u, u)
+    cr.fill()
+
+
+def marks(cr, W, H, s, tasks, colors, muted):
+    """A day as a row of marks. tasks: [(state, prio)]. Many of them stand closer, then overlap."""
+    u = mark_px(s)
+    step = min((MARK + 2) * u, (W - MARK * u) / max(1, len(tasks) - 1))
+    for i, (state, prio) in enumerate(tasks):
+        mark(cr, round(i * step), (H - MARK * u) // 2, u, state, colors.get(prio, muted), muted)
+
+
+CAL_GAP, CAL_FOOT = 3, 7 * AXIS + 5
+
+
+def calendar_weeks(W, H):
+    """How many weeks fit next to each other."""
+    return max(1, int((W + CAL_GAP) // ((H - CAL_FOOT) / 7)))
+
+
+def calendar(cr, W, H, days, color, muted, hot=-1, grow=1.0):
+    """A square a day, a column a week, the newest on the right. days: [(value, any, month)] from a
+    Monday to today, value 0..1 the strength; any: something happened that day;
+    month: its name, under the week it starts."""
+    step, weeks = (H - CAL_FOOT) / 7, math.ceil(len(days) / 7)
+    size, left, hits = round(step) - CAL_GAP, W + CAL_GAP - weeks * step, []
+    for i, (value, happened, month) in enumerate(days):
+        week, weekday = divmod(i, 7)
+        x, y = round(left + week * step), round(weekday * step)
+        if value > 0 and week < weeks * grow:
+            cr.set_source_rgba(*color, HEAT_STEPS[heat_level(value, 1) - 1])
+        else:
+            cr.set_source_rgba(*muted, 0.24 if happened else 0.08)
+        cr.rectangle(x, y, size, size)
+        cr.fill()
+        if hot == i:
+            cr.set_source_rgba(*muted, 0.9)
+            for box in ((x, y, size, 1), (x, y + size - 1, size, 1), (x, y, 1, size),
+                        (x + size - 1, y, 1, size)):
+                cr.rectangle(*box)
+            cr.fill()
+        if month and x + pixel.text_size(month, AXIS)[0] <= W:
+            pixel.draw_text(cr, month, x, H - 7 * AXIS, AXIS, (*muted, 0.55))
+        hits.append((x, y, size + CAL_GAP, size + CAL_GAP, i))
+    return hits
+
+
+_GEAR = (".#.#.#.", "#######", ".#...#.", "##...##", ".#...#.", "#######", ".#.#.#.")
+
+
 def icon(cr, W, H, s, name, color, alpha):
-    """▶ play, ▮▮ pause, on a 7x7 grid."""
+    """▶ play, ▮▮ pause, a gear, on a 7x7 grid."""
     x, y = (W - 7 * s) // 2, (H - 7 * s) // 2
     cr.set_source_rgba(*color, alpha)
     if name == "pause":
         cr.rectangle(x + s, y, 2 * s, 7 * s)
         cr.rectangle(x + 4 * s, y, 2 * s, 7 * s)
+    elif name == "gear":
+        for r, line in enumerate(_GEAR):
+            for c, on in enumerate(line):
+                if on == "#":
+                    cr.rectangle(x + c * s, y + r * s, s, s)
     else:
         for r, w in enumerate((1, 2, 3, 4, 3, 2, 1)):
             cr.rectangle(x + 2 * s, y + r * s, w * s, s)

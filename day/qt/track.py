@@ -10,10 +10,12 @@ from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QVBoxLayout, QWidget
 from day import charts
 from day import tracking as tr
 from day.qt.painter import PainterCanvas
-from day.qt.widgets import (DeleteMark, Elided, IconButton, PixelText, fill_list, footer,
-                            font, muted, plain_entry, px, qcolor, scroll_list, text_label)
+from day.qt.widgets import (Button, Clickable, DeleteMark, Elided, IconButton, InputBox,
+                            PixelText, fill_list, footer, font, muted, plain_entry,
+                            px, qcolor, scroll_list, text_label)
 
 LIST_MAX_H = 360
+NOW = "now"                         # TrackPage.editing while the running name is changed
 
 
 class Spark(QWidget):
@@ -127,6 +129,54 @@ class EntryRow(QWidget):
         p.end()
 
 
+class NowName(Elided):
+    """The name of what runs."""
+    clicked = None
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.setCursor(Qt.CursorShape.IBeamCursor)
+
+    def mousePressEvent(self, e):
+        e.accept()
+
+    def mouseReleaseEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton and self.rect().contains(e.position().toPoint()):
+            self.clicked()
+
+
+class PickRow(QWidget):
+    """An open task of today: a click starts the timer on it."""
+
+    def __init__(self, look, title, on_click):
+        super().__init__()
+        self.on_click = on_click
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, px(look, 5), 0, px(look, 5))
+        row.setSpacing(10)
+        self.play = IconButton(look, "play", self._start)
+        row.addWidget(self.play)
+        self.name = Elided(title, font(look, 14), qcolor(look.theme["text"]))
+        row.addWidget(self.name, 1)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def _start(self):
+        QTimer.singleShot(0, self.on_click)     # it rebuilds the list, this row included
+
+    def mousePressEvent(self, e):
+        e.accept()
+
+    def mouseReleaseEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton and self.rect().contains(e.position().toPoint()):
+            self._start()
+
+    def enterEvent(self, _e):
+        self.play.set_near(True)
+
+    def leaveEvent(self, _e):
+        self.play.set_near(False)
+
+
 class TrackPage(QWidget):
     """win: the DayWindow (store, log, look, scene)."""
 
@@ -165,25 +215,15 @@ class TrackPage(QWidget):
         self.gap.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         v.addWidget(self.gap)
 
-        self.entry = plain_entry(look, QLineEdit())
-        self.entry.setPlaceholderText(tr.TRACK_PLACEHOLDER)
+        self._running_line(v)
+        box = InputBox(look, tr.TRACK_PLACEHOLDER, self._on_enter)
+        self.entry = box.entry
         self.entry.setToolTip(tr.TRACK_HINT)
-        self.entry.returnPressed.connect(self._on_enter)
-        v.addWidget(self.entry)
+        self.go = Button(look, "START", self._on_enter)
+        box.row.addWidget(self.go)
+        v.addWidget(box)
         self.problem = text_label(look, "", 11, qcolor(T["prio"][1]))
         v.addWidget(self.problem)
-
-        self.now = QWidget()
-        now = QHBoxLayout(self.now)
-        now.setContentsMargins(0, px(look, 8), 0, px(look, 8))
-        now.setSpacing(10)
-        self.pause = IconButton(look, "pause", self._pause, "Pause")
-        now.addWidget(self.pause)
-        self.now_name = Elided("", font(look, 14, QFont.Weight.Bold), qcolor(T["accent"]))
-        now.addWidget(self.now_name, 1)
-        self.now_time = PixelText(look, 2, "accent")
-        now.addWidget(self.now_time)
-        v.addWidget(self.now)
 
         self.scroll, self.list, self.rows = scroll_list(look)
         v.addWidget(self.scroll)
@@ -198,6 +238,28 @@ class TrackPage(QWidget):
         v.addLayout(footer(look, [("[ < TODAY ]", lambda: win.show_page("today")),
                                   ("[ GROUPS ]", lambda: win.show_page("groups")),
                                   ("[ STATS ]", lambda: win.show_page("summary"))])[0])
+
+    def _running_line(self, v):
+        """What runs now, first of all: pause, its name (a click changes it), its time."""
+        look = self.look
+        self.now = QWidget()
+        now = QHBoxLayout(self.now)
+        now.setContentsMargins(0, 0, 0, px(look, 10))
+        now.setSpacing(10)
+        self.pause = IconButton(look, "pause", self._pause, "Pause")
+        now.addWidget(self.pause)
+        self.now_name = NowName("", font(look, 15, QFont.Weight.Bold), qcolor(look.theme["accent"]))
+        self.now_name.clicked = self.rename
+        self.now_name.setToolTip(tr.RENAME)
+        now.addWidget(self.now_name, 1)
+        self.now_edit = plain_entry(look, EditField("", self))
+        self.now_edit.hide()
+        now.addWidget(self.now_edit, 1)
+        self.now_link = Clickable(look, "rename", 12, muted(look, 0.6), self._rename_or_save)
+        now.addWidget(self.now_link)
+        self.now_time = PixelText(look, 2, "accent")
+        now.addWidget(self.now_time)
+        v.addWidget(self.now)
 
     # ── where the scene draws ──
     def horizon(self, card):
@@ -217,6 +279,11 @@ class TrackPage(QWidget):
         self.spark.set(view.bars)
         self._show_running(view)
         rows = []
+        if view.picks:
+            pick = text_label(self.look, tr.PICK, 12, muted(self.look, 0.6))
+            pick.setContentsMargins(0, px(self.look, 10), 0, px(self.look, 2))
+            rows = [pick] + [PickRow(self.look, title, lambda i=tid: self._pick(i))
+                             for tid, title in view.picks]
         for day in view.days:
             rows += [self._day_head(day)] + [EntryRow(self, r) for r in day.rows]
         fill_list(self.scroll, self.list, self.rows, rows, LIST_MAX_H)
@@ -228,7 +295,14 @@ class TrackPage(QWidget):
         self.win.card.update()
 
     def _show_running(self, view):
+        if self.editing == NOW and not view.running:
+            self.editing = None                 # it ended meanwhile
+        editing = self.editing == NOW
         self.now.setVisible(bool(view.running))
+        self.now_name.setVisible(not editing)
+        self.now_edit.setVisible(editing)
+        self.now_link.setText("save" if editing else "rename")
+        self.entry.setPlaceholderText(tr.SWITCH_PLACEHOLDER if view.running else tr.TRACK_PLACEHOLDER)
         self.now_name.set_text(view.running)
         self.now_time.color_key = "accent"
         self.now_time.set_text(view.elapsed)
@@ -257,6 +331,36 @@ class TrackPage(QWidget):
         self.problem.setText(wrong)
         if not wrong:
             self.entry.clear()
+        self.win.tracked()
+
+    def rename(self):
+        """Change the name of what runs, in its place. Enter or leaving saves, Esc does not."""
+        self.editing = NOW
+        self.now_edit.setText(self.log.running["title"])
+        self.refresh()
+        self.now_edit.setFocus()
+        self.now_edit.selectAll()
+
+    def _rename_or_save(self):
+        if self.editing == NOW:
+            self.finish(True)
+        else:
+            self.rename()
+
+    def left(self):
+        if self.editing == NOW and not self.now_edit.hasFocus():
+            self.finish(True)
+
+    def finish(self, keep):
+        if self.editing != NOW:
+            return                              # already finished
+        self.editing = None
+        if keep:
+            self.log.rename_running(self.now_edit.text())
+        self.win.tracked()
+
+    def _pick(self, tid):
+        tr.toggle_task(self.store, self.log, tid)
         self.win.tracked()
 
     def _pause(self):

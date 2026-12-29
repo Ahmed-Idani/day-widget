@@ -101,6 +101,65 @@ class Clickable(QLabel):
             self.on_click()
 
 
+class Button(Clickable):
+    """What a page wants you to do: a filled block with cut corners. strong: the first choice."""
+
+    def __init__(self, look, text, on_click, strong=True):
+        T = look.theme
+        super().__init__(look, text, 13, qcolor(T["ground"] if strong else T["accent"]), on_click,
+                         QFont.Weight.Bold)
+        self.look, self.strong, self.hover = look, strong, False
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setContentsMargins(px(look, 12), px(look, 7), px(look, 12), px(look, 7))
+
+    def enterEvent(self, _e):
+        self.hover = True
+        self.update()
+
+    def leaveEvent(self, _e):
+        self.hover = False
+        self.update()
+
+    def paintEvent(self, e):
+        fill = (1.0 if self.hover else 0.9) if self.strong else 0.28 if self.hover else 0.16
+        p = QPainter(self)
+        s, w, h = self.look.px, self.width(), self.height()
+        color = qcolor(self.look.theme["accent"], fill)
+        p.fillRect(s, 0, w - 2 * s, s, color)
+        p.fillRect(0, s, w, h - 2 * s, color)
+        p.fillRect(s, h - s, w - 2 * s, s, color)
+        p.end()
+        super().paintEvent(e)
+
+
+class InputBox(QWidget):
+    """The line to type in, as a box with cut corners, and what stands next to the text."""
+
+    def __init__(self, look, placeholder, on_enter):
+        super().__init__()
+        self.look = look
+        self.row = QHBoxLayout(self)
+        self.row.setContentsMargins(px(look, 10), px(look, 4), px(look, 4), px(look, 4))
+        self.row.setSpacing(px(look, 8))
+        self.entry = plain_entry(look, QLineEdit())
+        self.entry.setPlaceholderText(placeholder)
+        self.entry.returnPressed.connect(on_enter)
+        self.row.addWidget(self.entry, 1)
+
+    def mousePressEvent(self, e):
+        self.entry.setFocus()               # the whole box is the field
+        e.accept()
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        s, w, h = self.look.px, self.width(), self.height()
+        color = qcolor(self.look.theme["text"], 0.09)
+        p.fillRect(s, 0, w - 2 * s, s, color)
+        p.fillRect(0, s, w, h - 2 * s, color)
+        p.fillRect(s, h - s, w - 2 * s, s, color)
+        p.end()
+
+
 class DeleteMark(Clickable):
     """The × of a row: invisible until the pointer is on the row, red on the × itself.
 
@@ -215,7 +274,7 @@ class IconButton(Drawn):
 
     def draw(self, cr):
         T = self.look.theme
-        lit = self.hover or self.name == "pause"
+        lit = self.hover or self.name in ("pause", "gear")
         charts.icon(cr, self.width(), self.height(), 2, self.name,
                     T["accent"] if lit else T["text"], 1.0 if lit else 0.6 if self.near else 0.25)
 

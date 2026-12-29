@@ -3,6 +3,7 @@
 So far: where the data file lives. Start at login and self-update come with
 the installers.
 """
+import datetime as dt
 import ntpath
 import os
 import posixpath
@@ -31,3 +32,11 @@ def data_path(env=None, system=None, home=None):
     if system == "darwin":
         return posixpath.join(home, "Library", "Application Support", "day-widget", "data.json")
     return posixpath.join(home, ".local", "share", "day-widget", "data.json")
+
+
+def system_tz():
+    """The computer's time zone, by name if it says so: "Africa/Tunis", else "CET"."""
+    real = os.path.realpath("/etc/localtime")
+    if "zoneinfo/" in real:
+        return real.split("zoneinfo/", 1)[1]
+    return dt.datetime.now().astimezone().tzname() or "local"

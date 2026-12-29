@@ -713,3 +713,22 @@ def test_the_pages_people_read(world):
     home, privacy = world.http.get("/"), world.http.get("/privacy")
     assert 'href="/privacy"' in home.text and "Delete account" in privacy.text
     assert "script" not in privacy.headers["content-security-policy"]
+
+
+def test_all_groups_with_my_place_in_each(world):
+    a, b = world.user("ann"), world.user("bob")
+    g = a.post("/groups", json={"name": "Study"}).json()
+    b.post("/groups/join", json={"invite": g["invite"]})
+    a.post("/groups", json={"name": "Alone"})
+    day = dt.datetime.fromtimestamp(world.time, dt.timezone.utc).date()
+    week = (day - dt.timedelta(days=day.weekday())).isoformat()
+    b.put("/totals", json={"totals": [{"day": day.isoformat(), "minutes": 50, "tasks": 0}]})
+
+    def seen(who):
+        return [(x["name"], x["people"], x["minutes"], x["place"])
+                for x in who.get(f"/groups?week={week}").json()]
+    assert seen(a) == [("Study", 2, 50, 0), ("Alone", 1, 0, 0)] and seen(b) == [("Study", 2, 50, 1)]
+    a.put("/totals", json={"totals": [{"day": day.isoformat(), "minutes": 20, "tasks": 0}]})
+    assert seen(a)[0] == ("Study", 2, 70, 2)
+    assert "people" not in a.get("/groups").json()[0]                       # as before, without a week
+    assert a.get("/groups?week=soon").status_code == 422

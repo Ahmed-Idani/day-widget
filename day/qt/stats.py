@@ -26,8 +26,9 @@ class Chart(QWidget):
     about half a second, then the timer stops.
     """
 
-    def __init__(self, height, draw, tip, animate=False):
+    def __init__(self, height, draw, tip, animate=False, on_click=None):
         super().__init__()
+        self.on_click = on_click            # on_click(index) of the mark that was clicked
         self.draw, self.tip, self.hits, self.hot = draw, tip, [], -1
         self.setFixedHeight(height)
         self.setMouseTracking(True)
@@ -61,6 +62,13 @@ class Chart(QWidget):
         else:
             QToolTip.hideText()
 
+    def mousePressEvent(self, e):
+        e.setAccepted(self.on_click is not None)
+
+    def mouseReleaseEvent(self, e):
+        if self.on_click and e.button() == Qt.MouseButton.LeftButton and self.hot >= 0:
+            self.on_click(self.hot)
+
     def leaveEvent(self, _e):
         self.hot = -1
         self.update()
@@ -76,8 +84,8 @@ def share_lines(look, lines, color_of, animate):
         row.addWidget(text_label(look, line.value, 13, muted(look, 0.75)))
         box.addLayout(row)
         color = color_of(line)
-        bar = Chart(px(look, 10), lambda c, w, h, hot, grow, f=line.frac, col=color: (
-            charts.hbar(c, w, h, look.px, f * grow, col, look.theme["text"]),
+        bar = Chart(px(look, 7), lambda c, w, h, hot, grow, f=line.frac, col=color: (
+            charts.hbar(c, w, h, look.px, f * grow, col, look.theme["text"], 1),
             [(0, 0, w, h, 0)])[1], lambda _i, tip=line.tip: tip, animate)
         box.addWidget(bar)
     box.addStretch(1)
