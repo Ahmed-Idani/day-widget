@@ -88,7 +88,7 @@ case "${1:-}" in
     me="$(curl -4fsS https://api.ipify.org)"
     for s in "${only[@]}"; do                # asking for a certificate too early gets us blocked
       stage "$s"; h="$(host "$s" "$2")"
-      getent ahostsv4 "$h" | grep -q "^$me " || fail "$h does not point to $me yet. Wait for DNS, then run this again."
+      grep -q "^$me " <<<"$(getent ahostsv4 "$h" || true)" || fail "$h does not point to $me yet. Wait for DNS, then run this again."
     done
     cp "$CADDYFILE" "$CADDYFILE.before-day-$(date +%Y%m%d%H%M%S)"
     new="$(mktemp)"; cp "$CADDYFILE" "$new"
