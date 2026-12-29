@@ -147,7 +147,7 @@ SITE
     grafana_env
     mkdir -p monitoring/targets; join day-grafana
     monitor up -d --wait --wait-timeout 90 --remove-orphans 2>&1 | tail -1
-    monitor restart prometheus grafana 2>&1 | tail -1 ;;       # reads its settings only at start
+    monitor restart prometheus board 2>&1 | tail -1 ;;       # reads its settings only at start
   google)
     read -rp "Client id: " id; read -rsp "Client secret (not shown): " secret; echo
     [[ "$id" == *.apps.googleusercontent.com && -n "$secret" ]] || fail "that is not a Google client id"
@@ -171,7 +171,7 @@ SITE
     compose "$2" exec -T api test -f "/data/backups/$3" || fail "$2 has no backup $3"
     compose "$2" exec -T api python -m server.backup     # what is there now, in case this was a mistake
     compose "$2" stop api 2>&1 | tail -1
-    compose "$2" run --rm --no-deps -T api sh -c "rm -f /data/day.db-wal /data/day.db-shm && cp /data/backups/$3 /data/day.db"
+    compose "$2" run --rm --no-deps -T api sh -c "rm -f /data/day.db-wal /data/day.db-shm && cp /data/backups/$3 /data/day.db" </dev/null
     up "$2" ;;
   logs) stage "${2:-}"; compose "$2" logs --tail 100 api ;;
   *) sed -n '2,16p' "$0" ;;

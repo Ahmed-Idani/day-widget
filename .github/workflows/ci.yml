@@ -40,6 +40,35 @@ jobs:
             tests/test_viewmodels.py tests/test_platform.py \
             tests/test_architecture.py
 
+  # The optional server (server/): its tests, its scripts, and that its image builds.
+  server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install what the server runs with, and the test tools
+        run: |
+          /usr/bin/python3 -m venv /tmp/server
+          /tmp/server/bin/pip install -q --require-hashes -r server/requirements.txt
+          /tmp/server/bin/pip install -q pytest pyflakes httpx
+      - name: Lint
+        run: |
+          /tmp/server/bin/python -m pyflakes server
+          shellcheck server/deploy/day server/deploy/*.sh
+      - name: Tests
+        run: /tmp/server/bin/python -m pytest -q -p no:cacheprovider server/tests
+      - name: The image builds and starts
+        run: |
+          docker build -q -f server/Dockerfile -t day-server .
+          docker run -d --name day --read-only --tmpfs /tmp --cap-drop ALL -v day:/data \
+            -e DAY_ENV=production -e DAY_DB=/data/day.db -e DAY_URL=https://day.invalid \
+            -e DAY_SECRET="$(openssl rand -hex 32)" day-server
+          for _ in $(seq 20); do
+            docker exec day python -c "import urllib.request as u; print(u.urlopen('http://127.0.0.1:8000/health').read())" && exit 0
+            sleep 1
+          done
+          docker logs day; exit 1
+
   # Decides if the slow jobs below are needed. Only a docs-only pull request skips them.
   changes:
     runs-on: ubuntu-24.04

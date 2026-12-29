@@ -40,7 +40,7 @@ services:
     read_only: true
     mem_limit: 64m
     networks: [inside, outside]
-  grafana:
+  board:                          # not "grafana": leads has one, and the web server sees both networks
     <<: *common
     image: grafana/grafana:13.3.2
     env_file: ../env/grafana.env  # the password
@@ -52,6 +52,7 @@ services:
       GF_SECURITY_COOKIE_SECURE: "true"
       GF_SECURITY_COOKIE_SAMESITE: strict
       GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_METRICS_ENABLED: "false"     # its own numbers would be public
       GF_SNAPSHOTS_ENABLED: "false"
       GF_PUBLIC_DASHBOARDS_ENABLED: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
