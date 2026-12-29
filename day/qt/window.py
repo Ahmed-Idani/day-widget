@@ -18,12 +18,13 @@ from scenes import SCENES
 from day import teams
 from day.account import Account
 from day.qt.groups import GroupsPage, Net
+from day.qt.history import HistoryPage
 from day.qt.painter import PainterCanvas
 from day.qt.today import TodayPage
 from day.qt.track import TrackPage
 from day.timelog import BEAT_EVERY, TimeLog, path_beside
 
-PAGES = {"today": TodayPage, "track": TrackPage, "groups": GroupsPage}
+PAGES = {"today": TodayPage, "history": HistoryPage, "track": TrackPage, "groups": GroupsPage}
 SHARE_EVERY = 10 * 60 * 1000        # a signed-in Day tells its groups this often
 
 

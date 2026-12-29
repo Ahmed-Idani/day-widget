@@ -83,7 +83,7 @@ Tasks are what you plan. Time entries are what you did. They work together, but 
 
 Day never watches your keyboard or mouse, so it can't know that you walked away. After two hours without a pause the name of the running entry changes colour, in case you forgot it.
 
-**[ STATISTICS ]** shows the last 7, 30 or 90 days: hours a day, categories, when you work best, and what you planned against what it took. Point at anything to see its exact value. Day only draws a conclusion when there is enough to go on.
+**[ STATS ]** shows the last 7, 30 or 90 days: hours a day, categories, when you work best, and what you planned against what it took. Point at anything to see its exact value. Day only draws a conclusion when there is enough to go on.
 
 ## Groups
 
@@ -98,6 +98,12 @@ Study or work next to each other: a private group sees who did how much this wee
 ## History
 
 Click **[ HISTORY ]** to see every past day: what you did, and what moved on. Click a day to open or close it. **[ < TODAY ]** takes you back.
+
+In the new Qt interface, History also shows the time you tracked, for each day and for each task on it:
+
+- **A task that rolled over** is on every day it was open, marked **↪**. It counts once, on the day you finished it. Its time is shown on the day you worked on it; point at it to see all of it.
+- **other work** is time you tracked without a task, or on a task that wasn't planned for that day.
+- **show more** at the end of the list brings older days, 14 at a time.
 
 ## Settings
 
