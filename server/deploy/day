@@ -123,7 +123,10 @@ case "${1:-}" in
       grep -q "^$me " <<<"$(getent ahostsv4 "$h" || true)" || fail "$h does not point to $me yet. Wait for DNS, then run this again."
     done
     cp "$CADDYFILE" "$CADDYFILE.before-day-$(date +%Y%m%d%H%M%S)"
-    new="$(mktemp)"; cp "$CADDYFILE" "$new"
+    new="$(mktemp)"
+    # Global options have to come first in the file. Without them Caddy writes the
+    # visitor's address down each time a server behind it doesn't answer.
+    { cat src/server/deploy/caddy-logs; sed '/^# day-logs {{{/,/^# }}} day-logs/d' "$CADDYFILE"; } > "$new"
     mkdir -p monitoring/targets
     for s in "${sites[@]}"; do
       h="$(host "$s" "$2")"; to="day-$s:8000"; [[ "$s" != grafana ]] || to="day-grafana:3000"
@@ -131,6 +134,9 @@ case "${1:-}" in
       cat >> "$new" <<SITE
 # day-$s {{{
 $h {
+	log day {
+		output discard
+	}
 	request_body {
 		max_size 1MB
 	}
