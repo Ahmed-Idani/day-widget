@@ -15,24 +15,41 @@
       .map(function (c) { return FONT.glyphs[c] ? c : "?"; }).join("");
   }
 
-  function cellsPath(text) {
+  var LINE = 10;                                 // from one line of text to the next, in art pixels
+
+  function cellsPath(lines) {
     var d = "";
-    normalize(text).split("").forEach(function (ch, i) {
-      FONT.glyphs[ch].forEach(function (row, r) {
-        for (var c = 0; c < row.length; c++) {
-          if (row[c] === "#") d += "M" + (i * FONT.advance + c) + " " + r + "h1v1h-1z";
-        }
+    lines.forEach(function (line, l) {
+      normalize(line).split("").forEach(function (ch, i) {
+        FONT.glyphs[ch].forEach(function (row, r) {
+          for (var c = 0; c < row.length; c++) {
+            if (row[c] === "#") d += "M" + (i * FONT.advance + c) + " " + (l * LINE + r) + "h1v1h-1z";
+          }
+        });
       });
     });
     return d;
   }
 
+  function wrap(text, most) {
+    var lines = [""];
+    text.split(" ").forEach(function (word) {
+      var last = lines[lines.length - 1];
+      if (last && (last + " " + word).length > most) lines.push(word);
+      else lines[lines.length - 1] = last ? last + " " + word : word;
+    });
+    return lines;
+  }
+
   function drawPixelText(el) {
     var text = el.dataset.text;
     var size = Number((small.matches && el.dataset.pxSmall) || el.dataset.px || 4);
-    var n = normalize(text).length;
-    var w = Math.max(0, n * FONT.advance - 1);
-    var h = FONT.height;
+    var longest = Math.max.apply(null, text.split(" ").map(function (w) { return w.length; }));
+    var room = el.parentElement.clientWidth;
+    while (size > 2 && (longest * FONT.advance - 1) * size > room) size--;
+    var lines = wrap(text, Math.floor((room / size + 1) / FONT.advance));
+    var w = Math.max.apply(null, lines.map(function (l) { return normalize(l).length * FONT.advance - 1; }));
+    var h = (lines.length - 1) * LINE + FONT.height;
     var svg = document.createElementNS(SVG, "svg");
     svg.setAttribute("viewBox", "0 0 " + w + " " + h);
     svg.setAttribute("width", w * size);
@@ -40,7 +57,7 @@
     svg.setAttribute("aria-hidden", "true");
     svg.setAttribute("focusable", "false");
     var ink = document.createElementNS(SVG, "path");
-    ink.setAttribute("d", cellsPath(text));
+    ink.setAttribute("d", cellsPath(lines));
     svg.appendChild(ink);
     var label = document.createElement("span");
     label.className = "sr-only";
@@ -49,16 +66,15 @@
   }
 
   var pixelTexts = Array.prototype.slice.call(document.querySelectorAll(".px"));
-  var weekday = document.querySelector("[data-weekday]");
-  if (weekday) {
-    weekday.textContent = new Date().toLocaleDateString("en-US", { weekday: "long" });
+  var headline = document.querySelector("[data-headline]");
+  if (headline) {
+    headline.textContent = "Get " + new Date().toLocaleDateString("en-US", { weekday: "long" }) + " done";
   }
   if (FONT) {
     pixelTexts.forEach(function (el) {
       el.dataset.text = el.textContent.trim();
       drawPixelText(el);
     });
-    small.addEventListener("change", function () { pixelTexts.forEach(drawPixelText); });
   }
 
   // ── the desert at dusk behind the hero (static: no animation, no CPU) ──
@@ -127,12 +143,90 @@
       });
   }
 
-  if (hero && canvas) {
-    drawSky();
-    var resizeTimer;
-    window.addEventListener("resize", function () {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(drawSky, 120);
+  drawSky();
+  var resizeTimer;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      if (FONT) pixelTexts.forEach(drawPixelText);
+      drawSky();
+    }, 120);
+  });
+
+  // ── the timer: how long you have been reading, like the app's own ▶ and ▮▮ ──
+  var calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var ICONS = {                                  // on a 7×7 grid, as in day/charts.py
+    Pause: "M1 0h2v7h-2zM4 0h2v7h-2z",
+    "Go on": "M2 0h1v7h-1zM3 1h1v5h-1zM4 2h1v3h-1zM5 3h1v1h-1z"
+  };
+
+  function clockText(secs) {
+    var s = Math.floor(secs), m = Math.floor(s / 60), h = Math.floor(m / 60);
+    function two(n) { return (n < 10 ? "0" : "") + n; }
+    return (h ? h + ":" + two(m % 60) : m) + ":" + two(s % 60);
+  }
+
+  function runTimer(box) {
+    var button = box.querySelector(".timer-button");
+    var time = box.querySelector(".timer-time");
+    var before = 0, since = null, beat = null;   // seconds kept, and when it last went on
+    time.dataset.px = time.dataset.pxSmall = "3";
+
+    function paint() {
+      var secs = before + (since === null ? 0 : (performance.now() - since) / 1000);
+      var text = clockText(secs);
+      if (time.dataset.text === text) return;
+      time.dataset.text = text;
+      if (FONT) drawPixelText(time); else time.textContent = text;
+    }
+    function set(on) {
+      if (on === (since !== null)) return;
+      if (on) {
+        since = performance.now();
+        beat = setInterval(paint, 250);
+      } else {
+        before += (performance.now() - since) / 1000;
+        since = null;
+        clearInterval(beat);
+      }
+    }
+    function show(on) {
+      var name = on ? "Pause" : "Go on";
+      var svg = document.createElementNS(SVG, "svg");
+      var ink = document.createElementNS(SVG, "path");
+      svg.setAttribute("viewBox", "0 0 7 7");
+      svg.setAttribute("width", 21);
+      svg.setAttribute("height", 21);
+      svg.setAttribute("aria-hidden", "true");
+      ink.setAttribute("d", ICONS[name]);
+      svg.appendChild(ink);
+      button.replaceChildren(svg);
+      button.setAttribute("aria-label", name);
+      box.classList.toggle("paused", !on);
+      wanted = on;
+      set(on && !document.hidden);
+      paint();
+    }
+    var wanted = !calm;                          // with less motion asked for, you start it
+    button.addEventListener("click", function () { show(!wanted); });
+    document.addEventListener("visibilitychange", function () { set(wanted && !document.hidden); });
+    show(wanted);
+  }
+  var timerBox = document.querySelector(".timer");
+  if (timerBox) runTimer(timerBox);
+
+  // ── ranking bars grow when they come into view ──
+  if (window.IntersectionObserver) {
+    var watcher = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        e.target.classList.replace("waiting", "seen");
+        watcher.unobserve(e.target);
+      });
+    }, { threshold: 0.4 });
+    Array.prototype.slice.call(document.querySelectorAll(".grow")).forEach(function (el) {
+      el.classList.add("waiting");
+      watcher.observe(el);
     });
   }
 

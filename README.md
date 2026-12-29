@@ -1,6 +1,8 @@
 # Day
 
-A small, good-looking widget for your Ubuntu desktop that shows **what you have to do today**, most important first.
+A small widget for your Linux desktop that shows **what you have to do today**, most important first.
+
+**New, in preview:** [track your time, see where the week went, and race your friends](#new-in-preview) in a private group.
 
 <p align="center">
   <img src="docs/demo.gif" width="380" alt="Deep Desert in action: a task is added, and a sandworm breaches the dunes each time one is ticked off; finishing the day sends a giant worm across the sky">
@@ -18,7 +20,37 @@ A small, good-looking widget for your Ubuntu desktop that shows **what you have 
 - **A Dune-inspired desert.** The default theme, **Deep Desert**, is pixel art straight out of the dune sea: two moons, drifting sand, and a sandworm that breaches every time you finish a task.
 - **A robot on the night shift.** In **Night Shift**, the second pixel-art theme, a small robot called Cron minds the server room and cheers when you finish a task.
 - **Lives on the desktop.** It stays behind your windows, remembers where you put it and starts when you log in.
-- No account, no cloud, no tracking. Your tasks are one JSON file on your computer.
+- **Works without an account.** Your tasks are one JSON file on your computer.
+
+## New in preview
+
+I'm rebuilding Day with a new interface, and it can do more. It's a preview: it works, but expect a few rough edges. Linux only for now, Windows and macOS are in progress.
+
+<p align="center">
+  <img src="docs/desert-track.png" width="32%" alt="The track page: a running timer, and what was worked on today and yesterday">
+  <img src="docs/desert-groups.png" width="32%" alt="A study group in Deep Desert: 42 of 45 hours together, and a ranking of four people">
+  <img src="docs/nightshift-groups.png" width="32%" alt="A group at work in Night Shift: 60 of 70 hours together, and a ranking of four people">
+</p>
+
+- **Track your time.** Press ▶ on a task and the clock runs. Forgot to start it? Type `biology 9:00-10:30`.
+- **See your week.** Hours a day, on what, at what time, and how far off your guesses are.
+- **Do it together.** A private group for exam week, or a friendly race at work: who did how much this week, and one goal for everybody. It starts again on Monday.
+
+<p align="center">
+  <img src="docs/desert-stats.png" width="80%" alt="The statistics window: hours a day, hours per category and short findings">
+</p>
+
+The names and hours in these pictures are made up.
+
+**Privacy.** Tracking and statistics need no account. Groups do: you sign in with Google, and Day never gets your email or your real name. Your group sees your nickname, your minutes and how many tasks you finished. Never what they are.
+
+Try it:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash -s -- --new
+```
+
+It downloads about 85 MB and adds a second app, **Day (new)**. You can also start it with `day-widget --new`. The normal Day stays. Both show the same tasks, and opening one closes the other. How it all works is in the [guide](docs/guide.md#tracking-your-time).
 
 ## Install (one command)
 
