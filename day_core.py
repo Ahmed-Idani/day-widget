@@ -174,7 +174,21 @@ class Store:
         self._load()
 
     # ── file ──
+    def _make_private(self):
+        """Only the user may read their tasks. Day 0.3 and older left the file readable
+        by others; the folder is only touched when it is Day's own."""
+        folder = os.path.dirname(os.path.abspath(self.path))
+        for path, mode in ((self.path, 0o600), (folder, 0o700)):
+            if path == folder and os.path.basename(folder) != "day-widget":
+                continue
+            try:
+                if os.stat(path).st_mode & 0o077:
+                    os.chmod(path, mode)
+            except OSError:
+                pass                    # no file yet, or not ours to change
+
     def _load(self):
+        self._make_private()
         try:
             with open(self.path, encoding="utf-8") as f:
                 raw = json.load(f)
@@ -222,9 +236,14 @@ class Store:
 
     def save(self):
         folder = os.path.dirname(os.path.abspath(self.path))
-        os.makedirs(folder, exist_ok=True)
+        os.makedirs(folder, mode=0o700, exist_ok=True)
         tmp = self.path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
+        try:
+            os.remove(tmp)              # left by a crash, maybe readable by others
+        except OSError:
+            pass
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with open(fd, "w", encoding="utf-8") as f:
             json.dump(self.data, f, indent=1, ensure_ascii=False)
             f.flush()
             os.fsync(f.fileno())
@@ -349,6 +368,15 @@ class Store:
         # already started, and ensure_today() would never carry anything into it.
         self.ensure_today()
         return self.data["days"][self.key]
+
+    def roots(self):
+        """{task id: id of its first copy}. A task gets a new id each day it rolls over;
+        this keeps what belongs to it (its time) together."""
+        roots, days = {}, self.data["days"]
+        for day in sorted(days):
+            for t in days[day]:
+                roots[t["id"]] = roots.get(t.get("was"), t["id"])
+        return roots
 
     def ordered(self):
         """Today's tasks as shown: open first, then by priority, keeping manual order."""
