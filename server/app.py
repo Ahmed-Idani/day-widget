@@ -2,7 +2,8 @@
 
 Who sees what:
 - synced tasks and entries (items): only their owner;
-- a group: nicknames, minutes and finished tasks per day (totals). Never a name of a task.
+- a group: nicknames, minutes and finished tasks per day (totals). Never a name of a task;
+- the help site (help.py): everybody sees the posts, with the public name of who wrote them.
 
 Settings come from the environment: DAY_ENV, DAY_DB ("postgresql://…"), DAY_URL,
 DAY_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, DAY_DEV_KEY (never in production).
@@ -32,7 +33,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.requests import ClientDisconnect
 
-from server import db, google, migrate, pages
+from server import db, google, help, help_data, migrate, pages
 from server.metrics import Metrics
 
 SESSION_DAYS = 90
@@ -344,9 +345,22 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
                             samesite="lax", path="/")
         return response
 
+    def who_signed_in(code, nonce):
+        """Google's id for the person. None: too many are asking right now."""
+        if not asking.acquire(blocking=False):          # Google is slow: keep threads for the others
+            return None
+        try:
+            if not code:
+                raise google.SignInError("cancelled")
+            return google.subject(exchange(client, client_secret, callback, code), client, nonce, clock())
+        finally:
+            asking.release()
+
     @app.get("/auth/callback")
     def auth_callback(request: Request, state: str = "", code: str = ""):
         limiter.check(f"auth {ip(request)}", 20)
+        if state.startswith(help.STATE):                # it began on the help pages, not in the app
+            return help_signed_in(request, state, code)
         cookie = request.cookies.get("__Host-day", "")
         with pool.connection() as c:                    # not kept while Google takes its time
             login = c.execute("DELETE FROM logins WHERE state = %s RETURNING *",
@@ -354,17 +368,12 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
         if login is None or login["created"] < now() - LOGIN_SECS \
                 or not hmac.compare_digest(cookie.encode(), state.encode()):
             return HTMLResponse("<p>This sign-in has expired. Start again from Day.</p>", 400)
-        if not asking.acquire(blocking=False):          # Google is slow: keep threads for the others
-            return HTMLResponse("<p>Too many people are signing in. Try again from Day.</p>", 503)
         try:
-            if not code:
-                raise google.SignInError("cancelled")
-            subject = google.subject(exchange(client, client_secret, callback, code), client,
-                                     login["nonce"], clock())
+            subject = who_signed_in(code, login["nonce"])
         except google.SignInError:
             return HTMLResponse("<p>Signing in did not work. Start again from Day.</p>", 400)
-        finally:
-            asking.release()
+        if subject is None:
+            return HTMLResponse("<p>Too many people are signing in. Try again from Day.</p>", 503)
         once = secrets.token_urlsafe(32)
         with pool.connection() as c, db.writing(c):
             c.execute("DELETE FROM codes WHERE created < %s", (now() - CODE_SECS,))
@@ -406,6 +415,7 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
         with db.writing(c, user["id"]):
             if everywhere:
                 c.execute("DELETE FROM sessions WHERE user_id = %s", (user["id"],))
+                c.execute("DELETE FROM web_sessions WHERE user_id = %s", (user["id"],))
             else:
                 c.execute("DELETE FROM sessions WHERE token = %s", (user["token"],))
         return {"ok": True}
@@ -444,16 +454,21 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
                 "groups": all_of("SELECT t.name, m.joined FROM members m JOIN teams t "
                                  "ON t.id = m.team WHERE m.user_id = %s"),
                 "totals": all_of("SELECT day::text, minutes, tasks FROM totals WHERE user_id = %s"),
-                "items": all_of("SELECT kind, id, changed, body FROM items WHERE user_id = %s")}
+                "items": all_of("SELECT kind, id, changed, body FROM items WHERE user_id = %s"),
+                "help": help_data.everything(c, user["id"])}
 
     @app.delete("/me")
     def delete_me(user=Depends(me), c=Depends(con)):
         """The account and all it has. A group you own goes to its oldest other member."""
         with acting(c, user, groups=True):
-            for t in c.execute("SELECT id FROM teams WHERE owner = %s", (user["id"],)).fetchall():
-                leave(c, t["id"], user["id"])
-            c.execute("DELETE FROM users WHERE id = %s", (user["id"],))
+            forget(c, user["id"])
         return {"ok": True}
+
+    def forget(c, uid):
+        """Only with the locks of the groups and of the user."""
+        for t in c.execute("SELECT id FROM teams WHERE owner = %s", (uid,)).fetchall():
+            leave(c, t["id"], uid)
+        c.execute("DELETE FROM users WHERE id = %s", (uid,))
 
     # ── groups ──
     def no_twin(name, people, user):
@@ -691,4 +706,7 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
     def privacy():
         return HTMLResponse(pages.PRIVACY)
 
+    help_signed_in = help.mount(app, url=url, secret=secret, client=client_secret and client, callback=callback,
+                                now=now, ip=ip, who_signed_in=who_signed_in, user_for=user_for,
+                                export=export, forget=forget)
     return app

@@ -225,7 +225,8 @@ def test_everything_private_needs_a_session(world, method, path, header):
 def test_every_route_is_public_on_purpose_or_in_the_list_above(world):
     public = {"/health", "/", "/privacy", "/auth/start", "/auth/callback", "/auth/token", "/dev/login/{name}"}
     private = {re.sub(r"/x\b", "/{tid}", p).replace("members/me", "members/{uid}") for _m, p in PRIVATE}
-    assert {r.path for r in world.app.routes} == public | private
+    # /help has its own list, in test_help.py
+    assert {r.path for r in world.app.routes if not r.path.startswith("/help")} == public | private
 
 
 def test_sessions_end(world):
