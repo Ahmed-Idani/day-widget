@@ -3,7 +3,7 @@
 #
 #   day status                    what runs, and which version
 #   day build VERSION             build ~/day/src and put it on testing
-#   day promote staging           what is on testing goes to staging
+#   day promote staging           what is on testing goes to staging, if the smoke test passes
 #   day promote production        what is on staging goes to production
 #   day domain example.com        serve day-api[-testing|-staging].example.com
 #   day google                    set the Google client id and secret
@@ -78,7 +78,7 @@ case "${1:-}" in
     release testing "day-server:$2" ;;
   promote)
     case "${2:-}" in
-      staging) release staging day-server:testing ;;
+      staging) compose testing exec -T api python - < src/server/deploy/smoke.py; release staging day-server:testing ;;
       production) release production day-server:staging ;;
       *) fail "day promote staging|production" ;;
     esac ;;
