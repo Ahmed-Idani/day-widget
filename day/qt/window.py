@@ -20,12 +20,15 @@ from day.account import Account
 from day.qt.groups import GroupsPage, Net
 from day.qt.history import HistoryPage
 from day.qt.painter import Picture
+from day.qt.stats import StatsWindow
+from day.qt.summary import SummaryPage
 from day.qt.syncing import Syncing
 from day.qt.today import TodayPage
 from day.qt.track import TrackPage
 from day.timelog import BEAT_EVERY, TimeLog, path_beside
 
-PAGES = {"today": TodayPage, "history": HistoryPage, "track": TrackPage, "groups": GroupsPage}
+PAGES = {"today": TodayPage, "history": HistoryPage, "track": TrackPage, "groups": GroupsPage,
+         "summary": SummaryPage}
 SHARE_EVERY = 10 * 60 * 1000        # a signed-in Day tells its groups this often
 
 
@@ -270,7 +273,6 @@ class DayWindow(QWidget):
         self.page.refresh(animate=False)
 
     def show_stats(self):
-        from day.qt.stats import StatsWindow        # built only when somebody asks
         if self.stats is None:
             self.stats = StatsWindow(self)
         else:

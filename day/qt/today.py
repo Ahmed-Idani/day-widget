@@ -92,7 +92,7 @@ class TodayPage(QWidget):
         v.addLayout(add)
         foot, (*_others, self.track_link) = footer(look, [
             ("[ HISTORY ]", lambda: self.win.show_page("history")),
-            ("[ STATS ]", self.win.show_stats),
+            ("[ STATS ]", lambda: self.win.show_page("summary")),
             ("[ TRACK ]", lambda: self.win.show_page("track"))])
         v.addLayout(foot)
 

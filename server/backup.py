@@ -9,6 +9,8 @@ import os
 import pathlib
 import sqlite3
 
+from server import db
+
 
 def backup(path, keep=14, now=None):
     now = now or dt.datetime.now(dt.timezone.utc)
@@ -16,8 +18,8 @@ def backup(path, keep=14, now=None):
     folder.mkdir(mode=0o700, exist_ok=True)
     target = folder / f"day-{now:%Y%m%d-%H%M%S}.db"
     part = target.with_suffix(".part")          # half a backup must never look like one
-    os.umask(0o077)
     try:
+        db.private(part)
         with contextlib.closing(sqlite3.connect(path)) as src, \
                 contextlib.closing(sqlite3.connect(part)) as dst:
             src.backup(dst)

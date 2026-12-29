@@ -1,4 +1,4 @@
-"""The statistics window: a normal window next to the widget.
+"""The statistics window: a window next to the widget, with more room than its STATS page.
 
 What it shows comes from day.tracking.stats_view(); day/charts.py draws the
 charts. Hovering any mark tells its exact value.
@@ -66,11 +66,32 @@ class Chart(QWidget):
         self.update()
 
 
+def share_lines(look, lines, color_of, animate):
+    """tracking.Line as names with a bar: categories, priorities."""
+    box = QVBoxLayout()
+    box.setSpacing(3)
+    for line in lines:
+        row = QHBoxLayout()
+        row.addWidget(Elided(line.name, font(look, 13), qcolor(look.theme["text"])), 1)
+        row.addWidget(text_label(look, line.value, 13, muted(look, 0.75)))
+        box.addLayout(row)
+        color = color_of(line)
+        bar = Chart(px(look, 10), lambda c, w, h, hot, grow, f=line.frac, col=color: (
+            charts.hbar(c, w, h, look.px, f * grow, col, look.theme["text"]),
+            [(0, 0, w, h, 0)])[1], lambda _i, tip=line.tip: tip, animate)
+        box.addWidget(bar)
+    box.addStretch(1)
+    return box
+
+
 class StatsWindow(QWidget):
     def __init__(self, win):
         super().__init__(None, Qt.WindowType.Window)
         self.win, self.span = win, tr.SPANS[0]
         self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
+        # GNOME keeps a Tool window, which the widget is, in front of the program's normal
+        # windows whatever it asks for, but not in front of its dialogs.
+        self.setAttribute(Qt.WidgetAttribute.WA_X11NetWmWindowTypeDialog)
         self.setWindowTitle("Day - statistics")
         self.look = win.look
         self.outer = QVBoxLayout(self)
@@ -194,7 +215,10 @@ class StatsWindow(QWidget):
             lambda i: view.bars[i].tip, self.animate), 1, 0)
 
         grid.addWidget(self._title("by category"), 0, 1)
-        grid.addLayout(self._lines(view.tags, lambda _l: accent), 1, 1)
+        tags = share_lines(look, view.tags, lambda _l: accent, self.animate)
+        if view.tag_hint:
+            tags.insertWidget(tags.count() - 1, text_label(look, view.tag_hint, 12, muted(look, 0.6)))
+        grid.addLayout(tags, 1, 1)
 
         def heat_tip(i):
             day, hour = divmod(i, 24)
@@ -207,7 +231,8 @@ class StatsWindow(QWidget):
             heat_tip, self.animate), 4, 0)
         if view.prios:
             grid.addWidget(self._title("by priority of the task"), 3, 1)
-            grid.addLayout(self._lines(view.prios, lambda line: T["prio"][line.prio]), 4, 1)
+            grid.addLayout(share_lines(look, view.prios, lambda line: T["prio"][line.prio],
+                                       self.animate), 4, 1)
 
         if view.estimates:
             v.addSpacing(24)
@@ -222,20 +247,3 @@ class StatsWindow(QWidget):
                                          qcolor(ink)))
                 v.addLayout(row)
                 v.addSpacing(4)
-
-    def _lines(self, lines, color_of):
-        look = self.look
-        box = QVBoxLayout()
-        box.setSpacing(3)
-        for line in lines:
-            row = QHBoxLayout()
-            row.addWidget(Elided(line.name, font(look, 13), qcolor(look.theme["text"])), 1)
-            row.addWidget(text_label(look, line.value, 13, muted(look, 0.75)))
-            box.addLayout(row)
-            color = color_of(line)
-            bar = Chart(px(look, 10), lambda c, w, h, hot, grow, f=line.frac, col=color: (
-                charts.hbar(c, w, h, look.px, f * grow, col, look.theme["text"]),
-                [(0, 0, w, h, 0)])[1], lambda _i, tip=line.tip: tip, self.animate)
-            box.addWidget(bar)
-        box.addStretch(1)
-        return box

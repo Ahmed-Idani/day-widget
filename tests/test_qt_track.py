@@ -20,7 +20,7 @@ sys.path.insert(0, ROOT)
 import themes  # noqa: E402
 from day.qt.stats import Chart  # noqa: E402
 from day.qt.track import EntryRow  # noqa: E402
-from day.qt.widgets import Clickable, TaskRow  # noqa: E402
+from day.qt.widgets import Clickable, Elided, TaskRow  # noqa: E402
 from day.qt.window import DayWindow  # noqa: E402
 from day_core import Store  # noqa: E402
 
@@ -202,8 +202,11 @@ def test_statistics(make, theme, anim):
     win = make([task("walk")], [(f"t{i} #c{i % 8}", i, 40, None) for i in range(1, 60)],
                {"theme": theme, "anim": anim})
     assert win.stats is None                            # costs nothing until opened
-    click(link(win.page, "STATS"))
+    click(link(win.page, "STATS"))              # first the page in the widget
+    assert win.page_name == "summary" and win.stats is None
+    click(link(win.page, "BIGGER"))
     stats = win.stats
+    assert stats.testAttribute(Qt.WidgetAttribute.WA_X11NetWmWindowTypeDialog)   # or GNOME hides it
     assert stats.isVisible()
     for span in (30, 90, 7):
         click(link(stats, f"{span} DAYS"))
@@ -217,6 +220,18 @@ def test_statistics(make, theme, anim):
     assert "40m" in bars.tip(i)
     QTest.keyClick(stats, Qt.Key.Key_Escape)
     assert not stats.isVisible() and win.isVisible()
+
+
+def test_the_page_and_the_window_say_the_same(make):
+    win = make(entries=[("read #biology", 1, 40, None), ("mail", 2, 20, None)])
+    win.show_page("summary")
+    assert win.page.total.text.lower() == "1h 00m"
+    for text in ("#biology", "no category"):
+        assert text in [name.text for name in win.page.body.findChildren(Elided)]
+    click(link(win.page, "90 days"))
+    assert win.page.span == 90 and win.page.total.text.lower() == "1h 00m"
+    win.page.tick()
+    assert not any(c.timer.isActive() for c in win.page.body.findChildren(Chart))
 
 
 def test_statistics_without_any_time(make):

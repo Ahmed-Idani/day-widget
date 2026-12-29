@@ -13,6 +13,7 @@ from day_core import nice_day, parse_task, zone
 TRACK_PLACEHOLDER = "> what are you working on?_"
 TRACK_HINT = ("Enter starts the timer · #tag makes a category\n"
               "Add past work with its times: write report 9:00-10:30")
+TAG_HINT = "Add #study to a name to give it a category."
 LONG_HINT = "Running for a long time. Forgot to pause? Double-click the entry later to correct it."
 EMPTY = "No time tracked yet.\nType what you are doing, or press ▶ on a task."
 DAYS_SHOWN = 14                    # older entries are in the statistics
@@ -182,11 +183,13 @@ def track_view(store, log):
     found = an.findings(dict(store.history()), store.roots(), entries, log.estimates,
                         today - dt.timedelta(days=6), today, tz)
     return TrackView(
-        today=duration(an.total(an.between(parts, today, today))) if parts else "0m",
+        today=duration(an.total(an.between(parts, today, today))) if parts else
+        duration(0) if log.running else "0m",
         week=text, running=log.running["title"] if log.running else "",
         elapsed=duration(log.running_secs()) if log.running else "", long=log.long_running,
         days=days, bars=tuple(s for _d, s in an.per_day(week, today - dt.timedelta(days=6), today)),
-        finding=found[0].text if found else "", empty="" if days or log.running else EMPTY)
+        finding=found[0].text if found else TAG_HINT if parts and not any(
+            an.tags_of(p.title) for p in parts) else "", empty="" if days or log.running else EMPTY)
 
 
 # ── the statistics window ──
@@ -224,6 +227,7 @@ class StatsView:
     bars: tuple = ()
     heat: tuple = ()               # [weekday][hour] -> secs
     tags: tuple = ()
+    tag_hint: str = ""             # how to make a category, while there is none
     prios: tuple = ()
     estimates: tuple = ()          # (title, planned, took, over?)
     findings: tuple = ()
@@ -280,6 +284,7 @@ def stats_view(store, log, span=7):
         bars=_bars(parts, first, last, span), heat=tuple(tuple(r) for r in an.heatmap(parts)),
         tags=tuple(Line(t, duration(s), s / top, f"{t}: {an.share(s, now)}% of your time")
                    for t, s in tags),
+        tag_hint=TAG_HINT if [t for t, _s in tags] == [an.UNTAGGED] else "",
         prios=tuple(Line({1: "High", 2: "Medium", 3: "Low"}[p], duration(s) if s else "0m",
                          s / top_prio, f"{an.share(s, now)}% of your time", p)
                     for p, s in prios.items()) if any(prios.values()) else (),

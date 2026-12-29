@@ -18,6 +18,7 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
+from server import db  # noqa: E402
 from server.app import create_app  # noqa: E402
 
 NOW = dt.datetime(2026, 12, 30, 12, tzinfo=dt.timezone.utc).timestamp()      # a Wednesday
@@ -125,7 +126,16 @@ def test_nothing_on_disk_identifies_the_person_or_lets_anyone_in(world):
     raw = b"".join(p.read_bytes() for p in world.path.parent.iterdir())
     for secret in ("google-id-secret", code, token):
         assert secret.encode() not in raw
-    assert world.path.stat().st_mode & 0o077 == 0
+    old = os.umask(0)                   # whatever the default is, also for what SQLite adds
+    try:
+        con = db.connect(world.path)
+        with db.writing(con):
+            con.execute("UPDATE users SET seq = seq")
+        files = [f for f in world.path.parent.iterdir() if f.name.startswith(world.path.name)]
+        assert len(files) == 3 and all(f.stat().st_mode & 0o077 == 0 for f in files)
+        con.close()
+    finally:
+        os.umask(old)
 
 
 def test_a_code_works_once_only_with_its_verifier_and_not_for_long(world):

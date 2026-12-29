@@ -147,9 +147,10 @@ class TrackPage(QWidget):
         name = PixelText(look, 2, "accent")
         name.set_text("Tracked today")
         self.px_today = PixelText(look, 3, "text")
-        texts.addWidget(name)
+        left = Qt.AlignmentFlag.AlignLeft         # or, with nothing wider below, they are centred
+        texts.addWidget(name, 0, left)
         texts.addSpacing(5)
-        texts.addWidget(self.px_today)
+        texts.addWidget(self.px_today, 0, left)
         texts.addSpacing(6)
         self.week = text_label(look, "", 12, muted(look, 0.6))
         texts.addWidget(self.week)
@@ -187,6 +188,7 @@ class TrackPage(QWidget):
         self.scroll, self.list, self.rows = scroll_list(look)
         v.addWidget(self.scroll)
         self.empty = text_label(look, "", 13, muted(look, 0.5))
+        self.empty.setWordWrap(True)
         self.empty.setContentsMargins(0, 6, 0, 4)
         v.addWidget(self.empty)
         self.finding = text_label(look, "", 12, muted(look, 0.75))
@@ -195,7 +197,7 @@ class TrackPage(QWidget):
         v.addWidget(self.finding)
         v.addLayout(footer(look, [("[ < TODAY ]", lambda: win.show_page("today")),
                                   ("[ GROUPS ]", lambda: win.show_page("groups")),
-                                  ("[ STATS ]", win.show_stats)])[0])
+                                  ("[ STATS ]", lambda: win.show_page("summary"))])[0])
 
     # ── where the scene draws ──
     def horizon(self, card):

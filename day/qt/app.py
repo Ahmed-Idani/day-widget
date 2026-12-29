@@ -22,7 +22,7 @@ from day import onlyone
 from day.platform import data_path
 from day.qt.window import DayWindow
 
-USAGE = """usage: python -m day.qt.app [--snapshot OUT.png [today|history|track|stats]]
+USAGE = """usage: python -m day.qt.app [--snapshot OUT.png [today|history|track|summary|stats]]
 
 Env: DAY_WIDGET_DATA=path/to/data.json  DAY_WIDGET_THEME=desert|nightshift
      DAY_WIDGET_SIZE=s|m|l  DAY_WIDGET_PIXEL=2|3|4  DAY_WIDGET_EVENT=worm|done
@@ -41,8 +41,8 @@ def snapshot(path, view="today"):
     The same environment overrides as day_widget.py --snapshot. Returns 0, or 2
     for a view this UI does not have yet.
     """
-    if view not in ("today", "history", "track", "stats"):
-        print(f"the Qt UI can show today, history, track and stats so far, not {view!r}",
+    if view not in ("today", "history", "track", "summary", "stats"):
+        print(f"the Qt UI can show today, history, track, summary and stats so far, not {view!r}",
               file=sys.stderr)
         return 2
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
@@ -61,7 +61,7 @@ def snapshot(path, view="today"):
             store.settings[key] = value         # preview only: not validated or saved
     win = DayWindow(store, preview=True)
     win.show()
-    if view in ("history", "track"):
+    if view in ("history", "track", "summary"):
         win.show_page(view)
     elif view == "stats":
         win.show_stats()

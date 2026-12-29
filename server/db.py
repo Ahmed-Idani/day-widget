@@ -55,8 +55,14 @@ def connect(path):
     return con
 
 
+def private(path):
+    """Make the file, readable by the server only. SQLite gives its -wal and -shm the same mode."""
+    os.close(os.open(path, os.O_RDWR | os.O_CREAT, 0o600))
+    os.chmod(path, 0o600)
+
+
 def prepare(path):
-    os.umask(0o077)
+    private(path)
     con = connect(path)
     con.execute("PRAGMA journal_mode = WAL")
     con.executescript(SCHEMA)

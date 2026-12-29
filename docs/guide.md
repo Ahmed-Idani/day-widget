@@ -101,7 +101,7 @@ Tasks are what you plan. Time entries are what you did. They work together, but 
 
 Day never watches your keyboard or mouse, so it can't know that you walked away. After two hours without a pause the name of the running entry changes colour, in case you forgot it.
 
-**[ STATS ]** shows the last 7, 30 or 90 days: hours a day, categories, when you work best, and what you planned against what it took. Point at anything to see its exact value. Day only draws a conclusion when there is enough to go on.
+**[ STATS ]** shows the last 7, 30 or 90 days: hours a day and your categories. **[ BIGGER ]** opens a window with more: when you work best, priorities, and what you planned against what it took. Point at anything to see its exact value. Day only draws a conclusion when there is enough to go on.
 
 ## Groups
 

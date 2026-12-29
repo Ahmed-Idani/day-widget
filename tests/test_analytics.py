@@ -164,6 +164,20 @@ def test_nothing_tracked_yet(world):
     assert view.running == view.finding == view.week == ""
 
 
+def test_it_says_how_to_make_a_category_until_there_is_one(world):
+    store, log = world
+    log.start("read")
+    view = tr.track_view(store, log)
+    assert view.today == view.elapsed == "<1m"      # not "0m" next to a running timer
+    log.running["secs"] = 1200.0
+    assert tr.track_view(store, log).finding == tr.TAG_HINT
+    assert tr.stats_view(store, log, 7).tag_hint == tr.TAG_HINT
+    log.start("read #study")
+    log.running["secs"] = 1200.0
+    assert tr.track_view(store, log).finding != tr.TAG_HINT
+    assert tr.stats_view(store, log, 7).tag_hint == ""
+
+
 def test_a_task_with_an_estimate_from_start_to_done(world):
     store, log = world
     task = tr.add_task(store, log, "!!! write report ~30m", 2)
@@ -265,3 +279,15 @@ def test_a_year_of_entries_is_quick(world):
     tr.track_view(store, log)
     tr.stats_view(store, log, 90)
     assert time.perf_counter() - start < 2
+
+
+# ── the labels under the bars ──
+
+def test_labels_never_touch():
+    from day import charts
+    week = ["Mon", "Tue", "Wed"]
+    assert charts.fit_labels(week, 60) == week
+    assert charts.fit_labels(week, 33) == ["Mo", "Tu", "We"]
+    assert charts.fit_labels(week, 5) == ["M", "T", "W"]
+    assert charts.fit_labels(["1/10", "8/10", "15/10", "22/10"], 40) == ["", "8/10", "", "22/10"]
+    assert charts.fit_labels(["", "9", ""], 1) == ["", "9", ""] and charts.fit_labels([], 9) == []

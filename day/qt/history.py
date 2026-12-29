@@ -121,7 +121,7 @@ class HistoryPage(QWidget):
         self.empty.setContentsMargins(0, 6, 0, 4)
         v.addWidget(self.empty)
         v.addLayout(footer(look, [("[ < TODAY ]", lambda: win.show_page("today")),
-                                  ("[ STATS ]", win.show_stats)])[0])
+                                  ("[ STATS ]", lambda: win.show_page("summary"))])[0])
 
     # ── where the scene draws ──
     def horizon(self, card):

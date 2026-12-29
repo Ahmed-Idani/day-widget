@@ -21,6 +21,24 @@ def nice_top(secs):
     return math.ceil(hours / 24) * 24
 
 
+def fit_labels(labels, slot, gap=4 * AXIS):
+    """The labels, so that no two of them touch: weekdays get shorter ("WE", then "W"),
+    and of dates every second, third … one stays, counted from the last."""
+    named = [i for i, text in enumerate(labels) if text]
+    if len(named) < 2:
+        return list(labels)
+    room = slot * min(b - a for a, b in zip(named, named[1:])) - gap
+
+    def wide(texts):
+        return max(pixel.text_size(t, AXIS)[0] for t in texts if t)
+    if all(labels[i].isalpha() for i in named):
+        shorter = [list(labels), [t[:2] for t in labels], [t[:1] for t in labels]]
+        return next((texts for texts in shorter if wide(texts) <= room), shorter[-1])
+    step = math.ceil((wide(labels) + gap) / (room + gap))
+    keep = set(named[::-1][::step])
+    return [t if i in keep else "" for i, t in enumerate(labels)]
+
+
 def bars(cr, W, H, s, values, labels, color, muted, hot=-1, grow=1.0):
     """Columns of seconds with an hour axis. hot: the index under the pointer.
     grow: 0..1 while the chart comes up."""
@@ -39,6 +57,7 @@ def bars(cr, W, H, s, values, labels, color, muted, hot=-1, grow=1.0):
             pixel.draw_text(cr, text, left - 10 - tw, y - th // 2, AXIS, (*muted, 0.55))
     n, hits = max(1, len(values)), []
     slot = plot_w / n
+    labels = fit_labels(labels, slot)
     bar_w = max(s, min(9 * s, pixel.snap(slot - max(2, s), s)))
     for i, v in enumerate(values):
         cx = x0 + slot * (i + 0.5)

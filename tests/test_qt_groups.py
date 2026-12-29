@@ -199,3 +199,18 @@ def test_bars_can_be_compared_and_the_code_is_whole(make):
     link = win.page.links["invite"]
     assert link.text() == "copy invite ABCDE-FGHJK" and link.width() >= link.sizeHint().width()
     assert win.page.width() == win.card.width() == win.look.card_w
+
+
+def test_with_more_groups_it_says_which_one_and_goes_on(make):
+    server = Server()
+    first, second = dict(server.board, id="g1"), dict(server.board, id="g2")
+    server.exchange = lambda _t, _w, group=None: {
+        "me": {"nickname": "Nomad 1"}, "groups": [first, second],
+        "board": second if group == "g2" else first}
+    win = make(server)
+    seen = [win.page.next.text()]
+    for _ in range(2):
+        QTest.mouseClick(win.page.next, Qt.MouseButton.LeftButton)
+        settle(win)
+        seen.append(win.page.next.text())
+    assert seen == ["group 1 of 2 >", "group 2 of 2 >", "group 1 of 2 >"]

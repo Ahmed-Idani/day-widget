@@ -174,7 +174,7 @@ class GroupsPage(QWidget):
             line.addStretch(1)
             v.addLayout(line)
         v.addLayout(footer(look, [("[ < TRACK ]", lambda: win.show_page("track")),
-                                  ("[ STATISTICS ]", win.show_stats)])[0])
+                                  ("[ STATS ]", lambda: win.show_page("summary"))])[0])
         self.update_from_server()
 
     # ── where the scene draws ──
@@ -199,7 +199,9 @@ class GroupsPage(QWidget):
         self.together.set_text(view.together if view else "Together")
         self.left.setText(view.days_left if view else "")
         self.left.setVisible(bool(view))
-        self.next.setText("next group >" if view and len(club["groups"]) > 1 else "")
+        ids = [g["id"] for g in club["groups"]] if view else []
+        self.next.setText(f"group {ids.index(board['id']) + 1} of {len(ids)} >"
+                          if len(ids) > 1 and board["id"] in ids else "")
         if self.goal_bar is not None:
             self.goal_row.removeWidget(self.goal_bar)
             self.goal_bar.hide()

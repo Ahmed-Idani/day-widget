@@ -10,7 +10,7 @@ All notable changes to Day. The format follows [Keep a Changelog](https://keepac
 - Groups: sign in with Google, join with an invite code, and see the week's ranking and your goal together. Optional; only minutes and counts are sent.
 - History in the Qt interface: every past day with its tasks, as before, and now the time you tracked on each day and task. Long histories open 14 days at a time.
 - Sync: the same tasks and tracked time on all your computers. Off until you turn it on, because it sends the names of your tasks.
-- A statistics window: hours a day, categories, when you work, planned against taken.
+- Statistics: a STATS page in the widget with your hours and categories, and a bigger window with when you work and planned against taken.
 
 ### Changed
 - The scenes stand still a minute after you last pointed at the widget. Deep Desert used about 5% of a CPU core all day.
