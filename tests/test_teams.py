@@ -95,3 +95,25 @@ def test_overlapping_time_is_sent_once(tmp_path):
     (tmp_path / "time.json").write_text(json.dumps({"entries": [entry, {**entry, "title": "b"}]}))
     store = Store(str(tmp_path / "data.json"), clock=lambda: WED)
     assert teams.totals(store, TimeLog(str(tmp_path / "time.json")))[5]["minutes"] == 60
+
+
+def test_what_is_said_about_a_group():
+    def of(*people, goal=0):
+        return teams.groups_view(club(board(*people, goal=goal))).groups[0]
+    pair = of(("ann", 120, 0), ("me", 60, 0))
+    assert pair.info == "2 people · 3h this week" and "stays" in teams.leaving(pair)
+    assert of(("ann", 120, 0), ("me", 60, 0), goal=600).info == "2 people"       # the goal says it
+    alone = of(("me", 5, 0))
+    assert alone.info == "Only you so far · 5m this week" and alone.members == ()
+    assert "deleted" in teams.leaving(alone)
+    assert teams.groups_view(club(board(("me", 5, 0)))).mine == "5m"
+
+
+@pytest.mark.parametrize("text, before, code", [
+    ("ab", "a", "AB"), ("AB-c d", "ABC", "ABCD"), ("", "A", ""),
+    ("ABCDEFGHJKL", "ABCDEFGHJK", "ABCDEFGHJK"),                  # an eleventh letter
+    ("ABCDEFGHJKK7MPQ-XR4TW", "ABCDEFGHJK", "K7MPQXR4TW"),        # pasted over another code
+    ("K7K7MPQ-XR4TW", "K7", "K7MPQXR4TW"), ("K7k7mpqxr4tw", "K7", "K7MPQXR4TW"),
+    ("Join us: K7MPQ-XR4TW !", "", "K7MPQXR4TW")])
+def test_the_code_field(text, before, code):
+    assert teams.code_typed(text, before) == code

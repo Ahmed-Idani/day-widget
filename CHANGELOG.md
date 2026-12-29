@@ -4,6 +4,10 @@ All notable changes to Day. The format follows [Keep a Changelog](https://keepac
 
 ## [Unreleased]
 
+### Changed
+- New interface: every group says how many people are in it and how much they worked together this week. While you're alone in it, it shows its code to send instead of a bar with only you.
+- New interface: joining a group, making one, setting its goal and leaving it each have their own simple screen. The invite code has ten boxes, and you can paste a whole message with the code in it.
+
 ## [0.4.0] - 2026-12-29
 
 ### Added

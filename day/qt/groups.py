@@ -6,14 +6,16 @@ run on a thread (Net), so the widget never waits for them.
 import threading
 
 from PySide6.QtCore import QObject, QPoint, Qt, QTimer, Signal
-from PySide6.QtGui import QFont, QGuiApplication
-from PySide6.QtWidgets import QHBoxLayout, QMenu, QVBoxLayout, QWidget
+from PySide6.QtGui import QFont, QGuiApplication, QPainter
+from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QMenu, QVBoxLayout, QWidget
 
+import pixel
 from day import teams
 from day.account import AccountError
 from day.qt.page import Page
-from day.qt.widgets import (Bar, Button, Clickable, Elided, InputBox, fill_list, font, muted, px,
-                            qcolor, scroll_list, text_label)
+from day.qt.painter import PainterCanvas
+from day.qt.widgets import (Bar, Button, Clickable, Elided, InputBox, PixelText, fill_list, font,
+                            muted, px, qcolor, scroll_list, text_label)
 
 LIST_MAX_H = 400
 COPIED_MS = 3000
@@ -66,25 +68,28 @@ class MemberLine(QHBoxLayout):
 
 
 class GroupBlock(QWidget):
-    """One group (teams.Group) with everybody in it."""
+    """One group (teams.Group): how it is doing and who is in it, or how to get somebody in."""
 
     def __init__(self, page, g):
         super().__init__()
         self.g = g
         look, T = page.look, page.look.theme
         v = QVBoxLayout(self)
-        v.setContentsMargins(0, px(look, 4), px(look, 8), px(look, 12))
+        v.setContentsMargins(0, px(look, 4), px(look, 8), px(look, 14))
         v.setSpacing(px(look, 4))
         top = QHBoxLayout()
         top.setSpacing(px(look, 8))
         top.addWidget(Elided(g.name, font(look, 15, QFont.Weight.Bold), qcolor(T["accent"])), 1)
-        self.invite = Button(look, "INVITE", lambda: page.invite(self), "soft", tight=True)
+        self.invite = Button(look, "INVITE" if g.members else "COPY", lambda: page.invite(self),
+                             "soft" if g.members else "strong", tight=True)
         self.invite.setToolTip(f"Copies the code {g.invite}, to send to a friend")
         self.more = Clickable(look, "⋯", 16, muted(look, 0.8), lambda: page.menu(self),
                               QFont.Weight.Bold)
-        top.addWidget(self.invite)
+        if g.members:
+            top.addWidget(self.invite)
         top.addWidget(self.more)
         v.addLayout(top)
+        v.addWidget(text_label(look, g.info, 12, muted(look, 0.7)))
         if g.goal >= 0:
             goal = QHBoxLayout()
             goal.setSpacing(px(look, 8))
@@ -94,10 +99,63 @@ class GroupBlock(QWidget):
         self.members = [MemberLine(look, m) for m in g.members]
         for line in self.members:
             v.addLayout(line)
+        if not g.members:
+            v.addSpacing(px(look, 2))
+            v.addWidget(text_label(look, teams.SEND, 12, qcolor(T["text"])))
+            box = InputBox(look, "", lambda: None)          # the same box, with nothing to type
+            box.entry.hide()
+            code = PixelText(look, 2, "text")
+            code.set_text(g.invite)
+            box.row.addWidget(code)
+            box.row.addStretch(1)
+            box.row.addWidget(self.invite)
+            v.addWidget(box)
+
+
+class CodeField(QLineEdit):
+    """Ten boxes for the ten letters of an invite code. Typing and pasting work as in any field."""
+
+    def __init__(self, look, on_enter, on_change):
+        super().__init__()
+        self.look, self.code, self.on_change = look, "", on_change
+        self.setFrame(False)
+        self.setFixedHeight(px(look, 36))
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
+        self.returnPressed.connect(on_enter)
+        self.textChanged.connect(self._changed)
+        self.cursorPositionChanged.connect(lambda _a, _b: self.end(False))   # letters go at the end
+
+    def _changed(self, text):
+        self.code = teams.code_typed(text, self.code)
+        if text != self.code:
+            self.setText(self.code)         # comes back here
+            return
+        self.update()
+        self.on_change()
+
+    def paintEvent(self, _e):
+        look, T, n = self.look, self.look.theme, teams.CODE_LEN
+        s, dash, gap, big = look.px, px(look, 12), 3, 3
+        room = self.width() - dash - (n - 2) * gap      # for the ten boxes
+        edge = [room * i // n + i * gap + (dash - gap if i >= n // 2 else 0) for i in range(n)]
+        p = QPainter(self)
+        cr = PainterCanvas(p)
+        for i in range(n):
+            x, w = edge[i], room * (i + 1) // n - room * i // n
+            p.fillRect(x, 0, w, self.height(), qcolor(T["text"], 0.09))
+            here = i == len(self.code) and self.hasFocus()
+            p.fillRect(x, self.height() - s, w, s, qcolor(T["accent"], 1 if here else 0.25))
+            if i < len(self.code):
+                tw, th = pixel.text_size(self.code[i], big)
+                pixel.draw_text(cr, self.code[i], x + (w - tw) // 2, (self.height() - s - th) // 2,
+                                big, (*T["text"], 1))
+        p.fillRect(edge[n // 2] - (dash + 6) // 2, self.height() // 2 - 1, 6, s,
+                   muted(look, 0.5))
+        p.end()
 
 
 class GroupsPage(Page):
-    """mode: what the line to type in is for, a key of teams.ASK, or "leave", or None.
+    """mode: the screen that is shown instead of the groups, a key of teams.SCREENS, or None.
     target: the group (teams.Group) it is about."""
     name = "groups"
 
@@ -117,24 +175,28 @@ class GroupsPage(Page):
         self.private.setContentsMargins(0, px(look, 10), 0, 0)
         v.addWidget(self.private)
 
-        self.form = InputBox(look, "", self._on_enter)        # a line to type in, with its button
+        inside = QVBoxLayout()                  # join, new, goal, leave: one thing to do
+        inside.setContentsMargins(0, px(look, 4), 0, 0)
+        inside.setSpacing(px(look, 10))
+        self.code = CodeField(look, self._on_enter, self._typed)
+        self.form = InputBox(look, "", self._on_enter)
+        self.form.row.setContentsMargins(px(look, 10), px(look, 8), px(look, 10), px(look, 8))
         self.entry = self.form.entry
+        self.entry.textChanged.connect(self._typed)
         self.enter = Button(look, "", self._on_enter)
-        self.form.row.addWidget(self.enter)
-        v.addWidget(self.form)
-        self.problem = text_label(look, "", 11, qcolor(look.theme["prio"][1]))
+        self.back = Button(look, "BACK", lambda: self.ask(None), "flat", tight=True)
+        self.problem = text_label(look, "", 12, qcolor(look.theme["prio"][1]))
         self.problem.setWordWrap(True)
-        v.addWidget(self.problem)
-        self.new, self.join, self.leave, self.cancel = (
-            Button(look, text, on_click, kind) for text, on_click, kind in (
-                ("NEW GROUP", lambda: self.ask("new"), "strong"),
-                ("JOIN WITH A CODE", lambda: self.ask("join"), "soft"),
-                ("LEAVE", self._leave, "strong"), ("CANCEL", lambda: self.ask(None), "soft")))
+        for widget in (self.code, self.form, self.problem, self.enter, self.back):
+            inside.addWidget(widget)
+        v.addLayout(inside)
+        self.new = Button(look, "NEW GROUP", lambda: self.ask("new"))
+        self.join = Button(look, "JOIN A GROUP", lambda: self.ask("join"), "soft")
         row = QHBoxLayout()
         row.setSpacing(px(look, 8))
-        for button in (self.new, self.join, self.leave, self.cancel):
+        for button in (self.new, self.join):
             row.addWidget(button, 1)
-        v.addLayout(row)
+        inside.addLayout(row)
 
     def arrive(self):
         if self.win.account.signed_in:
@@ -147,38 +209,51 @@ class GroupsPage(Page):
         view = self.view = teams.groups_view(club)
         if self.mode and not club:
             self.mode = None
-        self.small.set_text("This week" if view.groups else "Together")
-        self.big.set_text(view.mine or "Groups")
-        fill_list(self.scroll, self.list, self.rows, [GroupBlock(self, g) for g in view.groups],
+        title, todo, go = teams.SCREENS.get(self.mode, ("", "", ""))
+        self.small.set_text("Groups" if self.mode else "This week" if view.groups else "Together")
+        self.big.set_text(title or view.mine or "Groups")
+        fill_list(self.scroll, self.list, self.rows,
+                  [] if self.mode else [GroupBlock(self, g) for g in view.groups],
                   px(self.look, LIST_MAX_H))
         self.text.setText(teams.WHAT if not signed_in else "Asking the server…" if not club else
-                          f"Leave {self.target.name}?" if self.mode == "leave" else
-                          "" if view.groups or self.mode else teams.ALONE)
+                          teams.leaving(self.target) if self.mode == "leave" else
+                          todo if self.mode else
+                          "" if view.groups else teams.ALONE)
         self.text.setVisible(bool(self.text.text()))
         self.sign_in.setText(WAITING if self.win.signing_in else SIGN_IN)
         self.sign_in.setVisible(not signed_in)
         self.private.setVisible(not signed_in)
-        self.form.setVisible(self.mode in teams.ASK)
-        if self.mode in teams.ASK:
-            self.entry.setPlaceholderText(teams.ASK[self.mode])
-            self.enter.setText(teams.GO[self.mode])
+        for button in (self.enter, self.back):
+            button.setVisible(bool(self.mode))
+        self.code.setVisible(self.mode == "join")
+        self.form.setVisible(self.mode in ("new", "goal"))
+        self.entry.setPlaceholderText(teams.ASK.get(self.mode, ""))
+        self.enter.setText(go)
+        self._typed()
         self.problem.setText(self.wrong)
         self.problem.setVisible(bool(self.wrong))
         for button in (self.new, self.join):
             button.setVisible(bool(club) and not self.mode and view.room)
-        self.leave.setVisible(self.mode == "leave")
-        self.cancel.setVisible(bool(self.mode))
         super().refresh()
+
+    def _ready(self):
+        """Whether there is enough typed to press the button."""
+        return self.mode == "leave" or bool(self.entry.text().strip()) if self.mode != "join" \
+            else len(self.code.code) == teams.CODE_LEN
+
+    def _typed(self, _text=""):
+        self.enter.set_kind("strong" if self._ready() else "soft")
 
     # ── what the user does ──
     def ask(self, mode, target=None):
-        """Show the line to type in (or, to leave, the question); None puts it away."""
+        """Show the screen for this; None goes back to the groups."""
         self.mode, self.target, self.wrong = mode, target, ""
+        self.entry.clear()
         # The code that was just copied is most likely the one to join with.
-        self.entry.setText(teams.code_in(QGuiApplication.clipboard().text()) if mode == "join" else "")
+        self.code.setText(teams.code_in(QGuiApplication.clipboard().text()) if mode == "join" else "")
         self.refresh()
-        if mode in teams.ASK:
-            self.entry.setFocus()
+        if mode in ("join", "new", "goal"):
+            (self.code if mode == "join" else self.entry).setFocus()
 
     def keyPressEvent(self, e):
         if e.key() == Qt.Key.Key_Escape and self.mode:
@@ -187,9 +262,12 @@ class GroupsPage(Page):
             super().keyPressEvent(e)
 
     def invite(self, block):
+        if block.invite.text() == "COPIED":
+            return
+        before = block.invite.text()
         QGuiApplication.clipboard().setText(block.g.invite)
         block.invite.setText("COPIED")
-        QTimer.singleShot(COPIED_MS, block.invite, lambda: block.invite.setText("INVITE"))
+        QTimer.singleShot(COPIED_MS, block.invite, lambda: block.invite.setText(before))
 
     def menu(self, block):
         menu, g = QMenu(self), block.g
@@ -209,15 +287,18 @@ class GroupsPage(Page):
             if not wrong:
                 self.mode = None
                 self.entry.clear()
+                self.code.clear()
             self.win.share(wrong)
         self.wrong = ""
         self.win.net.run(work, then)
 
     def _on_enter(self):
         text, call, g = self.entry.text().strip(), self.win.account.call, self.target
-        if not text or self.mode not in teams.ASK:
+        if not self.mode or not self._ready():
             return
-        if self.mode == "goal":
+        if self.mode == "leave":
+            self._do(lambda: call("DELETE", f"/groups/{g.id}/members/me"))
+        elif self.mode == "goal":
             minutes = teams.goal_minutes(text)
             if minutes is None:
                 self.wrong = "Write the hours, like 20."
@@ -227,8 +308,5 @@ class GroupsPage(Page):
         elif self.mode == "new":
             self._do(lambda: call("POST", "/groups", {"name": text}))
         else:
-            self._do(lambda: call("POST", "/groups/join", {"invite": text[:40]}))
-
-    def _leave(self):
-        call, g = self.win.account.call, self.target
-        self._do(lambda: call("DELETE", f"/groups/{g.id}/members/me"))
+            code = self.code.code
+            self._do(lambda: call("POST", "/groups/join", {"invite": code}))
