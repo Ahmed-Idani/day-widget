@@ -29,6 +29,14 @@ The tests need a real Postgres. They start one with Docker by themselves; or set
 
 **More than one copy.** Everything the copies have to agree on is in Postgres, with a lock where they count or compare first (`db.writing`). The limits per minute are the exception: each copy counts in memory, because that way nobody's address is ever written down.
 
+**The image.** `.github/workflows/image.yml` builds it for amd64 and arm64 on each merge to main that touches `server/`, and puts it on GHCR as `day-server:<commit>`. It is scanned first and signed last, so an image with a known hole stays unsigned. To check one yourself:
+
+```bash
+cosign verify ghcr.io/ahmed-idani/day-server:COMMIT \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity https://github.com/Ahmed-Idani/day-widget/.github/workflows/image.yml@refs/heads/main
+```
+
 ## Running it
 
 **Moving.** What follows is how the SQLite versions run. `./day build` refuses newer ones: they run on the cluster, and the old containers stay as they are until everybody has moved.
