@@ -48,6 +48,32 @@ def server_url(env=None):
     raise AccountError("The server's address must start with https.")
 
 
+def _same_user(client, server):
+    """Whether a connection to this computer comes from a program of this user.
+
+    Another user of the computer can read our address in the list of running programs,
+    sign in with their own account and send us the answer: your time would go to them.
+    Only Linux says who it is; elsewhere the `state` has to do.
+    """
+    known = False
+    for table in ("/proc/net/tcp", "/proc/net/tcp6"):       # some browsers use 6 for both
+        try:
+            with open(table, encoding="ascii") as f:
+                rows = [line.split() for line in f][1:]
+            known = True
+            for row in rows:
+                ports = [int(address.split(":")[1], 16) for address in row[1:3]]
+                if ports == [client[1], server[1]]:
+                    return int(row[7]) == os.getuid()
+        except (OSError, ValueError, IndexError):
+            continue
+    return not known
+
+
+class _Listener(http.server.HTTPServer):
+    allow_reuse_address = False                 # on Windows it would let others share the port
+
+
 class Account:
     def __init__(self, path, server=None):
         self.path, self.server, self.token = path, server or server_url(), None
@@ -69,7 +95,11 @@ class Account:
         self.token = token
         os.makedirs(os.path.dirname(os.path.abspath(self.path)), mode=0o700, exist_ok=True)
         tmp = self.path + ".tmp"
-        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w",
+        try:
+            os.remove(tmp)                      # left by a crash, or put there by somebody
+        except OSError:
+            pass
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w",
                        encoding="utf-8") as f:
             json.dump({"server": self.server, "token": token}, f)
         os.replace(tmp, self.path)
@@ -115,7 +145,8 @@ class Account:
                 url = urllib.parse.urlsplit(self.path)
                 q = urllib.parse.parse_qs(url.query)
                 fine = url.path == "/" and "code" in q and hmac.compare_digest(
-                    q.get("state", [""])[0].encode(), state.encode())
+                    q.get("state", [""])[0].encode(), state.encode()) \
+                    and _same_user(self.client_address, self.server.server_address)
                 if fine:
                     got["code"] = q["code"][0]
                 body = PAGE.format("You are signed in. Close this tab and go back to Day."
@@ -129,7 +160,7 @@ class Account:
             def log_message(self, *_a):
                 pass
 
-        with http.server.HTTPServer(("127.0.0.1", 0), Handler) as listener:
+        with _Listener(("127.0.0.1", 0), Handler) as listener:
             listener.timeout = 0.5
             open_browser(f"{self.server}/auth/start?" + urllib.parse.urlencode({
                 "challenge": base64.urlsafe_b64encode(digest).rstrip(b"=").decode(),

@@ -16,7 +16,8 @@ All notable changes to Day. The format follows [Keep a Changelog](https://keepac
 
 ### Security
 - Your tasks file can only be read by you. Existing files are fixed when Day starts.
-- Other users of the computer can't talk to a running Day (Qt interface).
+- Other users of the computer can't talk to a running Day (Qt interface), or sign it in to their own account.
+- The installer checks the release's checksum before it changes anything, and half a download does nothing.
 
 ## [0.3.0] - 2026-12-19
 

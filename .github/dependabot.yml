@@ -26,3 +26,20 @@ updates:
     open-pull-requests-limit: 3
     commit-message:
       prefix: "Deps"
+
+  # The optional server: its Python packages and the image it runs on.
+  - package-ecosystem: pip
+    directory: /server
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "Server"
+  - package-ecosystem: docker
+    directory: /server
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "Server"

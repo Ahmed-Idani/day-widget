@@ -148,3 +148,24 @@ def test_only_https():
     for bad in ("http://day.test", "ftp://x", "http://127.0.0.1.evil.test"):
         with pytest.raises(AccountError):
             server_url({"DAY_WIDGET_SERVER": bad})
+
+
+@pytest.mark.skipif(not os.path.exists("/proc/net/tcp"), reason="only Linux says whose program it is")
+def test_an_answer_from_another_user_of_the_computer_is_ignored(stub, account, monkeypatch):
+    stub.on("POST /auth/token", {"token": "secret"})
+    me = os.getuid()
+    monkeypatch.setattr(os, "getuid", lambda: me + 1)
+    ends = iter([False, False, False, True])
+    with pytest.raises(AccountError, match="cancelled"):
+        account.sign_in(browser, lambda: next(ends, True))
+    assert not account.signed_in and stub.seen == []
+
+
+@pytest.mark.skipif(os.name != "posix", reason="links work differently")
+def test_a_link_in_the_way_is_not_followed(stub, account, tmp_path):
+    other = tmp_path / "other"
+    other.write_text("mine")
+    os.symlink(other, account.path + ".tmp")
+    stub.on("POST /auth/token", {"token": "secret"})
+    account.sign_in(browser)
+    assert account.signed_in and other.read_text() == "mine"

@@ -14,6 +14,8 @@
 #   DAY_WIDGET_BRANCH=main      install a branch (newest code, not a release)
 set -euo pipefail
 
+{ # bash reads up to the closing brace before it runs anything: half a download does nothing
+
 REPO="Ahmed-Idani/day-widget"
 BRANCH="${DAY_WIDGET_BRANCH:-}"
 VERSION="${DAY_WIDGET_VERSION:-}"
@@ -67,7 +69,7 @@ for arg in "$@"; do
     --purge) uninstall purge ;;
     --no-start) START=0 ;;
     --new) NEW=1 ;;
-    -h|--help) sed -n '2,16p' "$0" 2>/dev/null || true; exit 0 ;;
+    -h|--help) sed -n '2,14p' "$0" 2>/dev/null || true; exit 0 ;;
     *) fail "unknown option: $arg" ;;
   esac
 done
@@ -153,12 +155,21 @@ else
   fi
   if [[ -n "$VERSION" ]]; then
     info "Downloading Day $VERSION"
-    URL="https://github.com/$REPO/archive/refs/tags/$VERSION.tar.gz"
+    # The very archive the release was tested with, and its checksum, as in updates.py.
+    NAME="day-widget-$VERSION.tar.gz"
+    URL="https://github.com/$REPO/releases/download/$VERSION"
+    for f in "$NAME" SHA256SUMS; do
+      curl -fsSL -o "$TMP/$f" "$URL/$f" || fail "could not download $URL/$f"
+    done
+    SUM="$(sha256sum "$TMP/$NAME" | cut -d' ' -f1)"
+    grep -qFx "$SUM  $NAME" "$TMP/SHA256SUMS" \
+      || fail "the download is damaged: its checksum is wrong. Nothing was changed. Try again."
+    tar -xzf "$TMP/$NAME" -C "$TMP" || fail "could not unpack $NAME"
   else
     info "Downloading $REPO@$BRANCH (a branch, not a release)"
     URL="https://github.com/$REPO/archive/refs/heads/$BRANCH.tar.gz"
+    curl -fsSL "$URL" | tar -xz -C "$TMP" || fail "could not download $URL"
   fi
-  curl -fsSL "$URL" | tar -xz -C "$TMP" || fail "could not download $URL"
   SRC="$(find "$TMP" -mindepth 1 -maxdepth 1 -type d | head -1)"
   [[ -f "$SRC/day_widget.py" ]] || fail "download looks wrong (no day_widget.py)."
 fi
@@ -328,3 +339,5 @@ fi
 bold "Done ✓"
 echo "  Remove it any time with:"
 echo "  curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | bash -s -- --uninstall"
+exit 0
+}
