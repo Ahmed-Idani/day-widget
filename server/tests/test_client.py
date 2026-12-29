@@ -14,7 +14,10 @@ import httpx  # noqa: E402
 import uvicorn  # noqa: E402
 
 from day.account import Account, AccountError  # noqa: E402
+from day.sync import Sync, erase, exchange  # noqa: E402
 from day.teams import group_view, week_of  # noqa: E402
+from day.timelog import TimeLog  # noqa: E402
+from day_core import Store  # noqa: E402
 from server.app import create_app  # noqa: E402
 from server.tests.test_server import id_token  # noqa: E402
 
@@ -72,3 +75,35 @@ def test_two_people_and_a_week(server):
     bob.delete()
     assert not bob.signed_in
     assert len(ann.exchange(days, week_of(today))["board"]["members"]) == 1
+
+
+def test_two_computers_of_one_person(server, tmp_path):
+    """The whole way once; tests/test_sync.py has the many cases."""
+    pcs = []
+    for name in ("home", "uni"):
+        folder = tmp_path / name
+        store, log = Store(str(folder / "data.json")), TimeLog(str(folder / "time.json"))
+        pcs.append((server("ann"), store, log, Sync(str(folder / "sync.json"), store, log)))
+
+    def go(pc):
+        account, _store, _log, sync = pc
+        job = sync.begin(account)
+        while job:
+            _changed, job = sync.finish(exchange(account, job))
+        assert sync.problem == ""
+    home, uni = pcs
+    task = home[1].add("l\u00e4uft \U0001f41b")
+    home[2].add("read", dt.datetime.now().astimezone() - dt.timedelta(hours=1), 600, task["id"])
+    for pc in pcs:
+        pc[3].turn_on()
+        go(pc)
+    assert [t["title"] for t in uni[1].tasks] == ["l\u00e4uft \U0001f41b"]
+    assert uni[2].entries[0].task == task["id"]
+    uni[1].toggle(uni[1].tasks[0]["id"])
+    go(uni)
+    go(home)
+    assert home[1].tasks[0]["done"]
+    erase(home[0], home[3].who)
+    assert home[0].call("GET", "/me/export")["items"] == []
+    stopped = uni[3].finish(exchange(uni[0], uni[3].begin(uni[0])))
+    assert stopped == (False, None) and not uni[3].on and len(uni[1].tasks) == 1
