@@ -2,11 +2,21 @@
 
 Optional. Day works without it, and sends it nothing until you sign in.
 
-It does three things: sign in with Google, sync your tasks and time between your computers, and private groups with a weekly ranking.
+It does four things: sign in with Google, sync your tasks and time between your computers, private groups with a weekly ranking, and a public help site.
 
-**What it knows.** Google tells it only an id (the `openid` scope: no email, no name), and it keeps a keyed hash of that. It stores your synced tasks and entries in plain text, readable by you and by whoever runs the server. A group sees nicknames, minutes and the number of finished tasks, never what the tasks are. `GET /me/export` gives you everything, `DELETE /me` removes it at once; it stays in the backups for up to 14 more days with a backup.
+**What it knows.** Google tells it only an id (the `openid` scope: no email, no name), and it keeps a keyed hash of that. It stores your synced tasks and entries in plain text, readable by you and by whoever runs the server. A group sees nicknames, minutes and the number of finished tasks, never what the tasks are. What you write on the help site is **public**, with a name you choose for it. `GET /me/export` gives you everything, `DELETE /me` removes it at once; it stays in the backups for up to 14 more days with a backup.
 
 **Sync.** `POST /sync` takes changed items and returns what changed elsewhere, 500 at a time. The latest change of an item wins, and the server never looks inside one: how two versions become one is the app's job (`day/sync.py`). The answer carries the server's time (`now`), so a computer with a wrong clock does no harm, and the number of the copy (`copy`). `DELETE /sync` erases the copy and raises that number. The other computers see it and stop syncing, instead of deleting their tasks or sending everything again.
+
+**The help site.** `/help`: questions, ideas and bugs. Everybody can read, writing needs an account. No JavaScript, plain text only. The browser signs in through the same Google client and the same `/auth/callback` as the app, and gets a cookie that works for `/help` and nowhere else (`web_sessions`, 30 days). A public name is chosen before the first post; the group nickname never shows up there. Limits: 10 posts, 60 replies and 20 reports a day per account, 15 forms a minute per account and 40 per address.
+
+**The help desk.** This server has no admin. Deleting others' posts, changing states, answering as the maker of Day and blocking accounts happen in the control panel, an app of its own at an address of its own. It adds `help_admin.py` with one line:
+
+```python
+panel.include_router(help_admin.router(who, pool, url="https://panel.example", secret=..., public="https://day.example"))
+```
+
+`who(request)` returns a short name for the log (no email), or None: then every address refuses. Checking who it is, with a signed token, is the panel's job. `pool` connects as the role `day_panel`, which can touch the help tables and nothing else: `psql "$DAY_DB" -v ON_ERROR_STOP=1 -f server/help_panel_role.sql`, after the migration, as the owner of the tables. Then give it a password with `\password day_panel`. The panel needs these files of `server/`: `help_admin.py`, `help_data.py`, `help_pages.py`, `db.py`.
 
 | File | What's in it |
 |---|---|
@@ -14,6 +24,10 @@ It does three things: sign in with Google, sync your tasks and time between your
 | `db.py` | Postgres: connections, and who waits for whom |
 | `migrations/`, `migrate.py` | The tables, as numbered steps |
 | `from_sqlite.py` | The move from the SQLite file of before |
+| `help.py` | The public help pages, and signing in to them |
+| `help_data.py` | Posts, replies, names, limits: plain functions, for the pages and the panel |
+| `help_pages.py` | How the help pages look: one style, one frame, everything escaped |
+| `help_admin.py`, `help_panel_role.sql` | The help desk for the control panel, and what its database role may do |
 | `google.py` | OpenID Connect |
 | `metrics.py` | Numbers for the dashboard, on a port of its own |
 | `deploy/` | How it runs: containers, environments, dashboard |
