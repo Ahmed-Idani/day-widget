@@ -194,7 +194,8 @@ class TrackPage(QWidget):
         self.finding.setContentsMargins(0, px(look, 10), 0, 0)
         v.addWidget(self.finding)
         v.addLayout(footer(look, [("[ < TODAY ]", lambda: win.show_page("today")),
-                                  ("[ STATISTICS ]", win.show_stats)])[0])
+                                  ("[ GROUPS ]", lambda: win.show_page("groups")),
+                                  ("[ STATS ]", win.show_stats)])[0])
 
     # ── where the scene draws ──
     def horizon(self, card):

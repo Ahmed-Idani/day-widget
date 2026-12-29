@@ -85,6 +85,16 @@ Day never watches your keyboard or mouse, so it can't know that you walked away.
 
 **[ STATISTICS ]** shows the last 7, 30 or 90 days: hours a day, categories, when you work best, and what you planned against what it took. Point at anything to see its exact value. Day only draws a conclusion when there is enough to go on.
 
+## Groups
+
+Study or work next to each other: a private group sees who did how much this week. Open it with **[ GROUPS ]** on the TRACK page. You need an account for this, and only for this.
+
+- **Sign in with Google.** Your browser opens. Day learns neither your email nor your name; you start as "Nomad 1234" and can **rename** yourself.
+- **Start a group** with **new group** and send the invite code to your friends, or paste a code you got.
+- **The goal** is for everybody together, in hours a week. Who started the group sets it.
+- **The week** starts on Monday. Time from before you joined stays private.
+- **Leave**, **sign out** and **delete account** are at the bottom. Deleting removes everything at once; the server's nightly backups forget it within 14 days.
+
 ## History
 
 Click **[ HISTORY ]** to see every past day: what you did, and what moved on. Click a day to open or close it. **[ < TODAY ]** takes you back.
@@ -112,8 +122,9 @@ Running Day from a copy of the source code (a `git clone`)? Update with `git pul
 
 ## Privacy and your data
 
-- **No account, no cloud, no tracking.** Your tasks never leave your computer.
-- **The only network traffic** is the daily update check while **Updates** is on, and the download when you click update. Nothing about you is sent: no id, no tasks, no usage data.
+- **No account needed, no tracking.** Your tasks never leave your computer.
+- **If you sign in for groups,** Day sends your nickname, and for each of the last seven days your minutes and how many tasks you finished. Never what they are. Your group sees the same.
+- **Without an account, the only network traffic** is the daily update check while **Updates** is on, and the download when you click update. Nothing about you is sent: no id, no tasks, no usage data.
 - **Your time** is in `time.json` in the same folder.
 - **Only you can read these files.** Other users of the computer can't.
 - **Your tasks are one file:** `~/.local/share/day-widget/data.json` on Linux. Back it up, sync it, read it. It's plain JSON.

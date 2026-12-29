@@ -15,12 +15,16 @@ from PySide6.QtWidgets import QLayout, QVBoxLayout, QWidget
 
 from look import look_from_settings
 from scenes import SCENES
+from day import teams
+from day.account import Account
+from day.qt.groups import GroupsPage, Net
 from day.qt.painter import PainterCanvas
 from day.qt.today import TodayPage
 from day.qt.track import TrackPage
 from day.timelog import BEAT_EVERY, TimeLog, path_beside
 
-PAGES = {"today": TodayPage, "track": TrackPage}
+PAGES = {"today": TodayPage, "track": TrackPage, "groups": GroupsPage}
+SHARE_EVERY = 10 * 60 * 1000        # a signed-in Day tells its groups this often
 
 
 class SceneHost:
@@ -165,6 +169,12 @@ class DayWindow(QWidget):
         self.store = store
         self.log = TimeLog(path_beside(store.path))
         self.preview = preview
+        self.account = Account(os.path.join(os.path.dirname(os.path.abspath(store.path)),
+                                            "account.json"))
+        self.net = Net(self)
+        self.club = None                # what the server said last: me, groups, board
+        self.group = None               # id of the group to show; None: the first
+        self.signing_in = False
         self.page_name = "today"
         self.stats = None               # the statistics window, once opened
         self._day = store.key
@@ -203,6 +213,9 @@ class DayWindow(QWidget):
         self._midnight = QTimer(self)
         self._midnight.timeout.connect(self._midnight_check)
         self._midnight.start(30_000)
+        self._share = QTimer(self)
+        self._share.timeout.connect(self.share)
+        self._watch_account()
         self._place()
 
     @property
@@ -267,6 +280,43 @@ class DayWindow(QWidget):
         if self.stats is not None and self.stats.isVisible():
             self.stats.refresh()
 
+    # ── the account: nothing here runs before the user signs in ──
+    def _watch_account(self):
+        if self.account.signed_in and not self.preview:
+            if not self._share.isActive():
+                self._share.start(SHARE_EVERY)
+                self.share()
+        else:
+            self._share.stop()
+
+    def share(self, wrong=""):
+        """Tell the groups the minutes of the last days, and get their boards."""
+        def then(club, problem):
+            if club is not None:
+                self.club = club
+            if not self.account.signed_in:
+                self.club = self.group = None
+            self._watch_account()
+            self._show_club(wrong or problem)
+        if not self.account.signed_in or self.preview:
+            then(None, "")
+            return
+        days, week = teams.totals(self.store, self.log), teams.week_of(self.store.clock())
+        self.net.run(lambda: self.account.exchange(days, week, self.group), then)
+
+    def sign_in(self, open_browser):
+        def then(_answer, problem):
+            self.signing_in = False
+            self._watch_account()
+            self._show_club("" if problem.endswith("cancelled.") else problem)
+        self.signing_in = True
+        self.net.run(lambda: self.account.sign_in(open_browser, lambda: not self.signing_in), then)
+
+    def _show_club(self, wrong):
+        if self.page_name == "groups":
+            self.page.wrong = wrong
+            self.page.refresh()
+
     def _on_beat(self):
         if self.log.beat():
             self.page.tick()
@@ -276,6 +326,7 @@ class DayWindow(QWidget):
     def closeEvent(self, e):
         if not self.preview:
             self.log.beat()             # keep the last seconds; reopened soon, it goes on
+        self.net.closing, self.signing_in = True, False
         if self.stats is not None:
             self.stats.close()
         super().closeEvent(e)
