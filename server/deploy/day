@@ -5,9 +5,13 @@
 #   day build VERSION             build ~/day/src and put it on testing
 #   day promote staging           what is on testing goes to staging, if the smoke test passes
 #   day promote production        what is on staging goes to production
-#   day domain example.com        serve day-api[-testing|-staging].example.com
+#   day domain example.com        serve day-api[-testing|-staging].example.com and day-grafana
+#   day monitoring                start or update the dashboard
 #   day google                    set the Google client id and secret
-#   day backup                    back up production now (also runs every night)
+#   day backup                    back up production now
+#   day nightly                   do that every night at 03:15
+#   day restore staging FILE      put a backup back (without FILE: list them)
+#   day newest-backup             write the newest backup to stdout, to keep a copy elsewhere
 #   day logs testing
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
@@ -17,13 +21,22 @@ CADDYFILE="${CADDYFILE:-$HOME/leads/Caddyfile}"
 
 fail() { echo "error: $*" >&2; exit 1; }
 stage() { [[ " ${STAGES[*]} " == *" ${1:-} "* ]] || fail "which one: ${STAGES[*]}"; }
-host() { if [[ "$1" == production ]]; then echo "day-api.$2"; else echo "day-api-$1.$2"; fi; }
+host() {
+  case "$1" in
+    production) echo "day-api.$2" ;; grafana) echo "day-grafana.$2" ;; *) echo "day-api-$1.$2" ;;
+  esac
+}
 compose() { local s="$1"; shift; sudo STAGE="$s" docker compose -p "day-$s" -f compose.yml "$@"; }
 
 put() {                                      # put KEY VALUE FILE, without showing the value
   local tmp; tmp="$(mktemp)"
   { grep -v "^$1=" "$3" || true; printf '%s=%s\n' "$1" "$2"; } > "$tmp"
   cat "$tmp" > "$3"; rm -f "$tmp"
+}
+
+join() {                                     # a network, with the web server on it
+  sudo docker network inspect "$1" >/dev/null 2>&1 || sudo docker network create "$1" >/dev/null
+  sudo docker network connect "$1" "$CADDY" 2>/dev/null || true          # already connected
 }
 
 prepare() {
@@ -37,9 +50,15 @@ prepare() {
       if [[ "$s" == testing ]]; then echo "DAY_DEV_KEY=$(openssl rand -hex 24)"; fi
     } > "$f")
   fi
-  sudo docker network inspect "day-$s" >/dev/null 2>&1 || sudo docker network create "day-$s" >/dev/null
-  sudo docker network connect "day-$s" "$CADDY" 2>/dev/null || true       # already connected
+  join "day-$s"
 }
+
+grafana_env() {                              # a long random password, made once
+  mkdir -p -m 700 env
+  [[ -f env/grafana.env ]] || (umask 077
+    echo "GF_SECURITY_ADMIN_PASSWORD=$(openssl rand -base64 24 | tr '+/' '-_')" > env/grafana.env)
+}
+monitor() { sudo docker compose -p day-monitoring -f monitoring/compose.yml "$@"; }
 
 up() {
   compose "$1" up -d --wait --wait-timeout 60 2>&1 | tail -1 || true
@@ -84,16 +103,17 @@ case "${1:-}" in
     esac ;;
   domain)
     [[ "${2:-}" =~ ^[a-z0-9.-]+\.[a-z]{2,}$ ]] || fail "day domain example.com"
-    only=("${@:3}"); [[ ${#only[@]} -gt 0 ]] || only=("${STAGES[@]}")
+    sites=("${STAGES[@]}" grafana)
     me="$(curl -4fsS https://api.ipify.org)"
-    for s in "${only[@]}"; do                # asking for a certificate too early gets us blocked
-      stage "$s"; h="$(host "$s" "$2")"
+    for s in "${sites[@]}"; do               # asking for a certificate too early gets us blocked
+      h="$(host "$s" "$2")"
       grep -q "^$me " <<<"$(getent ahostsv4 "$h" || true)" || fail "$h does not point to $me yet. Wait for DNS, then run this again."
     done
     cp "$CADDYFILE" "$CADDYFILE.before-day-$(date +%Y%m%d%H%M%S)"
     new="$(mktemp)"; cp "$CADDYFILE" "$new"
-    for s in "${only[@]}"; do
-      h="$(host "$s" "$2")"
+    mkdir -p monitoring/targets
+    for s in "${sites[@]}"; do
+      h="$(host "$s" "$2")"; to="day-$s:8000"; [[ "$s" != grafana ]] || to="day-grafana:3000"
       sed -i "/^# day-$s {{{/,/^# }}} day-$s/d" "$new"
       cat >> "$new" <<SITE
 # day-$s {{{
@@ -104,20 +124,30 @@ $h {
 	header {
 		-Server
 		Strict-Transport-Security "max-age=31536000"
+		X-Robots-Tag "noindex"
 	}
-	reverse_proxy day-$s:8000
+	reverse_proxy $to
 }
 # }}} day-$s
 SITE
+      path=/health; [[ "$s" != grafana ]] || path=/api/health
+      printf '[{"targets": ["https://%s%s"], "labels": {"env": "%s"}}]\n' "$h" "$path" "$s" > "monitoring/targets/$s.json"
     done
     sudo docker cp -q "$new" "$CADDY:/tmp/Caddyfile.new"
     sudo docker exec "$CADDY" caddy validate --adapter caddyfile --config /tmp/Caddyfile.new >/dev/null 2>&1 \
       || fail "the new web server settings are not valid, nothing was changed"
     cat "$new" > "$CADDYFILE"; rm -f "$new"  # same inode: the container has this file mounted
     sudo docker exec "$CADDY" caddy reload --adapter caddyfile --config /etc/caddy/Caddyfile >/dev/null 2>&1
-    for s in "${only[@]}"; do
+    for s in "${STAGES[@]}"; do
       put DAY_URL "https://$(host "$s" "$2")" "env/$s.env"; up "$s" >/dev/null; echo "https://$(host "$s" "$2")"
-    done ;;
+    done
+    grafana_env; put GF_SERVER_ROOT_URL "https://$(host grafana "$2")" env/grafana.env
+    "$0" monitoring; echo "https://$(host grafana "$2")" ;;
+  monitoring)
+    grafana_env
+    mkdir -p monitoring/targets; join day-grafana
+    monitor up -d --wait --wait-timeout 90 --remove-orphans 2>&1 | tail -1
+    monitor restart prometheus grafana 2>&1 | tail -1 ;;       # reads its settings only at start
   google)
     read -rp "Client id: " id; read -rsp "Client secret (not shown): " secret; echo
     [[ "$id" == *.apps.googleusercontent.com && -n "$secret" ]] || fail "that is not a Google client id"
@@ -125,6 +155,24 @@ SITE
       put GOOGLE_CLIENT_ID "$id" "env/$s.env"; put GOOGLE_CLIENT_SECRET "$secret" "env/$s.env"; up "$s"
     done ;;
   backup) compose production exec -T api python -m server.backup ;;
+  newest-backup)
+    compose production exec -T api sh -c 'cat "$(ls /data/backups/day-*.db | tail -1)"' ;;
+  nightly)
+    printf '[Unit]\nDescription=Back up Day\n[Service]\nType=oneshot\nUser=%s\nExecStart=%s backup\n' \
+      "$USER" "$PWD/day" | sudo tee /etc/systemd/system/day-backup.service >/dev/null
+    printf '[Unit]\nDescription=Back up Day every night\n[Timer]\nOnCalendar=*-*-* 03:15\nPersistent=true\n[Install]\nWantedBy=timers.target\n' \
+      | sudo tee /etc/systemd/system/day-backup.timer >/dev/null
+    sudo systemctl daemon-reload; sudo systemctl enable --now day-backup.timer
+    systemctl list-timers day-backup.timer --no-pager | sed -n 2p ;;
+  restore)
+    stage "${2:-}"
+    if [[ -z "${3:-}" ]]; then compose "$2" exec -T api ls -l /data/backups; exit; fi
+    [[ "$3" =~ ^day-[0-9]{8}-[0-9]{6}\.db$ ]] || fail "that is not the name of a backup"
+    compose "$2" exec -T api test -f "/data/backups/$3" || fail "$2 has no backup $3"
+    compose "$2" exec -T api python -m server.backup     # what is there now, in case this was a mistake
+    compose "$2" stop api 2>&1 | tail -1
+    compose "$2" run --rm --no-deps -T api sh -c "rm -f /data/day.db-wal /data/day.db-shm && cp /data/backups/$3 /data/day.db"
+    up "$2" ;;
   logs) stage "${2:-}"; compose "$2" logs --tail 100 api ;;
-  *) sed -n '2,13p' "$0" ;;
+  *) sed -n '2,16p' "$0" ;;
 esac

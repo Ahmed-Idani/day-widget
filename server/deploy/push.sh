@@ -10,4 +10,5 @@ git diff --quiet HEAD -- server || { echo "error: commit your changes in server/
 git archive HEAD server | "${SSH[@]}" "$DAY_SSH" "
   set -e; mkdir -p -m 700 ~/day; cd ~/day; rm -rf src; mkdir src; tar -x -C src
   install -m 755 src/server/deploy/day day; install -m 644 src/server/deploy/compose.yml compose.yml
+  mkdir -p monitoring; cp -r src/server/deploy/monitoring/. monitoring/
   ./day build $version"

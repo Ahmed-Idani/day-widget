@@ -1,0 +1,81 @@
+# The owner's dashboard: `day monitoring` runs it as project day-monitoring.
+# Prometheus and the exporters have no public address and no published port.
+# Grafana has one web address, one account and no sign-up.
+x-common: &common
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 200
+  logging: {driver: json-file, options: {max-size: "5m", max-file: "3"}}
+services:
+  prometheus:
+    <<: *common
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=90d
+      - --storage.tsdb.retention.size=2GB
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ./targets:/etc/prometheus/targets:ro
+      - prometheus:/prometheus
+    read_only: true
+    mem_limit: 512m
+    cpus: 0.5
+    networks: [inside, day-testing, day-staging, day-production]
+  node:
+    <<: *common
+    image: prom/node-exporter:v1.13.1
+    command: ["--path.rootfs=/host", "--collector.disable-defaults", "--collector.cpu",
+              "--collector.meminfo", "--collector.filesystem", "--collector.loadavg", "--collector.time"]
+    volumes: ["/:/host:ro,rslave"]
+    read_only: true
+    mem_limit: 64m
+    networks: [inside]
+  probe:                          # asks for the public addresses, as a visitor would
+    <<: *common
+    image: prom/blackbox-exporter:v0.28.0
+    read_only: true
+    mem_limit: 64m
+    networks: [inside, outside]
+  grafana:
+    <<: *common
+    image: grafana/grafana:13.3.2
+    env_file: ../env/grafana.env  # the password
+    environment:
+      GF_SECURITY_ADMIN_USER: owner
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_ALLOW_ORG_CREATE: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SECURITY_COOKIE_SECURE: "true"
+      GF_SECURITY_COOKIE_SAMESITE: strict
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_SNAPSHOTS_ENABLED: "false"
+      GF_PUBLIC_DASHBOARDS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/day.json
+    volumes:
+      - ./grafana/datasource.yml:/etc/grafana/provisioning/datasources/day.yml:ro
+      - ./grafana/dashboards.yml:/etc/grafana/provisioning/dashboards/day.yml:ro
+      - ./grafana/day.json:/etc/grafana/provisioning/dashboards/day.json:ro
+      - grafana:/var/lib/grafana
+    mem_limit: 512m
+    cpus: 0.75
+    networks:
+      inside: {}
+      edge: {aliases: [day-grafana]}
+volumes:
+  prometheus: {}
+  grafana: {}
+networks:
+  inside: {internal: true}
+  outside: {}
+  edge: {external: true, name: day-grafana}
+  day-testing: {external: true, name: day-testing}
+  day-staging: {external: true, name: day-staging}
+  day-production: {external: true, name: day-production}
