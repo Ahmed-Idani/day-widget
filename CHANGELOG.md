@@ -11,6 +11,7 @@ All notable changes to Day. The format follows [Keep a Changelog](https://keepac
 
 ### Changed
 - The scenes stand still a minute after you last pointed at the widget. Deep Desert used about 5% of a CPU core all day.
+- The Qt interface repaints only the stars, sand and dunes that moved, not the whole card. The picture is the same, for less than half the CPU in calm moments and about 45% less when a task is finished.
 
 ### Security
 - Your tasks file can only be read by you. Existing files are fixed when Day starts.

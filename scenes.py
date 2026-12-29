@@ -34,6 +34,8 @@ animations off the UI never calls start(), so no timer runs at all.
 Drawing: draw(cr) may only use the calls in DRAW_CALLS, all from cairo's
 Context. A UI that is not cairo (QPainter) implements just these.
 tests/test_scenes.py draws every scene through a context that has nothing else.
+draw() paints the whole picture every time. The Qt UI finds out by itself which
+part of it changed and repaints only that (day/repaint.py).
 """
 from desert import DesertScene
 from nightshift import NightScene

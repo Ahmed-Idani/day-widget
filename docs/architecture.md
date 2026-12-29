@@ -40,6 +40,7 @@ Day is a small desktop widget written in Python. One UI toolkit, **Qt** (through
 | `day/pixel.py` | The 5×7 pixel font, stepped shapes, dunes, the worm path. | `canvas` |
 | `day/canvas.py` | The `Canvas` protocol: the only drawing calls scenes and pixel helpers may use. | stdlib |
 | `day/scenes/` | One module per scene (`desert.py`, `nightshift.py`) plus the `Scene` protocol and the `SCENES` registry in `__init__.py`. | `canvas`, `pixel`, `look` |
+| `day/repaint.py` | `Recording`, a canvas that writes the drawing steps down, and `changed()`: which rectangles differ between two frames. | stdlib |
 | `day/viewmodels.py` | What each page shows: titles, the empty message, ring value, task rows in order, history blocks, setting choices. Pure functions of `Store` + `Look` + today. | `core`, `look` |
 | `day/timelog.py` | `TimeLog`: time entries, the running one, estimates, in `time.json`. | stdlib |
 | `day/analytics.py` | Counting: sums, heatmap, estimates against reality, findings. Pure functions. | `timelog` |
@@ -60,6 +61,8 @@ These are the seams. Change them on purpose, in their own PR.
 **`Scene`** (`day/scenes/__init__.py`): `draw(canvas, size, now)`, `tick(now) -> bool` (advance; returns whether another frame is wanted), `task_done()`, `day_done()`, `arrive()` and `progress = (done, total)`. A scene never owns a timer. The window drives it: a `QTimer` calls `tick` and repaints only while `tick` asks for frames, and never when animations are off. That keeps idle CPU near zero.
 
 A scene **rests** when nobody looks: 60 seconds after the UI last called `noticed()` (the pointer came over the card) `interval()` is None and no timer runs. Finishing a task wakes it too.
+
+**Repainting.** A scene always draws its whole picture and knows nothing of this. In Qt each frame is drawn into a `Recording` first, `changed()` compares it with the one before, and only the rectangles that differ are repainted, with the text on top of them. `Picture` in `painter.py` keeps the last recording (rectangles, no pixels), so when something in front of the scene is repainted the scene is not asked again. Repainting the whole card (`card.update()`) always draws the scene anew, so after a change of theme, size, page or progress call that and nothing old is left. The pixel-art widgets (`Drawn` in `widgets.py`) are painted from a recording in the same way.
 
 **Tasks and time** are separate. An entry has its own name and may point to a task by the id of the task's first copy (`Store.roots()`), so its time stays together while the task rolls over. After any change to the tasks the UI calls `tracking.follow()`, which pauses the timer of a finished or deleted task and keeps the time. While an entry runs the UI calls `TimeLog.beat()` once a minute; a late beat means the computer slept, and the entry ends at the last one. `time.json` is not part of `data.json` because older versions drop fields they don't know when they save.
 
@@ -108,6 +111,7 @@ On Linux the app sets `QT_QPA_PLATFORM=xcb` (XWayland) under Wayland, because Wa
 | Unit | `core`, `look`, `themes`, `viewmodels`, `updates`, `platform`, `pixel` | no |
 | Scene contract | every scene through the strict fake `Canvas` | no |
 | Canvas | every scene, the font, checkbox and ring drawn through cairo and through `day/qt/painter.py`: the same pixels (`tests/test_qt_painter.py`) | no (offscreen) |
+| Repainting | the window after many partial repaints against a whole one: the same pixels (`tests/test_qt_repaint.py`) | no (offscreen) |
 | Architecture | imports point down; only `day/qt/` imports PySide6 | no |
 | UI smoke | the real Qt window, each page, long lists, broken data | no: `QT_QPA_PLATFORM=offscreen` |
 | Golden images | each theme × page compared with `tests/golden/` | no (offscreen), reference system only |
