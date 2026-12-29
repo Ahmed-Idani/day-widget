@@ -18,11 +18,11 @@ import threading
 import time
 import unicodedata
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from server import db, google
+from server import db, google, pages
 from server.metrics import Metrics
 
 SESSION_DAYS = 90
@@ -156,7 +156,8 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
         response.headers.update({
             "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
             "Referrer-Policy": "no-referrer",
-            "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'"})
+            "Content-Security-Policy": pages.POLICY if request.url.path in ("/", "/privacy")
+            else "default-src 'none'; frame-ancestors 'none'"})
         return response
 
     def con():
@@ -494,7 +495,11 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
         return JSONResponse({"detail": getattr(exc, "detail", "Not Found")}, 404)
 
     @app.get("/")
-    def root():
-        return Response("Day server\n", media_type="text/plain")
+    def home():
+        return HTMLResponse(pages.HOME)
+
+    @app.get("/privacy")
+    def privacy():
+        return HTMLResponse(pages.PRIVACY)
 
     return app

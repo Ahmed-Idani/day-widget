@@ -2,7 +2,7 @@ FROM python:3.12-slim
 RUN useradd --uid 10001 --no-create-home day && install -d -o day -g day -m 700 /data
 COPY server/requirements.txt /tmp/
 RUN pip install --no-cache-dir --require-hashes --only-binary :all: -r /tmp/requirements.txt
-COPY server/__init__.py server/app.py server/db.py server/google.py server/metrics.py \
+COPY server/__init__.py server/app.py server/db.py server/google.py server/pages.py server/metrics.py \
      server/backup.py /srv/server/
 WORKDIR /srv
 USER day

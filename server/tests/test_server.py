@@ -185,7 +185,7 @@ def test_everything_private_needs_a_session(world, method, path, header):
 
 
 def test_every_route_is_public_on_purpose_or_in_the_list_above(world):
-    public = {"/health", "/", "/auth/start", "/auth/callback", "/auth/token", "/dev/login/{name}"}
+    public = {"/health", "/", "/privacy", "/auth/start", "/auth/callback", "/auth/token", "/dev/login/{name}"}
     private = {re.sub(r"/x\b", "/{tid}", p).replace("members/me", "members/{uid}") for _m, p in PRIVATE}
     assert {r.path for r in world.app.routes} == public | private
 
@@ -440,3 +440,9 @@ def test_the_numbers_have_a_port_of_their_own(world):
     url = f"http://127.0.0.1:{server.server_address[1]}"
     assert b"day_users 0" in urllib.request.urlopen(f"{url}/metrics").read()
     server.shutdown()
+
+
+def test_the_pages_people_read(world):
+    home, privacy = world.http.get("/"), world.http.get("/privacy")
+    assert 'href="/privacy"' in home.text and "Delete account" in privacy.text
+    assert "script" not in privacy.headers["content-security-policy"]
