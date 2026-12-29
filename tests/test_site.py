@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
 from html.parser import HTMLParser
@@ -19,12 +20,15 @@ class _Collect(HTMLParser):
     def __init__(self):
         super().__init__()
         self.refs = []              # (tag, attribute, value)
+        self.tags = []              # (tag, attributes)
+        self.words = ""             # everything one can read
         self.code = {}              # id of a <code> → its text
         self.meta = {}
         self._code_id = None
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
+        self.tags.append((tag, a))
         for name in ("src", "href", "srcset"):
             if a.get(name):
                 self.refs.append((tag, name, a[name]))
@@ -39,6 +43,7 @@ class _Collect(HTMLParser):
             self._code_id = None
 
     def handle_data(self, data):
+        self.words += " " + data
         if self._code_id:
             self.code[self._code_id] += data
 
@@ -60,6 +65,7 @@ def _readme_command(heading):
 
 @pytest.mark.parametrize("code_id, heading", [
     ("cmd-install", "## Install"),
+    ("cmd-preview", "## New in preview"),
     ("cmd-uninstall", "## Uninstall"),
 ])
 def test_commands_match_the_readme(page, code_id, heading):
@@ -100,3 +106,47 @@ def test_font_js_is_the_font_from_pixel_py(built):
     assert data["glyphs"] == pixel.FONT
     assert (data["width"], data["height"], data["advance"]) == (
         pixel.GLYPH_W, pixel.GLYPH_H, pixel.ADVANCE)
+
+
+def test_the_new_things_are_called_a_preview(page):
+    """They are not in the version the install command installs."""
+    words = " ".join(page.words.split())
+    preview = words.split("New in preview", 1)[1]
+    assert "It works, but it's a preview" in preview
+    assert "Linux only for now, Windows and macOS are in progress" in preview
+    with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
+        assert f"`{page.code['cmd-preview-start']}`" in f.read()
+
+
+def _size(path):
+    head = path.read_bytes()[:24]
+    if head[:4] == b"GIF8":
+        return struct.unpack("<HH", head[6:10])
+    return struct.unpack(">II", head[16:24])
+
+
+def test_pictures_have_words_and_their_real_size(page, built):
+    """The size keeps the page from jumping while a picture loads."""
+    for tag, a in page.tags:
+        if tag == "img":
+            assert len(a["alt"]) > 20, a["src"]
+        if tag in ("img", "source") and "width" in a:
+            path = a.get("src") or a["srcset"]
+            assert (int(a["width"]), int(a["height"])) == _size(built / path), path
+
+
+def test_moving_pictures_stand_still_for_who_asks(page):
+    moving = [i for i, (tag, a) in enumerate(page.tags)
+              if tag == "img" and a["src"].endswith(".gif")]
+    assert moving
+    for i in moving:
+        tag, a = page.tags[i - 1]
+        assert tag == "source" and "prefers-reduced-motion" in a["media"], page.tags[i]
+        assert a["srcset"].endswith(".png")
+
+
+def test_no_inline_styles_or_scripts(page):
+    """The page's own security policy would block them, silently."""
+    for tag, a in page.tags:
+        assert "style" not in a and not any(name.startswith("on") for name in a), (tag, a)
+        assert tag != "style" and (tag != "script" or a.get("src")), (tag, a)
