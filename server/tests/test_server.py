@@ -6,7 +6,6 @@ import json
 import os
 import re
 import socket
-import sqlite3
 import sys
 import threading
 import time
@@ -20,6 +19,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 from server import db  # noqa: E402
 from server.app import create_app  # noqa: E402
+from server.tests import pg  # noqa: E402
 
 NOW = dt.datetime(2026, 12, 30, 12, tzinfo=dt.timezone.utc).timestamp()      # a Wednesday
 MONDAY = "2026-12-28"
@@ -33,14 +33,17 @@ def id_token(**claims):
 
 
 class World:
-    def __init__(self, tmp_path, stage="testing", **env):
+    def __init__(self, stage="testing", where=None, **env):
         self.time, self.claims, self.nonce = NOW, {}, None
-        self.path = tmp_path / f"{stage}.db"
+        self.where = where or pg.fresh()
         self.app = create_app({
-            "DAY_ENV": stage, "DAY_DB": str(self.path), "DAY_URL": "https://day.test",
+            "DAY_ENV": stage, "DAY_DB": self.where, "DAY_URL": "https://day.test",
             "DAY_SECRET": "s" * 40, "DAY_DEV_KEY": "dev", "GOOGLE_CLIENT_ID": "client",
             "GOOGLE_CLIENT_SECRET": "hush", **env}, clock=lambda: self.time, exchange=self.exchange)
         self.http = self.browser()
+
+    def close(self):
+        self.app.state.pool.close()
 
     def browser(self):
         return TestClient(self.app, base_url="https://day.test", follow_redirects=False)
@@ -70,8 +73,10 @@ class World:
 
 
 @pytest.fixture
-def world(tmp_path):
-    return World(tmp_path)
+def world():
+    w = World()
+    yield w
+    w.close()
 
 
 def finish(world, browser, q, sub="google-id-1"):
@@ -120,22 +125,15 @@ def test_only_the_openid_scope_is_asked_for(world):
     assert q["scope"] == ["openid"] and "hush" not in str(q)
 
 
-def test_nothing_on_disk_identifies_the_person_or_lets_anyone_in(world):
+def test_nothing_stored_identifies_the_person_or_lets_anyone_in(world):
     code = sign_in(world, "google-id-secret")
     token = world.http.post("/auth/token", json={"code": code, "verifier": VERIFIER}).json()["token"]
-    raw = b"".join(p.read_bytes() for p in world.path.parent.iterdir())
+    with db.connect(world.where) as con:
+        raw = "".join(str(con.execute(f"SELECT * FROM {t}").fetchall())
+                      for t in ("users", "sessions", "logins", "codes"))
+    assert "Nomad" in raw
     for secret in ("google-id-secret", code, token):
-        assert secret.encode() not in raw
-    old = os.umask(0)                   # whatever the default is, also for what SQLite adds
-    try:
-        con = db.connect(world.path)
-        with db.writing(con):
-            con.execute("UPDATE users SET seq = seq")
-        files = [f for f in world.path.parent.iterdir() if f.name.startswith(world.path.name)]
-        assert len(files) == 3 and all(f.stat().st_mode & 0o077 == 0 for f in files)
-        con.close()
-    finally:
-        os.umask(old)
+        assert secret not in raw
 
 
 def test_a_code_works_once_only_with_its_verifier_and_not_for_long(world):
@@ -183,16 +181,19 @@ def test_the_app_cannot_be_sent_anywhere_else(world, kw):
     assert world.start(world.browser(), **kw).status_code == 422
 
 
-def test_without_google_keys_signing_in_says_so(tmp_path):
-    w = World(tmp_path, GOOGLE_CLIENT_ID="")
+def test_without_google_keys_signing_in_says_so():
+    w = World(GOOGLE_CLIENT_ID="")
     assert w.start(w.browser()).status_code == 503
     assert w.http.get("/health").json()["google"] is False
+    w.close()
 
 
-@pytest.mark.parametrize("stage", ["staging", "production"])
-def test_the_dev_login_exists_only_in_testing(tmp_path, stage):
-    w = World(tmp_path, stage)
-    assert w.http.post("/dev/login/x", headers={"X-Dev-Key": "dev"}).status_code == 404
+@pytest.mark.parametrize("stage, key, status", [
+    ("production", "dev", 404), ("staging", "", 404), ("staging", "dev", 200)])
+def test_the_dev_login_is_never_in_production_and_only_with_a_key(stage, key, status):
+    w = World(stage, DAY_DEV_KEY=key)
+    assert w.http.post("/dev/login/x", headers={"X-Dev-Key": key}).status_code == status
+    w.close()
 
 
 def test_the_dev_login_needs_its_key(world):
@@ -200,9 +201,9 @@ def test_the_dev_login_needs_its_key(world):
     assert world.http.post("/dev/login/x", headers={"X-Dev-Key": "nope"}).status_code == 404
 
 
-def test_a_weak_secret_stops_the_server(tmp_path):
+def test_a_weak_secret_stops_the_server():
     with pytest.raises(RuntimeError):
-        World(tmp_path, DAY_SECRET="short")
+        World(DAY_SECRET="short")
 
 
 # ── sessions and accounts ──
@@ -407,9 +408,9 @@ def test_what_a_deleted_account_was_still_sending_is_refused(world):
                          lambda: u.put("/totals", json={"totals": [{"day": MONDAY, "minutes": 1, "tasks": 1}]}),
                          lambda: u.post("/groups", json={"name": "Study"}))
         assert set(codes) <= {200, 401}, codes
-    con = sqlite3.connect(world.path)
-    for table in ("users", "items", "totals", "teams", "members", "sessions"):
-        assert con.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0, table
+    with db.connect(world.where) as con:
+        for table in ("users", "items", "totals", "teams", "members", "sessions"):
+            assert con.execute(f"SELECT count(*) n FROM {table}").fetchone()["n"] == 0, table
 
 
 # ── sync ──
@@ -433,11 +434,9 @@ def test_a_page_stays_small_enough_for_the_app_to_read(world):
 
 def test_asking_for_news_does_not_wait_for_writers(world):
     a = world.user("ann")
-    con = sqlite3.connect(world.path, isolation_level=None)
-    con.execute("BEGIN IMMEDIATE")
-    began = time.monotonic()
-    assert push(a)["changes"] == [] and time.monotonic() - began < 2
-    con.execute("ROLLBACK")
+    with db.writing(db.Con(world.app.state.pool), a.get("/me").json()["id"], groups=True):
+        began = time.monotonic()
+        assert push(a)["changes"] == [] and time.monotonic() - began < 2
 
 
 def item(iid, changed, body, kind="task"):
@@ -567,9 +566,10 @@ def test_exports_are_few(world):
 def test_when_google_hangs_everybody_else_goes_on(world, monkeypatch):
     wait = threading.Event()
     real = world.exchange
-    app = create_app({"DAY_ENV": "production", "DAY_DB": str(world.path), "DAY_URL": "https://day.test",
+    app = create_app({"DAY_ENV": "production", "DAY_DB": world.where, "DAY_URL": "https://day.test",
                       "DAY_SECRET": "s" * 40, "GOOGLE_CLIENT_ID": "client", "GOOGLE_CLIENT_SECRET": "hush"},
                      clock=lambda: world.time, exchange=lambda *a: wait.wait(20) and real(*a))
+    world.close()
     world.app = app
     monkeypatch.setattr(app.state.limiter, "full", lambda *_a: False)
     signing = []
@@ -633,47 +633,6 @@ def test_answers_are_never_cached_or_framed(world):
 
 def test_the_api_describes_itself_to_nobody(world):
     assert [world.http.get(p).status_code for p in ("/docs", "/redoc", "/openapi.json")] == [404] * 3
-
-
-def test_backups_are_whole_private_and_few(world):
-    from server.backup import backup
-    push(world.user("ann"), item("t1", 1000, "keep me"))
-    for i in range(16):
-        last = backup(str(world.path), now=dt.datetime(2026, 12, 1 + i))
-    kept = sorted(last.parent.iterdir())
-    assert len(kept) == 14 and last == kept[-1] and last.stat().st_mode & 0o077 == 0
-    assert sqlite3.connect(last).execute("SELECT body FROM items").fetchone()[0] == "keep me"
-
-
-def test_half_a_backup_is_no_backup(world, monkeypatch):
-    from server import backup
-    first = backup.backup(str(world.path), now=dt.datetime(2026, 12, 1))
-
-    def full(_part, _target):
-        raise OSError("no space left")
-    monkeypatch.setattr(backup.os, "replace", full)
-    with pytest.raises(OSError):
-        backup.backup(str(world.path), now=dt.datetime(2026, 12, 2))
-    assert list(first.parent.iterdir()) == [first]
-
-
-def test_a_day_of_releases_does_not_push_out_the_nights_before(world):
-    from server.backup import backup
-    night = backup(str(world.path), now=dt.datetime(2026, 12, 1, 3))
-    for i in range(20):
-        backup(str(world.path), now=dt.datetime(2026, 12, 2, 10, i))
-    assert night.exists() and len(list(night.parent.iterdir())) == 15
-
-
-def test_deleted_means_gone_from_the_files_too(world):
-    reader = sqlite3.connect(world.path)                 # keeps the write-ahead log alive
-    reader.execute("SELECT count(*) FROM users").fetchall()
-    a = world.user("ann")
-    push(a, item("t1", 1000, "my secret plan"))
-    a.delete("/me")
-    assert b"my secret plan" not in b"".join(
-        p.read_bytes() for p in world.path.parent.iterdir() if p.is_file())
-    reader.close()
 
 
 def test_made_up_methods_do_not_fill_the_numbers(world):

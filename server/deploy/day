@@ -105,6 +105,7 @@ case "${1:-}" in
     [[ "${2:-}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$ ]] || fail "day build VERSION"
     # these are tags too: `day build production` would skip testing and staging
     [[ ! "$2" =~ ^(build|(testing|staging|production)(-before)?)$ ]] || fail "$2 can't be a version"
+    [[ ! -d src/server/migrations ]] || fail "this version needs Postgres and runs on the cluster. The images here stay as they are."
     sudo docker build -q --pull -f src/server/Dockerfile -t "day-server:build" src >/dev/null
     printf 'FROM day-server:build\nENV DAY_VERSION=%s\n' "$2" | sudo docker build -q -t "day-server:$2" - >/dev/null
     release testing "day-server:$2" ;;

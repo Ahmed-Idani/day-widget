@@ -9,30 +9,32 @@ import pathlib
 import threading
 import time
 
-from server import db
+import psycopg
 
 BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5)
 
 GAUGES = (
     ("day_users", "Accounts", "SELECT count(*) FROM users"),
     ("day_users_new_7d", "Accounts made in 7 days",
-     "SELECT count(*) FROM users WHERE created > :now - 7 * 86400"),
+     "SELECT count(*) FROM users WHERE created > %(now)s - 7 * 86400"),
     ("day_users_active_1d", "People who used it in 1 day",
-     "SELECT count(DISTINCT user) FROM sessions WHERE used > :now - 86400"),
+     "SELECT count(DISTINCT user_id) FROM sessions WHERE used > %(now)s - 86400"),
     ("day_users_active_7d", "People who used it in 7 days",
-     "SELECT count(DISTINCT user) FROM sessions WHERE used > :now - 7 * 86400"),
+     "SELECT count(DISTINCT user_id) FROM sessions WHERE used > %(now)s - 7 * 86400"),
     ("day_groups", "Groups", "SELECT count(*) FROM teams"),
     ("day_groups_shared", "Groups with two people or more",
-     "SELECT count(*) FROM (SELECT 1 FROM members GROUP BY team HAVING count(*) > 1)"),
+     "SELECT count(*) FROM (SELECT 1 FROM members GROUP BY team HAVING count(*) > 1) s"),
     ("day_items", "Synced items", "SELECT count(*) FROM items WHERE body IS NOT NULL"),
+    ("day_db_bytes", "Size of the database", "SELECT pg_database_size(current_database())"),
     ("day_minutes_7d", "Minutes tracked in 7 days by everybody",
-     "SELECT coalesce(sum(minutes), 0) FROM totals WHERE day > date(:now, 'unixepoch', '-7 days')"),
+     "SELECT coalesce(sum(minutes), 0) FROM totals "
+     "WHERE day > (to_timestamp(%(now)s) AT TIME ZONE 'UTC')::date - 7"),
 )
 
 
 class Metrics:
-    def __init__(self, path, clock=time.time):
-        self.path, self.clock, self.lock = path, clock, threading.Lock()
+    def __init__(self, pool, clock=time.time):
+        self.pool, self.clock, self.lock = pool, clock, threading.Lock()
         self.requests, self.times, self.total = {}, {}, {}
 
     def seen(self, route, method, status, secs):
@@ -51,20 +53,19 @@ class Metrics:
 
         def head(name, kind, about):
             out.extend((f"# HELP {name} {about}", f"# TYPE {name} {kind}"))
-        con = db.connect(self.path)
+        # Every copy of the server tells the same here: take the max of them, not the sum.
+        rows, now = [], {"now": int(self.clock())}
         try:
-            for name, about, sql in GAUGES:
-                head(name, "gauge", about)
-                now = {"now": int(self.clock())} if ":now" in sql else {}
-                out.append(f"{name} {con.execute(sql, now).fetchone()[0]}")
-        finally:
-            con.close()
-        file = pathlib.Path(self.path)
-        head("day_db_bytes", "gauge", "Size of the database")
-        out.append(f"day_db_bytes {file.stat().st_size}")
-        backups = list((file.parent / "backups").glob("day-*.db"))
-        head("day_backup_time_seconds", "gauge", "When the last backup was made")
-        out.append(f"day_backup_time_seconds {max((b.stat().st_mtime for b in backups), default=0):.0f}")
+            with self.pool.connection(timeout=3) as con:
+                for name, about, sql in GAUGES:
+                    rows.append((name, about, next(iter(con.execute(sql, now).fetchone().values()))))
+        except psycopg.OperationalError:                # the requests below still count
+            rows = []
+        head("day_db_up", "gauge", "Whether the database answers")
+        out.append(f"day_db_up {int(bool(rows))}")
+        for name, about, value in rows:
+            head(name, "gauge", about)
+            out.append(f"{name} {value}")
         try:
             pages = int(pathlib.Path("/proc/self/statm").read_text().split()[1])
             head("day_memory_bytes", "gauge", "Memory of the server process")

@@ -1,12 +1,12 @@
 FROM python:3.12-slim
-RUN useradd --uid 10001 --no-create-home day && install -d -o day -g day -m 700 /data
+RUN useradd --uid 10001 --no-create-home day
 COPY server/requirements.txt /tmp/
 RUN pip install --no-cache-dir --require-hashes --only-binary :all: -r /tmp/requirements.txt
 COPY server/__init__.py server/app.py server/db.py server/google.py server/pages.py server/metrics.py \
-     server/backup.py /srv/server/
+     server/migrate.py server/from_sqlite.py /srv/server/
+COPY server/migrations /srv/server/migrations
 WORKDIR /srv
-USER day
-VOLUME /data
+USER 10001
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DAY_METRICS_PORT=9000
 # No access log: addresses and one-time codes don't belong on a disk. The proxy in
 # front is the only one that can reach this port, and it sets X-Forwarded-For itself.

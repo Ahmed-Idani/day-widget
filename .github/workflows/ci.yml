@@ -44,6 +44,14 @@ jobs:
   server:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18
+        env: {POSTGRES_HOST_AUTH_METHOD: trust}     # a throwaway, only reachable from this job
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -h 127.0.0.1" --health-interval 2s --health-retries 30
+    env:
+      DAY_TEST_PG: postgresql://postgres@127.0.0.1:5432/postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install what the server runs with, and the test tools
@@ -57,17 +65,18 @@ jobs:
           shellcheck server/deploy/day server/deploy/*.sh
       - name: Tests
         run: /tmp/server/bin/python -m pytest -q -p no:cacheprovider server/tests tests/test_sync.py
-      - name: The image builds and starts
+      - name: The image builds, migrates, starts and passes the smoke test
         run: |
           docker build -q -f server/Dockerfile -t day-server .
-          docker run -d --name day --read-only --tmpfs /tmp --cap-drop ALL -v day:/data \
-            -e DAY_ENV=production -e DAY_DB=/data/day.db -e DAY_URL=https://day.invalid \
-            -e DAY_SECRET="$(openssl rand -hex 32)" day-server
+          run=(--network host --read-only --tmpfs /tmp --cap-drop ALL -e DAY_DB="$DAY_TEST_PG")
+          docker run --rm "${run[@]}" day-server python -m server.migrate
+          docker run -d --name day "${run[@]}" -e DAY_ENV=staging -e DAY_URL=https://day.invalid \
+            -e DAY_SECRET="$(openssl rand -hex 32)" -e DAY_DEV_KEY="$(openssl rand -hex 24)" day-server
           for _ in $(seq 20); do
-            docker exec day python -c "import urllib.request as u; print(u.urlopen('http://127.0.0.1:8000/health').read())" && exit 0
+            docker exec day python -c "import urllib.request as u; print(u.urlopen('http://127.0.0.1:8000/health').read())" && break
             sleep 1
           done
-          docker logs day; exit 1
+          docker exec -i day python - < server/deploy/smoke.py || { docker logs day; exit 1; }
 
   # Decides if the slow jobs below are needed. Only a docs-only pull request skips them.
   changes:
