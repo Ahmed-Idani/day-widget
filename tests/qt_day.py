@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 from computer import START, Computer  # noqa: E402
 from parasang.qt.window import Window  # noqa: E402
 
