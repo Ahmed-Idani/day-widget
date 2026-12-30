@@ -2,15 +2,16 @@
 """Parasang: a focus timer on the desktop. It was called Day before.
 
 Entry point only: it finds the libraries that were installed for this version
-and starts day/qt/app.py. Launchers and login entries of every version since
-0.2.0 run a file with this name, and updates.py reads the version from it.
+and starts src/parasang/qt/app.py. It keeps the old name: launchers and login
+entries of every version since 0.2.0 run this file, and the updater reads the
+version from it.
 """
 import os
 import subprocess
 import sys
 import threading
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # the Python for Windows leaves it out
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
 
 __version__ = "1.0.0"
 
@@ -26,10 +27,10 @@ ANSWERED = 75                       # start.sh: it ended, but not because it is 
 
 def settle_later():
     """After an update: once this version ran for a minute and still answers, it stays."""
-    import updates
+    from parasang.system import updates
     if not updates.can_self_update():
         return
-    from day.install import settle
+    from parasang.system.install import settle
 
     def ask():
         from PySide6.QtCore import QCoreApplication, QTimer
@@ -49,11 +50,11 @@ def main(args):
         print(__version__)
         return 0
     if args[:1] == ["--install"]:   # run by install.sh and by an older version
-        from day import install
+        from parasang.system import install
         return install.main(args[1:])
     if args[:1] == ["--new"]:       # opened the preview in 0.4
         args = args[1:]
-    import updates
+    from parasang.system import updates
     sys.path.insert(1, updates.library_folder(updates.HERE))        # a clone uses its own .venv
     try:
         __import__("PySide6.QtCore")
@@ -68,7 +69,7 @@ def main(args):
             except OSError:
                 pass
         return 1
-    from day.qt.app import main as run
+    from parasang.qt.app import main as run
     if args:
         return run(args)
     settle_later()

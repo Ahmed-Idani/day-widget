@@ -12,7 +12,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
-sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
+sys.path[:0] = [os.path.join(ROOT, "src"), os.path.join(ROOT, "tests")]
 from computer import TZ, Computer  # noqa: E402
 
 DAYS = ((6, 70, 40), (5, 100, 55), (4, 45, 0), (3, 150, 40), (2, 80, 45), (1, 120, 65))
@@ -104,8 +104,8 @@ def make(name, folder):
         before(pc)
         for file in ("data.json", "time.json"):
             assert not os.path.exists(os.path.join(tmp, file)) or json.load(open(os.path.join(tmp, file)))
-        subprocess.run([sys.executable, "-m", "day.qt.app", "--snapshot",
-                        os.path.join(folder, f"{name}.png"), view], cwd=ROOT, check=True, env={
+        subprocess.run([sys.executable, "-m", "parasang.qt.app", "--snapshot",
+                        os.path.join(folder, f"{name}.png"), view], cwd=os.path.join(ROOT, "src"), check=True, env={
                             **os.environ, "DAY_WIDGET_DATA": os.path.join(tmp, "data.json"), "TZ": "Etc/GMT-1",
                             "QT_QPA_PLATFORM": "offscreen", "DAY_WIDGET_NOW": pc.wall.isoformat(), **env})
 
@@ -119,7 +119,7 @@ DEEPER = {"day": ("time", "day 5"), "entries": ("time", "row 0"), "entry": ("tim
 
 
 def deeper(name, folder, clicks=None, hour=15, theme="desert", size="m"):
-    from day.qt.app import photo
+    from parasang.qt.app import photo
     from qt_day import QApplication, Day
     from test_qt_pages import Server, board, settle
     app = QApplication.instance() or QApplication([])

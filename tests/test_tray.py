@@ -1,4 +1,4 @@
-"""What the icon in the bar shows and what its menu holds (day/tray.py). No screen needed."""
+"""What the icon in the bar shows and what its menu holds (src/parasang/system/tray.py). No screen needed."""
 import os
 import re
 import sys
@@ -6,11 +6,11 @@ import sys
 import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
-import updates  # noqa: E402
+sys.path[:0] = [os.path.join(ROOT, "src"), os.path.join(ROOT, "tests")]
+from parasang.system import updates  # noqa: E402
 from computer import Computer  # noqa: E402
-from day import tray  # noqa: E402
-from day.tray import BREAK, IDLE, PAUSED, RUNNING, Now  # noqa: E402
+from parasang.system import tray  # noqa: E402
+from parasang.system.tray import BREAK, IDLE, PAUSED, RUNNING, Now  # noqa: E402
 
 
 @pytest.fixture

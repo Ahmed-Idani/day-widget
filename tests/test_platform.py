@@ -1,12 +1,12 @@
-"""Tests for day/platform.py: per-OS facts (no UI, no display)."""
+"""Tests for src/parasang/system/platform.py: per-OS facts (no UI, no display)."""
 import os
 import sys
 import types
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from day.platform import Login, bar_is_light, data_path  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+from parasang.system.platform import Login, bar_is_light, data_path  # noqa: E402
 
 
 def test_linux_keeps_the_path_every_install_has_used():

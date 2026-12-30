@@ -14,11 +14,13 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QAbstractButton, QApplication
 
-from day import NAME
-from day.look import SIZES
-from day.qt import app, window
-from day.qt.window import window_flags
-from day.scenes import THEMES
+from parasang import NAME
+from parasang.art.look import SIZES
+from parasang.qt import app, window
+from parasang.qt.window import window_flags
+from parasang.scenes import THEMES
+
+SRC = os.path.join(ROOT, "src")
 
 
 def test_the_first_page_has_one_big_button(make):
@@ -462,7 +464,7 @@ def test_window_kind_per_system(system, tool, bottom):
 # ───────────────────────── the program ─────────────────────────
 
 def run(args, tmp_path, timeout=60, **env):
-    return subprocess.run([sys.executable, "-m", "day.qt.app", *args], cwd=ROOT,
+    return subprocess.run([sys.executable, "-m", "parasang.qt.app", *args], cwd=SRC,
                           timeout=timeout, capture_output=True,
                           env=dict(os.environ, DAY_WIDGET_DATA=str(tmp_path / "d.json"),
                                    QT_QPA_PLATFORM="offscreen", **env))
@@ -504,14 +506,14 @@ def test_broken_data_file_still_opens(tmp_path):
 def test_starting_it_again_does_not_open_a_second_one(tmp_path):
     env = dict(os.environ, DAY_WIDGET_DATA=str(tmp_path / "d.json"), QT_QPA_PLATFORM="offscreen",
                USER=f"day-test-{os.getpid()}", USERNAME=f"day-test-{os.getpid()}")
-    first = subprocess.Popen([sys.executable, "-m", "day.qt.app"], cwd=ROOT, env=env,
+    first = subprocess.Popen([sys.executable, "-m", "parasang.qt.app"], cwd=SRC, env=env,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         deadline = time.time() + 20
         while not (tmp_path / "d.json").exists() and time.time() < deadline:
             time.sleep(0.1)                 # it saves today's list once it is up
         time.sleep(0.5)
-        second = subprocess.run([sys.executable, "-m", "day.qt.app"], cwd=ROOT, env=env,
+        second = subprocess.run([sys.executable, "-m", "parasang.qt.app"], cwd=SRC, env=env,
                                 timeout=20, capture_output=True)
         assert second.returncode == 0
         assert first.poll() is None         # the first one is still running
@@ -569,9 +571,9 @@ def test_closing_the_window_ends_the_program(tmp_path):
     driver = tmp_path / "close_soon.py"
     driver.write_text(f"""
 import sys
-sys.path.insert(0, {ROOT!r})
+sys.path.insert(0, {os.path.join(ROOT, 'src')!r})
 from PySide6.QtCore import QTimer
-from day.qt import app, window
+from parasang.qt import app, window
 show = window.DayWindow.show
 def show_then_close(self):
     show(self)
@@ -593,7 +595,7 @@ sys.exit(app.main([]))
 def test_asked_to_close_it_saves_the_running_time_and_goes(tmp_path, how):
     if how == "SIGTERM" and sys.platform == "win32":
         pytest.skip("Windows has none")
-    # SIGTERM comes from the installer or a logout (day/onlyone.py), the word from Windows' installer.
+    # SIGTERM comes from the installer or a logout (src/parasang/system/onlyone.py), the word from Windows' installer.
     data = tmp_path / "data.json"
     user = f"day-term-{os.getpid()}"
     env = dict(os.environ, DAY_WIDGET_DATA=str(data), QT_QPA_PLATFORM="offscreen",
@@ -602,8 +604,8 @@ def test_asked_to_close_it_saves_the_running_time_and_goes(tmp_path, how):
     driver = tmp_path / "day_widget.py"
     driver.write_text(f"""
 import sys
-sys.path.insert(0, {ROOT!r})
-from day.qt import app, window
+sys.path.insert(0, {os.path.join(ROOT, 'src')!r})
+from parasang.qt import app, window
 show = window.DayWindow.show
 def show_and_track(self):
     show(self)

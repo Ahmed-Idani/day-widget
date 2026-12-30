@@ -1,4 +1,4 @@
-"""What the timer page shows and does (day/desk.py). No screen."""
+"""What the timer page shows and does (src/parasang/pages/desk.py). No screen."""
 import json
 import os
 import sys
@@ -6,9 +6,9 @@ import sys
 import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
+sys.path[:0] = [os.path.join(ROOT, "src"), os.path.join(ROOT, "tests")]
 from computer import Computer  # noqa: E402
-from day.desk import DAMAGED, MOVED  # noqa: E402
+from parasang.pages.desk import DAMAGED, MOVED  # noqa: E402
 
 
 @pytest.fixture

@@ -12,12 +12,12 @@ from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
 sys.path.insert(0, os.path.dirname(__file__))
-from day import sync  # noqa: E402
-from day.qt import syncing  # noqa: E402
-from day.qt.window import DayWindow  # noqa: E402
-from day_core import Store  # noqa: E402
+from parasang.online import sync  # noqa: E402
+from parasang.qt import syncing  # noqa: E402
+from parasang.qt.window import DayWindow  # noqa: E402
+from parasang.timer.store import Store  # noqa: E402
 from sync_world import PretendServer, Session  # noqa: E402
 
 

@@ -28,7 +28,7 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends \
             python3-pytest python3-pyflakes python3-cairo python3-yaml shellcheck
       - name: Lint the Python code
-        run: /usr/bin/python3 -m pyflakes *.py day tests/*.py
+        run: /usr/bin/python3 -m pyflakes *.py src tests/*.py
       - name: Lint the shell scripts
         run: shellcheck install.sh start.sh tests/clean_system.sh site/build.sh .github/*.sh
       - name: Tests that need no screen

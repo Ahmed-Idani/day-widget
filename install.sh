@@ -13,7 +13,7 @@
 #   DAY_WIDGET_BRANCH=main      install a branch (newest code, not a release)
 #
 # This script downloads the release and checks it. The release then installs
-# itself: day/install.py, which changes nothing until the new version was tried.
+# itself: src/parasang/system/install.py, which changes nothing until the new version was tried.
 set -euo pipefail
 
 { # bash reads up to the closing brace before it runs anything: half a download does nothing
@@ -23,12 +23,12 @@ BRANCH="${DAY_WIDGET_BRANCH:-}"
 VERSION="${DAY_WIDGET_VERSION:-}"
 APP_ID="io.github.ahmed_idani.DayWidget"
 UNCHANGED="Nothing was changed."
-MAIN="day_widget.py"                            # what starts a release (MAIN in updates.py)
+MAIN="day_widget.py"                            # what starts a release (MAIN in src/parasang/system/updates.py)
 OLD_MAIN="day_widget.py"                        # the same up to 0.4.1
 
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
-ROOT="$DATA_HOME/day-widget"                    # the app; day/install.py says what is in it
+ROOT="$DATA_HOME/day-widget"                    # the app; src/parasang/system/install.py says what is in it
 DATA="$HOME/.local/share/day-widget"            # the history: the same, unless XDG_DATA_HOME is set
 APP_DIR="$ROOT/app"
 
@@ -160,7 +160,7 @@ else
   fi
   if [[ -n "$VERSION" ]]; then
     info "Downloading $VERSION"
-    # The very archive the release was tested with, and its checksum, as in updates.py.
+    # The very archive the release was tested with, and its checksum, as in src/parasang/system/updates.py.
     URL="https://github.com/$REPO/releases/download/$VERSION"
     get -o "$TMP/SHA256SUMS" "$URL/SHA256SUMS" || fail "Could not download $URL/SHA256SUMS. $UNCHANGED"
     LINE="$(grep -E -- "^[0-9a-f]{64}  [A-Za-z0-9._-]+-${VERSION//./[.]}[.]tar[.]gz\$" "$TMP/SHA256SUMS" | head -1)" \

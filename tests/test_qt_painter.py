@@ -1,4 +1,4 @@
-"""The Qt canvas (day/qt/painter.py) must draw the pixel art exactly as cairo does.
+"""The Qt canvas (src/parasang/qt/painter.py) must draw the pixel art exactly as cairo does.
 
 The robot's room and the pixel font are drawn twice, with
 cairo and through PainterCanvas on a QImage, and the pixels are compared. If
@@ -17,12 +17,12 @@ cairo = pytest.importorskip("cairo")
 QtGui = pytest.importorskip("PySide6.QtGui")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-import pixel  # noqa: E402
-from day.qt.painter import PainterCanvas  # noqa: E402
-from day.repaint import DRAW_CALLS  # noqa: E402
-from nightshift import NightScene  # noqa: E402
-from robot_colours import COLOURS  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+from parasang.art import pixel  # noqa: E402
+from parasang.qt.painter import PainterCanvas  # noqa: E402
+from parasang.art.repaint import DRAW_CALLS  # noqa: E402
+from parasang.scenes.nightshift import NightScene  # noqa: E402
+from parasang.scenes.robot_colours import COLOURS  # noqa: E402
 
 # Which pixels get covered, and how opaque they are, must match exactly. The
 # colour channels may differ a little: cairo rounds a translucent colour down

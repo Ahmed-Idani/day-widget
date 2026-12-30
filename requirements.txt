@@ -1,5 +1,5 @@
 # What Parasang runs on: PySide6's essential part, pinned, with the checksum of
-# every file PyPI has for it (Linux, Windows, macOS). day/install.py reads this
+# every file PyPI has for it (Linux, Windows, macOS). src/parasang/system/install.py reads this
 # list. In a clone: pip install --require-hashes -r requirements.txt
 #
 # To change the version (in a PR of its own):

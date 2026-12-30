@@ -48,7 +48,7 @@ class Desktop:
                     and not k.startswith("DAY_WIDGET")}
         user = f"day-bus-{os.getpid()}"
         self.env.update(HOME=str(folder), XDG_RUNTIME_DIR=str(folder), USER=user, USERNAME=user,
-                        QT_QPA_PLATFORM="xcb", NO_AT_BRIDGE="1", PYTHONPATH=ROOT,
+                        QT_QPA_PLATFORM="xcb", NO_AT_BRIDGE="1", PYTHONPATH=os.path.join(ROOT, "src"),
                         DAY_WIDGET_DATA=str(folder / "data.json"))
         out = subprocess.PIPE
         bus = self.run("dbus-daemon", f"--config-file={folder}/bus.conf", "--nofork",
@@ -75,7 +75,7 @@ class Desktop:
         return (self.folder / "bar.txt").read_text().split()
 
     def day(self):
-        return self.run(sys.executable, "-m", "day.qt.app")
+        return self.run(sys.executable, "-m", "parasang.qt.app")
 
     def icon(self):
         """The bus name of the icon that said hello to the bar."""
@@ -250,10 +250,10 @@ def test_away_as_gnome_tells_it(desktop):
     driver.write_text(f"""
 import datetime as dt
 import sys
-sys.path.insert(0, {ROOT!r})
+sys.path.insert(0, {os.path.join(ROOT, 'src')!r})
 from PySide6.QtCore import QTimer
-from day import idle
-from day.qt import app, window
+from parasang.timer import idle
+from parasang.qt import app, window
 idle.ASK_EVERY = 0.1
 show = window.DayWindow.show
 def go(self):

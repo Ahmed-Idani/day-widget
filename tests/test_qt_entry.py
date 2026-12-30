@@ -7,10 +7,10 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 import day_widget  # noqa: E402
-import updates  # noqa: E402
-from day import install  # noqa: E402
+from parasang.system import updates  # noqa: E402
+from parasang.system import install  # noqa: E402
 
 
 @pytest.fixture

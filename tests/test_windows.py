@@ -1,4 +1,4 @@
-"""day/windows.py: the rules that need no Windows, and the rest on a real one (CI has it)."""
+"""src/parasang/system/windows.py: the rules that need no Windows, and the rest on a real one (CI has it)."""
 import ast
 import os
 import re
@@ -8,8 +8,8 @@ import sys
 import pytest
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
-sys.path.insert(0, ROOT)
-from day import windows  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from parasang.system import windows  # noqa: E402
 
 only_windows = pytest.mark.skipif(sys.platform != "win32", reason="needs Windows")
 
@@ -30,7 +30,7 @@ def test_it_imports_only_the_standard_library():
 
 
 def test_it_finds_the_data_where_the_app_keeps_it(monkeypatch):
-    from day.platform import data_path
+    from parasang.system.platform import data_path
     monkeypatch.delenv("DAY_WIDGET_DATA", raising=False)
     monkeypatch.setenv("APPDATA", r"C:\Users\Zoé Ben Ali\AppData\Roaming")
     same = data_path(system="win32", home=r"C:\Users\Zoé Ben Ali")
@@ -148,7 +148,7 @@ def test_the_command_never_closes_the_window_and_never_weakens_windows():
 
 
 def test_the_command_starts_what_the_release_has():
-    import updates
+    from parasang.system import updates
     assert f"$main = '{updates.MAIN}'" in script()
     assert updates.REPO in script()
 
@@ -174,14 +174,14 @@ def test_the_shortcut_and_the_login(tmp_path):
 def test_only_one_has_the_data(tmp_path, monkeypatch):
     monkeypatch.setenv("DAY_WIDGET_DATA", str(tmp_path / "data.json"))
     assert windows.running() == 0
-    code = ("import sys, time; sys.path.insert(0, sys.argv[1]); from day import onlyone;"
+    code = ("import sys, time; sys.path.insert(0, sys.argv[1]); from parasang.system import onlyone;"
             "print(onlyone.take(sys.argv[2]), flush=True); time.sleep(60)")
-    other = subprocess.Popen([sys.executable, "-c", code, ROOT, str(tmp_path / "data.json")],
+    other = subprocess.Popen([sys.executable, "-c", code, os.path.join(ROOT, "src"), str(tmp_path / "data.json")],
                              stdout=subprocess.PIPE, text=True)
     try:
         assert other.stdout.readline().strip() == "True"
         assert windows.running() > 0
-        from day import onlyone
+        from parasang.system import onlyone
         assert not onlyone.take(str(tmp_path / "data.json"), wait=0.3)
     finally:
         other.kill()

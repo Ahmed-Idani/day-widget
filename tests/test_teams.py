@@ -6,10 +6,10 @@ import sys
 
 import pytest
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from day import teams  # noqa: E402
-from day.timelog import TimeLog  # noqa: E402
-from day_core import Store  # noqa: E402
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
+from parasang.online import teams  # noqa: E402
+from parasang.timer.timelog import TimeLog  # noqa: E402
+from parasang.timer.store import Store  # noqa: E402
 
 WED = dt.date(2026, 12, 30)
 

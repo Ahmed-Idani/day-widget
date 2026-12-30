@@ -8,17 +8,17 @@ from qt_day import QTest, Qt
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication
 
-from day import sync
-from day.account import OFFLINE, AccountError
-from day.assets import asset
-from day.look import SIZES
-from day.qt import window
-from day.scenes import THEMES
+from parasang.online import sync
+from parasang.online.account import OFFLINE, AccountError
+from parasang.system.assets import asset
+from parasang.art.look import SIZES
+from parasang.qt import window
+from parasang.scenes import THEMES
 from test_teams import board
 
 
 class Server:
-    """Stands in for day.account.Account."""
+    """Stands in for parasang.online.account.Account."""
 
     def __init__(self, token="t"):
         self.token, self.calls, self.fail = token, [], None
@@ -80,7 +80,7 @@ def says(pc, word):
 
 
 def texts(pc):
-    from day.pages import paper
+    from parasang.pages import paper
     said, text = [], paper.Paper.text
 
     def listen(self, words, *args, **kw):

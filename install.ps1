@@ -8,14 +8,14 @@
 #
 # This script gets Python (the signed one from python.org, in a folder of its own, nothing else on
 # this computer sees it) and the release, and checks both. The release then installs itself:
-# day/install.py, which changes nothing until the new version was tried.
+# src/parasang/system/install.py, which changes nothing until the new version was tried.
 #
 # It uses only commands that Windows also allows where it limits PowerShell: no .NET calls.
 & {
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue'      # the progress bar makes downloads very slow
   $repo = 'https://github.com/Ahmed-Idani/day-widget'
-  $main = 'day_widget.py'                       # MAIN in updates.py
+  $main = 'day_widget.py'                       # MAIN in src/parasang/system/updates.py
   $version = '3.14.11'
   $sum = '52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964'
   $root = "$env:LOCALAPPDATA\day-widget"

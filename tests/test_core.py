@@ -6,8 +6,8 @@ import sys
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from day_core import Store, nice_day, parse_task, MAX_TITLE  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+from parasang.timer.store import Store, nice_day, parse_task, MAX_TITLE  # noqa: E402
 
 D = dt.date
 
@@ -619,7 +619,7 @@ def test_history_newest_first_and_skips_empty_days(path, clock):
 
 # ───────────────────────── settings ─────────────────────────
 
-from day_core import DEFAULT_SETTINGS, clean_settings, zone  # noqa: E402
+from parasang.timer.store import DEFAULT_SETTINGS, clean_settings, zone  # noqa: E402
 
 
 def test_default_settings(path):

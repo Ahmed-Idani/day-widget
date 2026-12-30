@@ -4,9 +4,9 @@ import sys
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-import nightshift as ns  # noqa: E402
-from day.look import look_of  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+from parasang.scenes import nightshift as ns  # noqa: E402
+from parasang.art.look import look_of  # noqa: E402
 
 
 class Host:

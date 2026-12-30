@@ -5,12 +5,12 @@ from dataclasses import replace
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from day.scenes import painting  # noqa: E402
-from day.scenes.cells import blank, box, cut, join  # noqa: E402
-from day.scenes.hours import STEPS, contrast, step_of  # noqa: E402
-from day.scenes.stage import GOAL_S  # noqa: E402
-from day.scenes.wonders import WondersScene, colours  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+from parasang.scenes import painting  # noqa: E402
+from parasang.scenes.cells import blank, box, cut, join  # noqa: E402
+from parasang.scenes.hours import STEPS, contrast, step_of  # noqa: E402
+from parasang.scenes.stage import GOAL_S  # noqa: E402
+from parasang.scenes.wonders import WondersScene, colours  # noqa: E402
 from test_stage import NOW, SIZES, card, drawing, layout  # noqa: E402
 
 

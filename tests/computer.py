@@ -2,9 +2,9 @@
 import datetime as dt
 import os
 
-from day.desk import Desk
-from day.timelog import TimeLog
-from day_core import Store
+from parasang.pages.desk import Desk
+from parasang.timer.timelog import TimeLog
+from parasang.timer.store import Store
 
 TZ = dt.timezone(dt.timedelta(hours=1))
 START = dt.datetime(2026, 12, 29, 9, 0, tzinfo=TZ)          # a Tuesday

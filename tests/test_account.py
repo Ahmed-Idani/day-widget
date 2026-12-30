@@ -9,8 +9,8 @@ import urllib.request
 
 import pytest
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from day.account import OFFLINE, Account, AccountError, server_url  # noqa: E402
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
+from parasang.online.account import OFFLINE, Account, AccountError, server_url  # noqa: E402
 
 
 class Stub:

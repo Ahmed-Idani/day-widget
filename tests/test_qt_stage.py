@@ -12,9 +12,9 @@ pytest.importorskip("PySide6.QtWidgets")
 from PySide6.QtGui import QImage, QPainter, QRegion  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from day.qt.painter import Picture  # noqa: E402
-from day.scenes.stage import STATES, Moment  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+from parasang.qt.painter import Picture  # noqa: E402
+from parasang.scenes.stage import STATES, Moment  # noqa: E402
 from scene_pictures import THEMES, Bitmap, Host  # noqa: E402
 from test_qt_painter import with_cairo, with_qt  # noqa: E402
 

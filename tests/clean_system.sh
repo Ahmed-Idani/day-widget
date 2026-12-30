@@ -18,7 +18,7 @@ APP_ID="io.github.ahmed_idani.DayWidget"
 if [[ "${1:-}" == "releases" ]]; then
   repo="$(cd "$(dirname "$0")/.." && pwd)"
   mkdir -p "$2"
-  new="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import updates
+  new="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1] + "/src"); from parasang.system import updates
 print(updates.version_in(updates.HERE))' "$repo")"
   for pair in 57062be:0.2.0 v0.3.0:0.3.0 v0.4.0:0.4.0 v0.4.1:0.4.1 "HEAD:$new"; do
     name="day-widget-v${pair#*:}"
@@ -136,7 +136,7 @@ wanted = {f"Aufgabe {i} \u00e9\u00e8 \u2713 from day {d}" for d in range(1, 40) 
 assert wanted <= titles, f"{len(wanted - titles)} tasks are gone"
 assert open(os.path.join(folder, "data-before-cleanup.json")).read() == "my own copy"
 if wanted_time != "tasks":
-    from day.timelog import TimeLog
+    from parasang.timer.timelog import TimeLog
     names = {e.title for e in TimeLog(os.path.join(folder, "time.json")).entries}
     want = {f"Work {d}" for d in range(1, 40)} if "old" in wanted_time else set()
     want |= {"Written by the new one"} if "new" in wanted_time else set()
@@ -150,8 +150,8 @@ write_with_the_new_one() {      # it counts time and saves, as somebody would us
 import datetime, os, sys
 sys.path.insert(0, os.getcwd())
 from day_core import Store
-from day.timelog import Entry, TimeLog, new_id
-from day.focus import Focus
+from parasang.timer.timelog import Entry, TimeLog, new_id
+from parasang.timer.focus import Focus
 folder = sys.argv[1]
 store, log = Store(os.path.join(folder, "data.json")), TimeLog(os.path.join(folder, "time.json"))
 store.tasks                             # the day starts: tasks move on

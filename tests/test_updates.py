@@ -21,9 +21,9 @@ import urllib.error
 import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, ROOT)
-import updates  # noqa: E402
-from updates import (check_due, download_and_verify, is_newer,  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from parasang.system import updates  # noqa: E402
+from parasang.system.updates import (check_due, download_and_verify, is_newer,  # noqa: E402
                      latest_release, parse_version, can_self_update)
 
 UTC = dt.timezone.utc
@@ -542,7 +542,7 @@ def test_parse_manifest_refuses_unsafe_lines(line):
 
 def test_repo_manifest_is_valid_and_lists_the_app():
     files = updates.app_files(ROOT)
-    assert {"day_widget.py", "day_core.py", "updates.py", "MANIFEST.txt"} <= set(files)
+    assert {"day_widget.py", "src/parasang/qt/app.py", "src/parasang/system/updates.py", "MANIFEST.txt"} <= set(files)
     assert not any(f.startswith("tests/") or f.endswith(".md") for f in files)
 
 
@@ -620,7 +620,7 @@ def test_other_requirements_are_another_library_folder(tmp_path):
 def test_updates_imports_only_the_standard_library():
     """No GTK, no Qt, nothing from pip: any UI can use it."""
     import ast
-    with open(os.path.join(ROOT, "updates.py"), encoding="utf-8") as f:
+    with open(os.path.join(ROOT, "src", "parasang", "system", "updates.py"), encoding="utf-8") as f:
         mod = ast.parse(f.read())
     names = set()
     for node in ast.walk(mod):
@@ -631,7 +631,7 @@ def test_updates_imports_only_the_standard_library():
     stdlib = getattr(sys, "stdlib_module_names", None)
     if stdlib is None:
         pytest.skip("Python < 3.10")
-    names.discard("day")            # day/windows.py: tests/test_windows.py watches that one
+    names.discard("parasang")       # system/windows.py: tests/test_windows.py watches that one
     assert names and names <= set(stdlib), names - set(stdlib)
 
 

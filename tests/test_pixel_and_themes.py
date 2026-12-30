@@ -5,10 +5,10 @@ import unicodedata
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-import pixel  # noqa: E402
-import robot_colours  # noqa: E402
-from day_core import Store  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+from parasang.art import pixel  # noqa: E402
+from parasang.scenes import robot_colours  # noqa: E402
+from parasang.timer.store import Store  # noqa: E402
 
 cairo = pytest.importorskip("cairo")
 

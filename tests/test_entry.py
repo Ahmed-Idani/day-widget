@@ -4,8 +4,8 @@ import subprocess
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, ROOT)
-import updates  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from parasang.system import updates  # noqa: E402
 
 BARE = {"PATH": "/usr/bin:/bin", "QT_QPA_PLATFORM": "offscreen"}
 
@@ -44,7 +44,7 @@ def test_it_uses_the_libraries_of_its_own_requirements(tmp_path):
     """Not those of another version that is still there, and not the system's."""
     app = tmp_path / "app"
     copy_to(app)
-    (app / "day" / "qt" / "app.py").write_text(
+    (app / "src" / "parasang" / "qt" / "app.py").write_text(
         "import sys, PySide6\ndef main(args):\n    print(PySide6.__file__, args)\n    return 1\n")
     libs = updates.library_folder(str(app))
     assert os.path.dirname(libs) == str(tmp_path / "libs")

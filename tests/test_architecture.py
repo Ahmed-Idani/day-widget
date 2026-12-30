@@ -1,6 +1,6 @@
 """The dependency rule from docs/architecture.md, checked by reading the imports.
 
-Only day/qt/ may import PySide6, and nothing below the UI may import a
+Only src/parasang/qt/ may import PySide6, and nothing below the UI may import a
 toolkit. The one exception is the entry point, day_widget.py: a timer that
 tells whether a new version still answers. No UI, no display needed.
 """
@@ -23,7 +23,7 @@ def python_files():
 
 
 def imported_modules(path):
-    """Every module a file imports, by its full name ("day.qt.widgets", "os")."""
+    """Every module a file imports, by its full name ("parasang.qt.window", "os")."""
     with open(os.path.join(ROOT, path), encoding="utf-8") as f:
         tree = ast.parse(f.read(), path)
     found = set()
@@ -36,19 +36,19 @@ def imported_modules(path):
 
 
 def imports(path):
-    """The top-level packages a file imports ("day", "os")."""
+    """The top-level packages a file imports ("parasang", "os")."""
     return {m.split(".")[0] for m in imported_modules(path)}
 
 
 def test_the_files_are_found():
     files = set(python_files())
-    assert {"day_core.py", "day/viewmodels.py", "day/qt/app.py"} <= files
+    assert {"src/parasang/timer/store.py", "src/parasang/pages/desk.py", "src/parasang/qt/app.py"} <= files
 
 
 @pytest.mark.parametrize("path", sorted(python_files()))
 def test_only_the_ui_imports_a_toolkit(path):
     used = imports(path) & set(UI_TOOLKITS)
-    if path.startswith("day/qt/"):
+    if path.startswith("src/parasang/qt/"):
         assert used <= {"PySide6"}, path
     elif path == "day_widget.py":
         assert used <= {"PySide6"}, path
@@ -57,15 +57,15 @@ def test_only_the_ui_imports_a_toolkit(path):
 
 
 @pytest.mark.parametrize("path", sorted(p for p in python_files()
-                                        if p.startswith("day/") and not p.startswith("day/qt/")))
+                                        if p.startswith("src/parasang/") and not p.startswith("src/parasang/qt/")))
 def test_the_plain_layers_do_not_reach_up_into_the_ui(path):
-    up = {m for m in imported_modules(path) if m == "day_widget" or m.startswith("day.qt")}
+    up = {m for m in imported_modules(path) if m == "day_widget" or m.startswith("parasang.qt")}
     assert not up, f"{path} imports {sorted(up)}"
 
 
 def test_the_check_sees_imports_inside_functions():
-    # day/qt/window.py imports ctypes inside a function (Windows only)
-    assert "ctypes" in imports("day/qt/window.py")
+    # src/parasang/qt/window.py imports ctypes inside a function (Windows only)
+    assert "ctypes" in imports("src/parasang/qt/window.py")
 
 
 def test_no_timer_calls_into_a_widget_that_is_gone():
@@ -73,9 +73,33 @@ def test_no_timer_calls_into_a_widget_that_is_gone():
     in "Internal C++ object already deleted", or crashes. With an object in the middle Qt forgets
     the timer together with that object."""
     for path in python_files():
-        if path.startswith("day/qt/"):
+        if path.startswith("src/parasang/qt/"):
             with open(os.path.join(ROOT, path), encoding="utf-8") as f:
                 tree = ast.parse(f.read(), path)
             for node in ast.walk(tree):
                 if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "singleShot":
                     assert len(node.args) >= 3, f"{path}:{node.lineno} has no receiver"
+
+
+LAYERS = {      # what each folder may import from the others, besides itself
+    "art": {"scenes"},              # look.py asks which themes there are
+    "scenes": {"art", "timer"},     # the names of the places are in timer/stories.py
+    "timer": set(),
+    "online": {"timer"},
+    "system": {"timer"},
+    "pages": {"art", "online", "scenes", "timer"},
+    "qt": {"art", "online", "pages", "scenes", "system", "timer"},
+}
+
+
+@pytest.mark.parametrize("folder", list(LAYERS))
+def test_each_folder_imports_only_what_it_may(folder):
+    for path in python_files():
+        if path.startswith(f"src/parasang/{folder}/"):
+            others = {m.split(".")[1] for m in imported_modules(path) if m.startswith("parasang.")}
+            assert others - {folder} <= LAYERS[folder], path
+
+
+def test_every_folder_has_its_rule():
+    folders = {p.split("/")[2] for p in python_files() if p.count("/") > 2 and p.startswith("src/parasang/")}
+    assert folders == set(LAYERS)

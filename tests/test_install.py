@@ -1,4 +1,4 @@
-"""Installing, going back, removing: install.sh, day/install.py and start.sh, for real.
+"""Installing, going back, removing: install.sh, src/parasang/system/install.py and start.sh, for real.
 
 Everything happens in a temporary home with pretend versions: the real files of
 this repository, but a day_widget.py that only writes down that it was started.
@@ -21,9 +21,9 @@ import zipfile
 import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, ROOT)
-import updates  # noqa: E402
-from day import install  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from parasang.system import updates  # noqa: E402
+from parasang.system import install  # noqa: E402
 
 pytestmark = [
     pytest.mark.skipif(not sys.platform.startswith("linux"), reason="the installer is for Linux"),
@@ -36,13 +36,13 @@ OLD_DATA = '{"days": {"2026-12-29": [{"id": "a", "title": "keep me", "done": tru
 # What every pretend version does. MODE is a line in the same file.
 PRETEND = '''
 import os, sys, time
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
 home, args = os.environ["HOME"], sys.argv[1:]
 def log(text):
     with open(os.path.join(home, "log"), "a") as f:
         f.write(f"{__version__} {text}\\n")
 if args[:1] == ["--install"]:
-    from day import install
+    from parasang.system import install
     sys.exit(install.main(args[1:]))
 if args[:1] == ["--snapshot"]:
     data = os.environ["DAY_WIDGET_DATA"]
@@ -71,8 +71,8 @@ def release(folder, version, mode="good", new=True, reqs=REQS):
         f.write(f'__version__ = "{version}"\nMODE = "{mode}"\n{PRETEND}')
     names = ["MANIFEST.txt"]
     if new:
-        names += ["updates.py", "start.sh", "install.sh", "day/__init__.py", "day/install.py",
-                  "day/platform.py", "day/windows.py", "assets/logo/icon.svg"]
+        names += ["start.sh", "install.sh", "assets/logo/icon.svg", "src/parasang/__init__.py"]
+        names += [f"src/parasang/system/{n}.py" for n in ("__init__", "updates", "install", "platform", "windows")]
         with open(os.path.join(folder, "requirements.txt"), "w") as f:
             f.write(reqs)
     for name in names:
@@ -371,8 +371,8 @@ def hook(event, args):
             os._exit(9)
         if event in ("open", "os.mkdir"):       # the calls that need space
             raise OSError(28, "No space left on device", args[0])
-sys.path.insert(0, sys.argv[1])
-from day import install
+sys.path.insert(0, sys.argv[1] + "/src")
+from parasang.system import install
 install.updates.HERE = sys.argv[1]
 sys.addaudithook(hook)
 code = install.main(["--no-start"])
@@ -550,7 +550,7 @@ def serve(home, tmp_path, *versions, latest=None):
     for version in versions:
         src = release(tmp_path / f"src-{version}", version)
         if version.startswith("0."):
-            os.remove(src / "day" / "install.py")
+            os.remove(src / "src" / "parasang" / "system" / "install.py")
             (src / "install.sh").write_text('echo "the installer of $DAY_WIDGET_LOCAL $*"\n')
         name = f"day-widget-v{version}.tar.gz"
         with tarfile.open(served / name, "w:gz") as tar:

@@ -22,8 +22,8 @@ DEV = os.path.join(ROOT, ".dev")
 WINDOWS = sys.platform == "win32"
 PYTHON = os.path.join(VENV, *(("Scripts", "python.exe") if WINDOWS else ("bin", "python")))
 
-APP = ["-m", "day.qt.app"]
-CODE = ["day_widget.py", "day", "tests", "dev.py"]
+APP = ["-m", "parasang.qt.app"]
+CODE = ["day_widget.py", "src", "tests", "dev.py"]
 SCRIPTS = ["install.sh", "site/build.sh"]
 TOOLS = ["pytest", "pytest-xdist", "pyflakes"]
 # What Qt and the tests need from a Linux system: (a file or a command, how Ubuntu calls it)
@@ -33,7 +33,8 @@ SYSTEM = (("libxcb-cursor.so.0", "libxcb-cursor0"), ("xvfb-run", "xvfb"), ("shel
 def world(folder):
     """The environment for a run that must not meet the installed app."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("DAY_WIDGET_")}
-    env.update(DAY_WIDGET_DATA=os.path.join(folder, "data.json"),
+    env.update(PYTHONPATH=os.path.join(ROOT, "src"),
+               DAY_WIDGET_DATA=os.path.join(folder, "data.json"),
                XDG_CONFIG_HOME=os.path.join(folder, "config"),      # "Start at login" writes here
                USER="parasang-dev", USERNAME="parasang-dev")        # one app at a time per user
     # The variables above are for this run only; what somebody sets on purpose wins.

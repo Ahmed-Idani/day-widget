@@ -1,4 +1,4 @@
-"""Today, the week, the goal and the story (day/progress.py). No screen."""
+"""Today, the week, the goal and the story (src/parasang/timer/progress.py). No screen."""
 import datetime as dt
 import os
 import random
@@ -8,14 +8,14 @@ import sys
 import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "src"))
 sys.path.insert(0, os.path.join(ROOT, "tests"))
-from day.focus import Focus  # noqa: E402
-from day.progress import (covered, days_where_made, once, progress,  # noqa: E402
+from parasang.timer.focus import Focus  # noqa: E402
+from parasang.timer.progress import (covered, days_where_made, once, progress,  # noqa: E402
                           rare_shown, story)
-from day.stories import DESERT, FOREST, NIGHT_RAIN, SEA, WONDERS  # noqa: E402
-from day.timelog import Entry, TimeLog  # noqa: E402
-from day_core import Store  # noqa: E402
+from parasang.timer.stories import DESERT, FOREST, NIGHT_RAIN, SEA, WONDERS  # noqa: E402
+from parasang.timer.timelog import Entry, TimeLog  # noqa: E402
+from parasang.timer.store import Store  # noqa: E402
 
 UTC = dt.timezone.utc
 NOW = dt.datetime(2026, 12, 29, 18, 0, tzinfo=UTC)          # a Tuesday

@@ -16,9 +16,9 @@ from qt_day import QApplication  # first: it chooses the screen
 pytest.importorskip("PySide6.QtWidgets")
 from PySide6.QtGui import QImage, QPainter, QRegion  # noqa: E402
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from day.qt.painter import PainterCanvas, Picture  # noqa: E402
-from day.scenes import THEMES  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+from parasang.qt.painter import PainterCanvas, Picture  # noqa: E402
+from parasang.scenes import THEMES  # noqa: E402
 
 THEME = pytest.mark.parametrize("theme", list(THEMES))
 EVENT = pytest.mark.parametrize("event", [None, "goal", "rare"])

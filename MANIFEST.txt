@@ -1,12 +1,12 @@
-# The app files: day/install.py copies exactly these from a release into
+# The app files: src/parasang/system/install.py copies exactly these from a release into
 # ~/.local/share/day-widget/app. It reads the file of the release it installs,
 # so a release can change it.
 #
 # One path or glob per line, relative to the repo root. '*' and '?' stay in one
 # folder, '**' means any number of folders. No absolute paths, no '..', no
 # hidden files. Lines that match nothing yet are fine.
-*.py
-day/**/*.py
+day_widget.py
+src/**/*.py
 assets/logo/tray-*.png
 assets/google/*.png
 assets/sounds/*.wav

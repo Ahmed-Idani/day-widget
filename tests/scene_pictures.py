@@ -2,7 +2,7 @@
 
     PYTHONPATH=. python tests/scene_pictures.py OUT_FOLDER [desert|sea|forest|wonders|nightrain] [name ...]
 
-Bitmap offers the calls in day.repaint.DRAW_CALLS and paints them into plain bytes;
+Bitmap offers the calls in parasang.art.repaint.DRAW_CALLS and paints them into plain bytes;
 png() writes them down. Without names all pictures of the theme are made.
 """
 import os
@@ -11,12 +11,12 @@ import sys
 import zlib
 from dataclasses import replace
 
-from day.scenes.forest import ForestScene, MiniForest
-from day.scenes.journey import JourneyScene, MiniJourney, Moment
-from day.scenes.nightrain import MiniNightRain, NightRainScene
-from day.scenes.sea import MiniSea, SeaScene
-from day.scenes.wonders import MiniWonders, WondersScene
-from day.look import look_of
+from parasang.scenes.forest import ForestScene, MiniForest
+from parasang.scenes.journey import JourneyScene, MiniJourney, Moment
+from parasang.scenes.nightrain import MiniNightRain, NightRainScene
+from parasang.scenes.sea import MiniSea, SeaScene
+from parasang.scenes.wonders import MiniWonders, WondersScene
+from parasang.art.look import look_of
 
 
 class Host:

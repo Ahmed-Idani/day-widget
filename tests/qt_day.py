@@ -11,9 +11,9 @@ from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
+sys.path[:0] = [os.path.join(ROOT, "src"), os.path.join(ROOT, "tests")]
 from computer import START, Computer  # noqa: E402
-from day.qt.window import DayWindow  # noqa: E402
+from parasang.qt.window import DayWindow  # noqa: E402
 
 
 class Day(Computer):

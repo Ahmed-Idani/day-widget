@@ -1,4 +1,4 @@
-"""What holds for every scene of the timer page (day/scenes/stage.py), whatever its theme:
+"""What holds for every scene of the timer page (src/parasang/scenes/stage.py), whatever its theme:
 which calls it draws with, when it wants frames, its events, odd input, places and contrast.
 What only one theme has is in test_journey.py, test_sea.py and so on. No toolkit, no display."""
 import os
@@ -10,17 +10,17 @@ from dataclasses import replace
 import pytest
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
-sys.path.insert(0, ROOT)
-from day.repaint import Recording, changed  # noqa: E402
-import pixel  # noqa: E402
-from day.scenes import digits  # noqa: E402
-from day.scenes.cells import Sheet, rects  # noqa: E402
-from day.scenes.hours import STEPS, contrast, luminance, step_of  # noqa: E402
-from day.scenes.pen import TALL, WIDE  # noqa: E402
-from day.scenes.stage import (BUSY_MS, GOAL_S, RARE_S, REST_AFTER, STATES, Moment,  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from parasang.art.repaint import Recording, changed  # noqa: E402
+from parasang.art import pixel  # noqa: E402
+from parasang.scenes import digits  # noqa: E402
+from parasang.scenes.cells import Sheet, rects  # noqa: E402
+from parasang.scenes.hours import STEPS, contrast, luminance, step_of  # noqa: E402
+from parasang.scenes.pen import TALL, WIDE  # noqa: E402
+from parasang.scenes.stage import (BUSY_MS, GOAL_S, RARE_S, REST_AFTER, STATES, Moment,  # noqa: E402
                               Stage)
 from scene_pictures import THEMES, Host, picture, pictures  # noqa: E402
-from test_scenes import OnlyDrawCalls  # noqa: E402
+from only_draw_calls import OnlyDrawCalls  # noqa: E402
 
 NOW = Moment("24:13", "Thesis", "running", 0.4, 18.75, 7)
 CARD, LOW = (330, 400), (352, 64)

@@ -1,4 +1,4 @@
-"""The focus timer (day/focus.py), with clocks and a computer the tests move by hand."""
+"""The focus timer (src/parasang/timer/focus.py), with clocks and a computer the tests move by hand."""
 import datetime as dt
 import json
 import os
@@ -9,11 +9,11 @@ import sys
 import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, ROOT)
-from day import focus as fo  # noqa: E402
-from day.focus import AWAY_AFTER, AWAY_MOST, Focus, digits, rest_minutes  # noqa: E402
-from day.timelog import MIN_ENTRY, TimeLog  # noqa: E402
-from day_core import Store  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from parasang.timer import focus as fo  # noqa: E402
+from parasang.timer.focus import AWAY_AFTER, AWAY_MOST, Focus, digits, rest_minutes  # noqa: E402
+from parasang.timer.timelog import MIN_ENTRY, TimeLog  # noqa: E402
+from parasang.timer.store import Store  # noqa: E402
 
 TZ = dt.timezone(dt.timedelta(hours=1))
 START = dt.datetime(2026, 12, 29, 9, 0, tzinfo=TZ)
@@ -302,10 +302,11 @@ def test_a_break_goes_on_while_day_is_closed(pc):
 def test_a_killed_process_loses_nothing(tmp_path):
     """A real one, killed while its timer runs."""
     code = ("import sys, os, signal; sys.path.insert(0, sys.argv[1])\n"
-            "from day.focus import Focus\nfrom day.timelog import TimeLog\nfrom day_core import Store\n"
+            "from parasang.timer.focus import Focus\nfrom parasang.timer.timelog import TimeLog\n"
+            "from parasang.timer.store import Store\n"
             "d = sys.argv[2]\nf = Focus(Store(d + '/data.json'), TimeLog(d + '/time.json'))\n"
             "f.start('thesis', 25)\nos.kill(os.getpid(), signal.SIGKILL)\n")
-    assert subprocess.run([sys.executable, "-c", code, ROOT, str(tmp_path)]).returncode == -9
+    assert subprocess.run([sys.executable, "-c", code, os.path.join(ROOT, "src"), str(tmp_path)]).returncode == -9
     log = TimeLog(str(tmp_path / "time.json"))
     f = Focus(Store(str(tmp_path / "data.json")), log)
     assert f.view().state == "run" and f.view().title == "thesis" and log.entries == []
@@ -535,7 +536,7 @@ def test_nonsense_about_being_away_is_dropped(tmp_path, away, state):
 
 def test_the_files_of_every_older_day(tmp_path):
     """0.2 had only data.json, with the theme on top; 0.4 has time.json without "focus"."""
-    from day.progress import progress, story
+    from parasang.timer.progress import progress, story
     task = {"title": "call mum", "prio": 1, "done": False}
     (tmp_path / "data.json").write_text(json.dumps({"days": {"2026-12-16": [task]}, "theme": "desert"}))
     pc = Computer(tmp_path)
@@ -601,7 +602,7 @@ def test_a_pause_from_outside_minutes_before_the_next_tick(pc):
 
 
 def test_two_copies_of_day_count_nothing_twice(tmp_path):
-    """The lock (day/onlyone.py) prevents it. If it fails, time may be missing, never doubled."""
+    """The lock (src/parasang/system/onlyone.py) prevents it. If it fails, time may be missing, never doubled."""
     a = Computer(tmp_path)
     a.focus.start("a", None)
     a.pass_(5 * MIN)

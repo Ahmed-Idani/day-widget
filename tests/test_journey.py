@@ -1,4 +1,4 @@
-"""The journey scene, and the parts that all scenes are made of (day/scenes/). What holds for
+"""The journey scene, and the parts that all scenes are made of (src/parasang/scenes/). What holds for
 every theme is in test_stage.py. No toolkit, no display."""
 import datetime as dt
 import os
@@ -10,17 +10,17 @@ from dataclasses import replace
 import pytest
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
-sys.path.insert(0, ROOT)
-from day.repaint import Recording  # noqa: E402
-from day.scenes import digits, figures  # noqa: E402
-from day.scenes.cells import Sheet, dither_row, rects  # noqa: E402
-from day.scenes.hours import (AMBER, STEPS, TEAL, colours, contrast, luminance,  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from parasang.art.repaint import Recording  # noqa: E402
+from parasang.scenes import digits, figures  # noqa: E402
+from parasang.scenes.cells import Sheet, dither_row, rects  # noqa: E402
+from parasang.scenes.hours import (AMBER, STEPS, TEAL, colours, contrast, luminance,  # noqa: E402
                               step_of)
-from day.scenes.journey import FIRES_S, JourneyScene, Layout, Moment, tidy  # noqa: E402
-from day.scenes.pen import WIDE  # noqa: E402
-from day.scenes.plates import fit_text, plate  # noqa: E402
+from parasang.scenes.journey import FIRES_S, JourneyScene, Layout, Moment, tidy  # noqa: E402
+from parasang.scenes.pen import WIDE  # noqa: E402
+from parasang.scenes.plates import fit_text, plate  # noqa: E402
 from scene_pictures import Bitmap, Host, picture  # noqa: E402
-from day.repaint import DRAW_CALLS  # noqa: E402
+from parasang.art.repaint import DRAW_CALLS  # noqa: E402
 
 NOW = Moment("24:13", "Thesis", "running", 0.4, 18.75, 7)
 CARD = (330, 400)
@@ -44,12 +44,12 @@ def drawing(scene):
 # ───────────────────────── the contract ─────────────────────────
 
 def test_no_toolkit_and_no_clock_of_its_own():
-    code = ("import sys; sys.path.insert(0, sys.argv[1]); import day.scenes.journey; "
+    code = ("import sys; sys.path.insert(0, sys.argv[1]); import parasang.scenes.journey; "
             "print([m for m in ('gi', 'cairo', 'PySide6', 'numpy') if m in sys.modules])")
-    out = subprocess.run([sys.executable, "-c", code, ROOT], check=True, capture_output=True,
+    out = subprocess.run([sys.executable, "-c", code, os.path.join(ROOT, "src")], check=True, capture_output=True,
                          text=True).stdout
     assert out.strip() == "[]"
-    folder = os.path.join(ROOT, "day", "scenes")
+    folder = os.path.join(ROOT, "src", "parasang", "scenes")
     for name in os.listdir(folder):
         if name.endswith(".py"):
             with open(os.path.join(folder, name), encoding="utf-8") as f:

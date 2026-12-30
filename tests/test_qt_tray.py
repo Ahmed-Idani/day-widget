@@ -19,12 +19,12 @@ from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, ROOT)
-from day import platform  # noqa: E402
-from day import tray as rules  # noqa: E402
-from day.qt import tray  # noqa: E402
-from day.qt.window import DayWindow  # noqa: E402
-from day_core import Store  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from parasang.system import platform  # noqa: E402
+from parasang.system import tray as rules  # noqa: E402
+from parasang.qt import tray  # noqa: E402
+from parasang.qt.window import DayWindow  # noqa: E402
+from parasang.timer.store import Store  # noqa: E402
 
 Reason = QSystemTrayIcon.ActivationReason
 
@@ -288,10 +288,10 @@ def test_a_closed_menu_does_not_end_day(tmp_path):
     driver = tmp_path / "driver.py"
     driver.write_text(f"""
 import sys
-sys.path.insert(0, {ROOT!r})
+sys.path.insert(0, {os.path.join(ROOT, 'src')!r})
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QMenu
-from day.qt import app, window
+from parasang.qt import app, window
 show = window.DayWindow.show
 def go(self):
     show(self)

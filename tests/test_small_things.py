@@ -9,12 +9,13 @@ import wave
 import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "src"))
 GOOGLE = ["64cbfc1f786e", "38949b075b40", "1c8c1b947274"]
-import updates  # noqa: E402
-from day import idle, sound  # noqa: E402
-from day.look import SIZES, look_of  # noqa: E402
-from day_core import DEFAULT_SETTINGS  # noqa: E402
+from parasang.system import updates  # noqa: E402
+from parasang.system import sound  # noqa: E402
+from parasang.timer import idle  # noqa: E402
+from parasang.art.look import SIZES, look_of  # noqa: E402
+from parasang.timer.store import DEFAULT_SETTINGS  # noqa: E402
 
 
 # ── away ──

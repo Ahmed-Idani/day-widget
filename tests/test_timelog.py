@@ -1,4 +1,4 @@
-"""The time tracker (day/timelog.py), with clocks the tests move by hand."""
+"""The time tracker (src/parasang/timer/timelog.py), with clocks the tests move by hand."""
 import datetime as dt
 import json
 import os
@@ -7,8 +7,8 @@ import sys
 import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, ROOT)
-from day.timelog import (BEAT_EVERY, TimeLog, duration, parse_times,  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from parasang.timer.timelog import (BEAT_EVERY, TimeLog, duration, parse_times,  # noqa: E402
                          path_beside)
 
 TZ = dt.timezone(dt.timedelta(hours=1))

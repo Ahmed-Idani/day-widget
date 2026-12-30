@@ -1,4 +1,4 @@
-"""day/repaint.py: which rectangles differ between two frames (no Qt, no display).
+"""src/parasang/art/repaint.py: which rectangles differ between two frames (no Qt, no display).
 
 tests/test_qt_repaint.py checks the same thing on real pixels.
 """
@@ -7,13 +7,13 @@ import sys
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-import pixel  # noqa: E402
-from day.repaint import DRAW_CALLS, Recording, changed  # noqa: E402
-from day.scenes.cells import Sheet  # noqa: E402
-from day.scenes.stage import put  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+from parasang.art import pixel  # noqa: E402
+from parasang.art.repaint import DRAW_CALLS, Recording, changed  # noqa: E402
+from parasang.scenes.cells import Sheet  # noqa: E402
+from parasang.scenes.stage import put  # noqa: E402
 from scene_pictures import Host  # noqa: E402
-from nightshift import NightScene  # noqa: E402
+from parasang.scenes.nightshift import NightScene  # noqa: E402
 
 RED, BLUE = (1, 0, 0, 1), (0, 0, 1, 1)
 

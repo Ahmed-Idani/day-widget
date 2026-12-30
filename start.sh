@@ -1,5 +1,5 @@
 #!/bin/sh
-# Starts Parasang: this is ~/.local/bin/day-widget, written by day/install.py.
+# Starts Parasang: this is ~/.local/bin/day-widget, written by src/parasang/system/install.py.
 #
 # An update is on trial (app/trial) until it has run for a minute. A new version
 # that crashes, or that never got that far in three starts, is swapped for the

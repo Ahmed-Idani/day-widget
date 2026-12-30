@@ -27,7 +27,7 @@ Please include:
 ## What we especially care about
 
 - **The installer** (`install.sh`, run with `curl … | bash`): anything that runs as root, writes outside your home folder, or installs something other than a release.
-- **The updater** (`updates.py`, `day/install.py`): anything that installs a release that isn't genuine (its checksum must match `SHA256SUMS`, and PySide6 the checksums in `requirements.txt`), writes outside the app's folder and its menu, login and icon files, or loses your history.
+- **The updater** (`src/parasang/system/updates.py`, `src/parasang/system/install.py`): anything that installs a release that isn't genuine (its checksum must match `SHA256SUMS`, and PySide6 the checksums in `requirements.txt`), writes outside the app's folder and its menu, login and icon files, or loses your history.
 - **Your data** (`data.json`, `time.json`): anything that could leak it, or make Parasang lose or overwrite it.
 - **Network**: any traffic beyond the daily update check and the update download (GitHub and PyPI) (see the [privacy section](docs/guide.md#privacy-and-your-data) of the guide).
 

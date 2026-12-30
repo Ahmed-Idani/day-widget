@@ -1,4 +1,4 @@
-"""Two Days must never use one data file at a time (day/onlyone.py). No display."""
+"""Two Days must never use one data file at a time (src/parasang/system/onlyone.py). No display."""
 import os
 import subprocess
 import sys
@@ -7,15 +7,15 @@ import time
 import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, ROOT)
-from day import onlyone  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from parasang.system import onlyone  # noqa: E402
 
 pytest.importorskip("fcntl")
 pytestmark = pytest.mark.skipif(not os.path.exists("/proc/self/cmdline"), reason="needs /proc")
 
 HOLDER = """import sys, time
 sys.path.insert(0, {root!r})
-from day import onlyone
+from parasang.system import onlyone
 print(onlyone.take({data!r}), flush=True)
 time.sleep(60)
 """
@@ -28,7 +28,7 @@ def holder(tmp_path):
 
     def start(name):
         script = tmp_path / name
-        script.write_text(HOLDER.format(root=ROOT, data=str(tmp_path / "data.json")))
+        script.write_text(HOLDER.format(root=os.path.join(ROOT, "src"), data=str(tmp_path / "data.json")))
         p = subprocess.Popen([sys.executable, str(script)], stdout=subprocess.PIPE, text=True)
         started.append(p)
         assert p.stdout.readline().strip() == "True"
