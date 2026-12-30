@@ -33,8 +33,21 @@ class Look:
         return self.size.s
 
 
-def look_of(settings):
-    """Missing or unknown values are the usual ones."""
+def fitting(name, room, small=False):
+    """The size called name, or the largest below it that fits in room (width, height).
+
+    A big window on a small screen with 150 % scaling would have its buttons outside.
+    """
+    names = list(SIZES)
+    name = name if name in SIZES else "m"
+    for size in (SIZES[n] for n in names[names.index(name)::-1]):
+        if room is None or all(a <= b for a, b in zip(size.mini if small else size.card, room)):
+            return size
+    return SIZES[names[0]]
+
+
+def look_of(settings, room=None, small=False):
+    """Missing or unknown values are the usual ones. room: the (width, height) there is on the screen."""
     key = settings.get("theme")
-    return Look(key if key in THEMES else "desert", SIZES.get(settings.get("size")) or SIZES["m"],
+    return Look(key if key in THEMES else "desert", fitting(settings.get("size"), room, small),
                 bool(settings.get("anim", True)), robot_colours.COLOURS)

@@ -188,7 +188,9 @@ class DayWindow(QWidget):
         self.apply_look()
         self._watch_account()
         self._place()
+        self._screens = self._once(self._fit, 500)
         if not preview:
+            self._watch_screens()
             self._news.start()
             QTimer.singleShot(5000, self, self.look_for_updates)
         self.tick()
@@ -214,8 +216,9 @@ class DayWindow(QWidget):
 
     def apply_look(self):
         """The saved theme, size and animations, and the window for this page."""
-        look = self.look = look_of(self.store.settings)
         small = self.page.name == "mini"
+        room = None if self.preview else self._screen().availableGeometry().size().toTuple()
+        look = self.look = look_of(self.store.settings, room, small)
         self.card.setFixedSize(*(look.size.mini if small else look.size.card))
         self.layout().activate()            # the window follows at once, not after the next event
         key = look.key, small
@@ -263,6 +266,7 @@ class DayWindow(QWidget):
         self.card.forget()
         self.page = MiniPage(self) if on else TimerPage(self)
         self.apply_look()
+        self._stay_inside()
 
     def refresh(self):
         """Draw the page with what is true now."""
@@ -406,6 +410,7 @@ class DayWindow(QWidget):
         if key in ("theme", "size", "anim"):
             self.desk.count()
             self.apply_look()
+            self._stay_inside()
         elif key == "updates":
             self.newer = ""
             self.look_for_updates()
@@ -586,6 +591,12 @@ class DayWindow(QWidget):
         super().closeEvent(e)
 
     # ── staying on the desktop ──
+    def _screen(self):
+        """The screen it is on, or will be once it is placed."""
+        pos = self.pos().toTuple() if self.isVisible() else self.store.position
+        return pos and QGuiApplication.screenAt(QPoint(pos[0] + 60, pos[1] + 20)) \
+            or QGuiApplication.primaryScreen()
+
     def _place(self):
         pos = self.store.position
         if pos and QGuiApplication.screenAt(QPoint(pos[0] + 60, pos[1] + 20)) is not None:
@@ -594,6 +605,34 @@ class DayWindow(QWidget):
             # Top centre: desktop icons usually live along the edges.
             screen = QGuiApplication.primaryScreen().availableGeometry()
             self.move(screen.x() + (screen.width() - self.card.width()) // 2, screen.y() + 60)
+        self._stay_inside()
+
+    def _stay_inside(self):
+        """All of it on the screen, or its top left corner if the screen is smaller."""
+        if self.preview:
+            return
+        room = (QGuiApplication.screenAt(self.pos() + QPoint(60, 20)) or self._screen()).availableGeometry()
+        x, y = (max(low, min(at, low + there - own)) for at, low, there, own in (
+            (self.x(), room.x(), room.width(), self.card.width()),
+            (self.y(), room.y(), room.height(), self.card.height())))
+        if (x, y) != self.pos().toTuple():
+            self.move(x, y)
+
+    def _watch_screens(self):
+        """Another resolution, another scaling, a monitor more or less."""
+        app = QGuiApplication.instance()
+
+        def watch(screen):
+            screen.availableGeometryChanged.connect(self._screens.start)
+            self._screens.start()
+        for screen in app.screens():
+            screen.availableGeometryChanged.connect(self._screens.start)
+        app.screenAdded.connect(watch)
+        app.screenRemoved.connect(self._screens.start)
+
+    def _fit(self):
+        self.apply_look()
+        self._stay_inside()
 
     def moveEvent(self, e):
         super().moveEvent(e)
@@ -629,7 +668,8 @@ class DayWindow(QWidget):
         """
         if not self.isVisible():
             self._sink = not front
-            self._place()               # the screen may be another one by now
+            self.apply_look()           # the screen may be another one by now
+            self._place()
             self.show()
             self.tick()
             self._sink = True

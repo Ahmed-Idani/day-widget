@@ -73,7 +73,7 @@ def which(root):
 def test_a_new_version_that_crashes_goes_and_the_old_one_opens(root, monkeypatch, code, errors):
     ends(monkeypatch, code, errors)
     assert windows.start(str(root)) == 0
-    assert which(root) == "app.previous" and (root / "app.failed").is_dir()
+    assert which(root) == "app.previous" and (root / "app.failed" / "errors.txt").read_bytes() == errors
     assert monkeypatch.opened == [str(root / "app" / "day_widget.py")]
     assert "the old one is back" in monkeypatch.said[0]
 

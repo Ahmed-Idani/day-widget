@@ -9,7 +9,7 @@ import time
 
 import pytest
 from qt_day import ROOT
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QRect, Qt
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QAbstractButton, QApplication
@@ -447,6 +447,46 @@ def test_the_position_is_saved(make, tmp_path):
     pc.store.set_position(-9000, -9000)             # a monitor that is gone
     pc.restart()
     assert pc.win.y() == QApplication.primaryScreen().availableGeometry().y() + 60
+
+
+class Small:
+    """A screen of this many pixels, as Windows with 150 % scaling on a small laptop."""
+
+    def __init__(self, w, h):
+        self.room = QRect(0, 0, w, h)
+
+    def availableGeometry(self):
+        return self.room
+
+
+@pytest.mark.parametrize("room, card", [
+    ((1280, 752), (540, 636)),          # all of L
+    ((910, 480), (360, 424)),           # 1366 x 768 with 150 %
+    ((640, 376), (300, 354)),           # 1280 x 800 with 200 %
+    ((320, 200), (300, 354)),           # nothing fits: the smallest, with its top
+])
+def test_all_of_it_is_on_a_small_screen(make, monkeypatch, room, card):
+    monkeypatch.setattr(window.QGuiApplication, "screenAt", lambda _p: Small(*room))
+    pc = make()
+    pc.store.set("size", "l")
+    pc.store.set_position(room[0] - 100, room[1] - 60)
+    pc.restart()
+    assert pc.win.card.size().toTuple() == card and pc.store.settings["size"] == "l"
+    assert pc.win.pos().toTuple() == (room[0] - card[0], max(0, room[1] - card[1]))
+    for on in (True, False):
+        pc.win.mini(on)
+        assert pc.win.x() + pc.win.card.width() <= room[0]
+
+
+def test_the_scaling_changes_while_it_is_open(make, monkeypatch):
+    pc = make()
+    pc.win.set_setting("size", "l")
+    pc.win.move(200, 100)
+    monkeypatch.setattr(window.QGuiApplication, "screenAt", lambda _p: Small(910, 480))
+    QApplication.primaryScreen().availableGeometryChanged.emit(QRect(0, 0, 910, 480))
+    pc.settle(700)
+    assert pc.win.card.size().toTuple() == (360, 424)
+    assert pc.win.pos().toTuple() == (200, 56)
 
 
 @pytest.mark.parametrize("system, tool, bottom", [

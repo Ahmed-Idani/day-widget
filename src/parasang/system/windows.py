@@ -290,6 +290,10 @@ def start(root=HERE, args=()):
             if not os.path.isfile(trial) or not crashed:
                 return code
         if _go_back(root):
+            try:                                # beside what it is about, as on Linux
+                patiently(os.replace, errors, os.path.join(root, "app.failed", "errors.txt"), wait=2)
+            except OSError:
+                pass
             news = f"The new {NAME} did not start, so the old one is back. Nothing is lost."
     subprocess.Popen([sys.executable, _main_in(app), *args], cwd=home, creationflags=ALONE,
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
