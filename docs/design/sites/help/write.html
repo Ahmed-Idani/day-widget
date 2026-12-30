@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'">
+  <title>Write a post</title>
+  <meta name="theme-color" content="#070820">
+  <link rel="icon" href="../art/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../day.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the page</a>
+  <header class="top">
+    <div class="bar">
+      <a class="logo" href="list.html"><img src="../art/logo.svg" width="132" height="24" alt="Parasang: help"></a>
+      <nav class="way" aria-label="Main">
+        <a href="../install/index.html">Install</a>
+        <a href="#">Your account</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="page">
+    <h1>Write a post</h1>
+    <p class="say"><b>This is public.</b> Everybody can read it, with the name <b><bdi>Nomad 4071</bdi></b>. <a href="#">Change</a></p>
+    <form method="post">
+      <fieldset>
+        <legend>What is it?</legend>
+        <label><input type="radio" name="kind" value="question" required checked> Question</label>
+        <label><input type="radio" name="kind" value="idea" required> Idea</label>
+        <label><input type="radio" name="kind" value="bug" required> Bug</label>
+      </fieldset>
+      <label for="title">Title <span class="soft">in one line</span></label>
+      <input type="text" id="title" name="title" minlength="3" maxlength="100" dir="auto" autocomplete="off" required>
+      <label for="body">Your text <span class="soft">up to 4000 characters</span></label>
+      <textarea id="body" name="body" maxlength="4000" dir="auto" required></textarea>
+      <button>Post it</button>
+    </form>
+  </main>
+  <footer class="foot"><p>Posts here are public. <a href="#">Privacy</a></p></footer>
+</body>
+</html>

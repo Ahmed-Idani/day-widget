@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Parasang: a focus timer in the desert</title>
+  <meta name="description" content="Start the timer, and a caravan crosses the desert while you focus. Free and open source.">
+  <meta name="theme-color" content="#150C15">
+  <link rel="icon" href="../art/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../day.css">
+  <script src="day.js"></script>
+</head>
+<!-- data-release marks every sentence and picture that becomes true only with the release of the timer.
+     The list, with what is true today, is in docs/design/sites/index.html. -->
+<body>
+  <a class="skip" href="#install">Skip to the install command</a>
+
+  <header class="hero">
+    <div class="desert" aria-hidden="true"><i class="light"></i><i class="mate"></i><i class="salt"></i><i class="camel"></i><i class="man"></i></div>
+    <div class="moon" aria-hidden="true"></div>
+    <div class="bar">
+      <a class="logo" href="#"><img src="../art/logo.svg" width="132" height="24" alt="Parasang"></a>
+      <nav class="way" aria-label="Main">
+        <a href="#help">Help</a>
+        <a href="https://github.com/Ahmed-Idani/day-widget">GitHub</a>
+      </nav>
+    </div>
+    <h1 data-release>Start the timer, and a caravan crosses the desert while you focus.</h1>
+    <p class="go"><a class="button" href="#install">Install</a></p>
+    <button class="still" type="button" aria-label="Stop the caravan" hidden><span class="icon stop"></span></button>
+  </header>
+
+  <main>
+    <p class="word">A parasang is an old measure of the road: about one hour on foot.</p>
+
+    <section class="steps" id="what" aria-labelledby="what-title">
+      <h2 id="what-title" class="unseen">What it does</h2>
+      <ol>
+        <li>
+          <img data-release src="../art/app-focus.png" width="180" height="212" alt="The timer: 24:13 stands in the sand like a building, a small caravan walks past it, and below are the buttons pause and stop">
+          <div>
+            <h3>Focus</h3>
+            <p data-release>The time stands in the sand. As long as it runs, you are on the road.</p>
+          </div>
+        </li>
+        <li>
+          <img data-release loading="lazy" src="../art/app-break.png" width="180" height="212" alt="A break: 4:38 shines over a pool at night, two people sit at a fire next to their camel and tent">
+          <div>
+            <h3>Rest</h3>
+            <p data-release>Then the caravan stops at the water. You get a break too.</p>
+          </div>
+        </li>
+        <li>
+          <img data-release loading="lazy" src="../art/app-week.png" width="180" height="212" alt="The week: seven towers, one for each day, 3 hours 20 today, and how long each thing took">
+          <div>
+            <h3>Your week</h3>
+            <p data-release>Every day is a tower. The longer you focused, the higher it is.</p>
+          </div>
+        </li>
+        <li>
+          <img data-release loading="lazy" src="../art/app-group.png" width="180" height="212" alt="A group called Exam week with 38 hours together: four travellers, each as far on the road as the hours they focused">
+          <div>
+            <h3>Together</h3>
+            <p data-release>Walk with friends towards one goal. They see your hours, not what you worked on.</p>
+          </div>
+        </li>
+      </ol>
+      <p class="small soft">The names and hours in the pictures are made up.</p>
+    </section>
+
+    <section class="themes" aria-labelledby="themes-title">
+      <h2 id="themes-title">Five themes</h2>
+      <p data-release>The same minute in five worlds. Three are roads of Ibn Battuta, who was on his way for almost thirty years.</p>
+      <ul>
+        <li><img data-release loading="lazy" src="../art/theme-desert.png" width="180" height="128" alt="24:13 as a building in the sand at dusk, with a small caravan in front of it"><h3>Desert</h3><p class="soft">Across the Sahara</p></li>
+        <li><img data-release loading="lazy" src="../art/theme-sea.png" width="180" height="128" alt="24:13 stands on a giant ship, and a small boat with one sail follows it"><h3>Sea</h3><p class="soft">From Jidda to China</p></li>
+        <li><img data-release loading="lazy" src="../art/theme-forest.png" width="180" height="128" alt="24:13 built of giant trees, and three travellers with a lamp below"><h3>Forest</h3><p class="soft">From Lebanon to Sylhet</p></li>
+        <li><img data-release loading="lazy" src="../art/theme-wonders.png" width="180" height="128" alt="24:13 painted in gold on a blue page, over a small picture of a camel and a traveller"><h3>Book of wonders</h3><p class="soft">Tales that people told</p></li>
+        <li><img data-release loading="lazy" src="../art/theme-rain.png" width="180" height="128" alt="24:13 as lit windows of towers in the rain, a man at his desk and a cat at the window"><h3>Night Rain</h3><p class="soft">One lamp, one cat</p></li>
+      </ul>
+    </section>
+
+    <section class="part" id="install" aria-labelledby="install-title">
+      <h2 id="install-title">Install</h2>
+      <p>On <b>Linux</b>, open a terminal, paste this and press Enter:</p>
+      <div class="command">
+        <pre><code id="cmd-install">curl -fsSL https://raw.githubusercontent.com/<wbr>Ahmed-Idani/<wbr>day-widget/<wbr>main/install.sh | bash</code></pre>
+        <button type="button" data-copy="cmd-install" hidden>Copy</button>
+      </div>
+      <p class="small soft">For Ubuntu 22.04 and 24.04, and other GNOME desktops. It may ask for your password once. You can <a href="https://github.com/Ahmed-Idani/day-widget/blob/main/install.sh">read the script</a> first.</p>
+      <p id="windows"><b>Windows:</b> not yet. <a href="https://github.com/Ahmed-Idani/day-widget/issues/2">Follow it on GitHub</a>.</p>
+      <p id="mac"><b>Mac:</b> not yet. <a href="https://github.com/Ahmed-Idani/day-widget/issues/3">Follow it on GitHub</a>.</p>
+      <details>
+        <summary>Remove Parasang</summary>
+        <div class="command">
+          <pre><code id="cmd-uninstall">curl -fsSL https://raw.githubusercontent.com/<wbr>Ahmed-Idani/<wbr>day-widget/<wbr>main/install.sh | bash -s -- --uninstall</code></pre>
+          <button type="button" data-copy="cmd-uninstall" hidden>Copy</button>
+        </div>
+        <p class="small soft">What you saved stays on your computer. Write <code>--purge</code> instead of <code>--uninstall</code> to delete that too.</p>
+      </details>
+    </section>
+
+    <section class="part" aria-labelledby="privacy-title">
+      <h2 id="privacy-title">Private</h2>
+      <ul class="three">
+        <li>No account needed. What you do stays on your computer, unless you join a group or turn on sync.</li>
+        <li>Your group sees a name you choose, and your hours. Parasang keeps no email and no real name.</li>
+        <li>No ads and no tracking, in Parasang and on this page.</li>
+      </ul>
+    </section>
+
+    <section class="part" id="help" aria-labelledby="help-title">
+      <h2 id="help-title">Questions?</h2>
+      <p><a class="button quiet" data-release href="https://day-api.ahmedbuilds.dev/help">Go to the help page</a></p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>Parasang is free and open source, under the <a href="https://github.com/Ahmed-Idani/day-widget/blob/main/LICENSE">MIT license</a>.</p>
+  </footer>
+</body>
+</html>

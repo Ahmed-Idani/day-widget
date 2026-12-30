@@ -1,0 +1,16 @@
+/* Only for the overview (index.html): the pages side by side */
+.all { max-width: 1840px; margin: 0 auto; padding: 32px 20px 80px; }
+.all h1 { margin-bottom: 8px; }
+.all h2 { margin: 72px 0 6px; }
+.all h3 { margin: 40px 0 6px; }
+.all > p, .all > ul { max-width: 46em; }
+.all li { padding-top: 4px; padding-bottom: 4px; background-position: 0 13px; }
+.shots { display: flex; flex-wrap: wrap; gap: 28px 20px; align-items: flex-start; margin-top: 20px; }
+.shots a { display: block; overflow: hidden; max-height: 760px; border: 1px solid var(--line); }
+.shots img { image-rendering: auto; height: auto; }
+.shots .desk1 img { width: 640px; max-width: 100%; }
+.shots .hand img { width: 300px; }
+.shots figure { min-width: 0; }
+.shots figcaption { margin-top: 6px; color: var(--soft); font-size: 15px; }
+.all table { max-width: 1200px; }
+.all td:first-child { width: 56%; }
