@@ -8,6 +8,7 @@
 # START is what was there before: none, 0.2.0, 0.3.0, 0.4.0, 0.4.1 or preview (0.4.1
 # with "Day (new)"). All of them without one. PySide6 comes from PyPI, unless
 # /libs holds a copy of the libs/ folder from an earlier run.
+# shellcheck disable=SC2329  # check() calls the functions
 set -euo pipefail
 
 RELEASES=/releases
@@ -85,7 +86,7 @@ running() { pgrep -f "^[^ ]*python[^ ]* $D/app/" || true; }
 window() {
   for _ in $(seq 80); do
     if [[ "$(version)" == "$1" && "$(running | wc -l)" -eq 1 ]] \
-        && xwininfo -root -tree 2>/dev/null | grep -Eq ' [2-9][0-9]{2}x[1-9][0-9]{2,3}\+'; then return 0; fi
+        && grep -Eq ' [2-9][0-9]{2}x[1-9][0-9]{2,3}\+' <<< "$(xwininfo -root -tree 2>&1)"; then return 0; fi
     sleep 0.25
   done
   echo "version $(version), running: $(running), windows:"; xwininfo -root -tree
@@ -136,7 +137,7 @@ assert wanted <= titles, f"{len(wanted - titles)} tasks are gone"
 assert open(os.path.join(folder, "data-before-cleanup.json")).read() == "my own copy"
 if wanted_time != "tasks":
     from day.timelog import TimeLog
-    names = {e["title"] for e in TimeLog(os.path.join(folder, "time.json")).entries}
+    names = {e.title for e in TimeLog(os.path.join(folder, "time.json")).entries}
     want = {f"Work {d}" for d in range(1, 40)} if "old" in wanted_time else set()
     want |= {"Written by the new one"} if "new" in wanted_time else set()
     assert want <= names, want - names
@@ -149,13 +150,14 @@ write_with_the_new_one() {      # it counts time and saves, as somebody would us
 import datetime, os, sys
 sys.path.insert(0, os.getcwd())
 from day_core import Store
-from day.timelog import TimeLog
+from day.timelog import Entry, TimeLog, new_id
 from day.focus import Focus
 folder = sys.argv[1]
 store, log = Store(os.path.join(folder, "data.json")), TimeLog(os.path.join(folder, "time.json"))
 store.tasks                             # the day starts: tasks move on
 start = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=30)
-assert log.add("Written by the new one", start, 1500)
+log._insert(Entry(new_id(), "Written by the new one", None, start, 1500))
+log.save()
 store.set("size", "s")
 store.save()
 assert Focus(store, log).start("Still running", 25)
@@ -169,7 +171,7 @@ install_old() {
   DAY_WIDGET_LOCAL=1 bash "/tmp/old/day-widget-v$1/install.sh" --no-start
 }
 
-seed() { if [[ -d /libs ]]; then mkdir -p "$D"; cp -r /libs "$D/libs"; fi; }
+seed() { if [[ -d /libs ]]; then mkdir -p "$D"; cp -R /libs "$D/libs"; fi; }
 
 from() {
   local start="$1" old="$1" entry

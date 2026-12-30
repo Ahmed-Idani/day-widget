@@ -619,7 +619,7 @@ def test_missing_system_libraries_are_installed_once_and_asked_for_once(home, tm
     home.tool("ldd", 'test -e "$HOME/packages" || echo "	libxcb-cursor.so.0 => not found"')
     home.tool("sudo", 'exit 1')
     out = piped(home)
-    assert out.returncode == 1 and "Nothing was changed" in out.stdout and home.version() == "0.4.1"
+    assert out.returncode == 1 and "Nothing was changed" in out.stderr and home.version() == "0.4.1"
     home.tool("sudo", 'case "$*" in *install*|*-S*) touch "$HOME/packages";; esac')
     out = piped(home)
     assert out.returncode == 0, out.stdout + out.stderr

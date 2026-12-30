@@ -440,7 +440,7 @@ def install(source, say, progress, from_app=False, launch=True):
             libraries = get_libraries(root, source, progress)
             missing = missing_packages(libraries)
             if missing:
-                raise Stop(f"System libraries are missing: {' '.join(missing)}. {UNCHANGED}", 3)
+                raise Stop(f"System libraries are missing: {' '.join(missing)}", 3)
             say("Trying the new version on a copy of your data")
             copy_release(source, new)
             try_it(new, libraries)
@@ -500,6 +500,7 @@ def main(args):
     except Stop as stop:
         print(bullet + str(stop), flush=True)
         if from_app and stop.code == 3:
-            print(f"This version needs more system packages. Install it once in a terminal: {updates.COMMAND}")
+            print("The new version needs system packages, so nothing was changed. "
+                  f"Install it once in a terminal: {updates.COMMAND}")
         return stop.code
     return 0
