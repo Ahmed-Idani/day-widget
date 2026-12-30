@@ -3,9 +3,11 @@ import pathlib
 import subprocess
 
 import pytest
-from starlette.testclient import TestClient
 
-from server.site import create_app
+pytest.importorskip("starlette", reason="the server's own packages (server/requirements.txt)")
+from starlette.testclient import TestClient  # noqa: E402
+
+from server.site import create_app  # noqa: E402
 
 ROOT = pathlib.Path(__file__).parent.parent.parent
 
