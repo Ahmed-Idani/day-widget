@@ -72,21 +72,23 @@ class Layout:
     """Where things are, in art pixels. A theme says in rooms() how much it needs under the
     digits, and works out the rest in more()."""
 
+    first = 6                           # the highest row for the name
     head = 0                            # what stands above the digits: masts, tree tops
+    side, name_room = 10, 16            # cells that the time and the name leave free
     under_name = 69                     # from the top of the name to the digits, if there is room
 
     def __init__(self, w, h, s, m):
         self.w, self.h, self.s = w, h, s
         foot = round(h * 0.24) if m.foot is None else round(m.foot / s)
         self.road = max(1, h - min(foot, h * 2 // 3))   # where the travellers walk
-        self.name, self.name_k = fit_text(m.name, w - 16, 2)
+        self.name, self.name_k = fit_text(m.name, w - self.name_room, 2)
         self.name_h = 7 * self.name_k if self.name else 0
         time = m.time if m.state != "done" else "00:00"
-        top = 6 + self.name_h + 8 + self.head
-        want = digits.fit(time, w - 10, max(5, h * 3 // 10))
+        top = self.first + self.name_h + 8 + self.head
+        want = self.want = digits.fit(time, w - self.side, max(5, h * 3 // 10))
         for self.room, self.people, named in self.rooms(m):
             if not self.people:                 # the digits may have that room
-                want = digits.fit(time, w - 10, h)
+                want = digits.fit(time, w - self.side, h)
             above = top if named else 1 + 3 * (self.room > 0)
             k = min(want, (self.road - self.room - above) // 5)
             if k >= want * 0.75:
@@ -98,7 +100,7 @@ class Layout:
         self.top = self.bottom - 5 * self.k
         self.wide = digits.width(m.time, self.k) if m.state != "done" else 0
         self.x = max(0, (w - self.wide - digits.gap(self.k)) // 2 + (1 if self.k > 5 else 0))
-        self.name_y = max(6, min(self.top - self.under_name, h // 3)) if self.name else 0
+        self.name_y = max(self.first, min(self.top - self.under_name, h // 3)) if self.name else 0
         if self.name and self.top - self.head - 8 - self.name_h < self.name_y:
             self.name_y = max(1, self.top - self.head - 8 - self.name_h)
         self.more(m)
