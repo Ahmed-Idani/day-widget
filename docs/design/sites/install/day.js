@@ -13,7 +13,7 @@
     copying();
   });
 
-  // ── the caravan: five steps in a second, one art pixel each, only while somebody can see it ──
+  // ── the caravan: five steps in a second, one art pixel each, only while somebody is there ──
   var ROAD = "DDDCCCCCCCCBBBBBBBBBBBBBBBBCCCCCDDDDDEEEEEEFFFFFFGGGGGGGHHHHHGGGGGGFFFFFFFFFEEEEEEEEEEFFFFFFGGGGGGGHHHHHHHHIIIIIIIHHHHHHHGGGGGGFFFFFFEEEEEEDDDDDDDCCCCCCCBBBBBBBBBBBAAAAAAAABBBBCCCCCDDDDEEEEFFFFFGGGGGGHHHHHHHHGGGGGGFFFFFFEEEEEEEDDDDDDDCCCCCCCCCCCCCCCCCCCCDDDDDEEEEEFFFFFFGGGGGGHHHHHHHHHHHHGGGGGGGGFFFFFFFFEEEEEEEEDDDDDDDDDDDCCCCCCCCCCCCCCCCCCCDDDDDDDEEEEEEEEFFFFFFFFGGGGGGFFFFEEEEDDDDCCCCCBBBBBBBBAAAABBBCCCCDDDDEEEEFFFFGGGGGHHHHHHIIIIIIIJJJIIIIIIIIIIIIIIIIIHHHHHHHHHHHHHHGGGGGGGGGGGGGGFFFFFFFFFFFFFFFFFFFFFFFFEEEEEEFFFFFFFFFFFGGGGGGGGGGGGHHHHHHHHHHHHHHIIIIIIIIIIIIIIIIIIHHHHHHHHHHHHGGGGGGGGGGGGFFFFFFFFFFFFFEEEEEEEEEEEEEEEEEEEEEEEEEEEEFFFFF";
   var TOP = 286;                                                       // where "A" is in the picture
 
@@ -25,7 +25,7 @@
     });
     var light = desert.querySelector(".light");
     var calm = matchMedia("(prefers-reduced-motion: reduce)");
-    var gone = 0, step = 0, timer = 0, seen = true, wanted = !calm.matches;
+    var gone = 0, step = 0, timer = 0, seen = true, wanted = !calm.matches, moved = Date.now();
 
     function ground(x) {
       return TOP + ROAD.charCodeAt(Math.max(0, Math.min(ROAD.length - 1, x))) - 65;
@@ -37,6 +37,7 @@
     }
     function walk() {
       var half = Math.ceil(hero.clientWidth / 2 / parseFloat(getComputedStyle(hero).getPropertyValue("--s")));
+      if (Date.now() - moved > 60000) return set();                     // nobody there: rest
       step++;
       gone++;
       if (280 + gone > 320 + half + 6) gone = 320 - half - 368 - 12;    // out on the right, back in on the left
@@ -48,12 +49,15 @@
       put(light, lamp - 26, ground(lamp) - 39, step % 7 === 0 ? 2 : 0);
     }
     function set() {
-      var go = wanted && seen && !document.hidden;
+      var go = wanted && seen && !document.hidden && Date.now() - moved < 60000;
       if (go && !timer) timer = setInterval(walk, 200);
       if (!go && timer) timer = clearInterval(timer) || 0;
       button.setAttribute("aria-label", wanted ? "Stop the caravan" : "Let the caravan walk");
       button.firstElementChild.className = "icon " + (wanted ? "stop" : "walk");
     }
+    ["pointermove", "scroll", "keydown", "touchstart"].forEach(function (what) {
+      addEventListener(what, function () { moved = Date.now(); if (!timer) set(); }, { passive: true });
+    });
     button.hidden = false;
     button.addEventListener("click", function () { wanted = !wanted; set(); });
     calm.addEventListener("change", function () { wanted = !calm.matches; set(); });

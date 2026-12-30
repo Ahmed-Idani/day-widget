@@ -145,7 +145,7 @@ summary:hover { text-decoration: underline; text-decoration-color: var(--amber);
 .way a { padding: 8px 0; color: var(--text); text-decoration: none; }
 .way a:hover, .way [aria-current] { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; text-decoration-color: var(--amber); }
 .page { max-width: calc(var(--wide) + 32px); margin: 0 auto; padding: 28px 16px 72px; }
-.foot { max-width: 1240px; margin: 0 auto; padding: 24px 16px 40px; color: var(--soft); font-size: 15px; }
+.foot { width: min(1240px, 100% - 32px); margin: 0 auto; padding: 24px 0 40px; color: var(--soft); font-size: 15px; }
 .foot a { color: inherit; }
 .foot a:hover { color: var(--text); }
 .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
@@ -187,7 +187,7 @@ summary:hover { text-decoration: underline; text-decoration-color: var(--amber);
 
 .steps { max-width: 1000px; margin: 0 auto; padding: 56px 0 24px; overflow: hidden; }
 .steps li > div, .steps > p { padding: 0 16px; }
-.steps > p { max-width: none; font-size: 15px; text-align: center; }
+.steps > p.small { max-width: none; font-size: 15px; text-align: center; }
 .steps li { display: grid; gap: 18px; justify-items: center; text-align: center; margin-bottom: 72px; }
 .steps img { width: calc(180 * var(--s)); height: calc(212 * var(--s)); clip-path: var(--cut); max-width: none; }
 .steps p { max-width: 19em; font-size: 19px; }

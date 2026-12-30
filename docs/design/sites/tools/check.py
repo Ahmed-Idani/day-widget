@@ -26,7 +26,8 @@ TEXTS = """() => { const out = [], w = document.createTreeWalker(document.body, 
   while (n = w.nextNode()) { if (!n.data.trim()) continue; const e = n.parentElement, s = getComputedStyle(e);
     if (s.visibility === 'hidden' || e.closest('.unseen,.skip,[hidden],option')) continue;
     const r = document.createRange(); r.selectNodeContents(n);
-    for (const b of r.getClientRects()) if (b.width > 2 && b.height > 2)
+    const box = e.closest('.scroll'), end = box ? box.getBoundingClientRect().bottom : 1e9;
+    for (const b of r.getClientRects()) if (b.width > 2 && b.height > 2 && b.bottom < end)
       out.push([n.data.trim().slice(0, 40), s.color, b.x + scrollX, b.y + scrollY, b.width, b.height, parseFloat(s.fontSize)]) }
   return out }"""
 
@@ -104,15 +105,14 @@ def main():
                     keep = SHOTS if size[0] < 1900 else os.environ.get("DAY_WIDE", SHOTS)
                     name = keep + where.replace("/", "-").replace(".html", "") + f"-{size[0]}"
                     im = Image.open(io.BytesIO(g.screenshot(full_page=True))).convert("RGB")
-                    im.quantize(200, dither=Image.Dither.NONE).save(name + ".png", optimize=True)
+                    im.save(name + ".webp", lossless=True, method=6)
                     if "install" in where:
-                        im.crop((0, 0, *size)).quantize(200, dither=Image.Dither.NONE).save(
-                            SHOTS + f"install-index-{size[0]}-first.png", optimize=True)
+                        im.crop((0, 0, *size)).save(SHOTS + f"install-index-{size[0]}-first.webp", lossless=True, method=6)
                     g.context.close()
             for sky in ("night", "dawn", "day"):
                 g = tab((1280, 720), "install/index.html#" + sky, reduced_motion="reduce")
-                Image.open(io.BytesIO(g.screenshot())).convert("RGB").quantize(
-                    200, dither=Image.Dither.NONE).save(SHOTS + f"install-sky-{sky}.png", optimize=True)
+                Image.open(io.BytesIO(g.screenshot())).convert("RGB").save(
+                    SHOTS + f"install-sky-{sky}.webp", lossless=True, method=6)
                 g.context.close()
 
         print("contrast: worst pixel, worst without stars, text")

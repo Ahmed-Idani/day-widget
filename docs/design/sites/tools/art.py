@@ -5,7 +5,6 @@
 It borrows the drawing helpers and the scenes of the mockups (d.py, a.py, eng.py), and needs
 numpy and pillow. One picture pixel is one art pixel; the pages make them bigger.
 """
-import math
 import os
 import random
 import sys
@@ -15,7 +14,7 @@ import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
 import d as D  # noqa: E402
-from eng import (C, DUNE, SANDLIGHT, SKY, blur, dunes, giant_w, h, mix, moon, ridge, ripples,  # noqa: E402
+from eng import (C, DUNE, SANDLIGHT, blur, dunes, giant_w, h, mix, moon, ridge, ripples,  # noqa: E402
                  stars)
 
 ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../art/")
@@ -168,7 +167,8 @@ def ground():
 def night(hh, hz, seed, w=W):
     c = C(w, hh)
     c.grad(["070820", "0E1034", "1A1A4C", "2C2868"], 0, hz + 4)
-    stars(c, hz, w * hz // 230, seed, .6)
+    menu = (c.xx > 300) & (c.xx < 540) & (c.yy > 4) & (c.yy < 36)       # no star behind the words there
+    stars(c, hz, w * hz // 230, seed, .6, clip=1 - menu)
     L = DUNE["night"]
     dunes(c, seed + 1, hz + 3, 9, 62, mix(h(L[0][0]), h("3A2F70"), .35), mix(h(L[0][1]), h("26235E"), .35))
     return c
