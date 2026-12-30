@@ -65,7 +65,7 @@ button.danger{background:var(--red)}
 .search{display:flex;gap:.6rem;align-items:center}.search button{margin:0}
 .say{border:2px solid var(--link);padding:.7rem 1rem;margin:1rem 0}.wrong{border-color:var(--red)}
 table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:.35rem .6rem .35rem 0;border-bottom:2px solid var(--line);
-vertical-align:top;overflow-wrap:anywhere}
+vertical-align:baseline}td:last-child{overflow-wrap:anywhere}
 @media(max-width:30rem){header strong{flex-basis:100%}}
 """
 _SHA = base64.b64encode(hashlib.sha256(STYLE.encode()).digest()).decode()
@@ -103,7 +103,8 @@ def frame(title, body, links=(), home="/help", name="Day: help", foot=Html("")):
 <a class="skip" href="#main">Skip to the page</a>
 <header><strong><a href="{home}">{name}</a></strong>{links}</header>
 <main id="main">{body}</main>
-<footer>{foot}</footer></body></html>""", title=title, style=Html(STYLE), home=home, name=name, body=body, foot=foot,
+{foot}</body></html>""", title=title, style=Html(STYLE), home=home, name=name, body=body,
+               foot=put("<footer>{foot}</footer>", foot=foot) if foot else Html(""),
                links=join(put('<a href="{to}">{text}</a>', to=to, text=text) for to, text in links))
 
 

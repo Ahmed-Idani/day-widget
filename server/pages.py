@@ -18,7 +18,7 @@ groups where friends see who did how much this week.</p>
 
 PRIVACY = _PAGE.replace("{title}", "Day Widget: privacy").replace("{body}", """
 <h1>Privacy</h1>
-<p>Last changed on 29 December 2026.</p>
+<p>Last changed on 30 December 2026.</p>
 <p>Day works without an account, and then this server gets nothing from you. This page is about what
 happens when you sign in.</p>
 <h2>What is kept</h2>
