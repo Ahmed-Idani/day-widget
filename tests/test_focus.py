@@ -74,6 +74,21 @@ def pc(tmp_path):
 
 # ── the plain way ──
 
+def test_the_clock_says_when_it_changes(tmp_path):
+    pc = Computer(tmp_path)
+    assert pc.focus.until_change() is None
+    pc.focus.start("read", 25)
+    pc.pass_(10.25, step=0.25)
+    assert pc.focus.until_change() == pytest.approx(0.75) and pc.view.clock == "24:50"
+    pc.pass_(0.8)
+    assert pc.view.clock == "24:49"
+    pc.focus.pause()
+    assert pc.focus.until_change() is None
+    pc.focus.take_break()
+    pc.pass_(1.5, step=0.5)
+    assert pc.focus.until_change() == pytest.approx(0.5)
+
+
 @pytest.mark.parametrize("minutes, rest", [(25, 5), (50, 10), (90, 20), (12, 2), (1, 1), (600, 30)])
 def test_a_countdown_then_a_break_then_ready(pc, minutes, rest):
     assert pc.focus.start("thesis", minutes)
@@ -216,7 +231,7 @@ def test_forty_minutes_asleep_or_closed(tmp_path, dies, keep, mono_sleeps):
         pc.sleep(40 * MIN)
         pc.focus.tick(0)
     assert pc.view.state == "away" and pc.view.worked == 600
-    assert pc.view.away == "You were away 40m. Keep it or remove it?"
+    assert pc.view.away == "You were away 40 min. Keep it or remove it?"
     pc.pass_(2 * MIN)                                       # the question waits, nothing runs
     assert pc.view.worked == 600
     pc.restart(10)                                          # and is still there after a restart
@@ -242,7 +257,7 @@ def test_a_countdown_that_ended_while_the_computer_slept(pc, keep):
     pc.pass_(10 * MIN)
     pc.sleep(2 * HOUR)
     pc.focus.tick()
-    assert pc.view.away == "You were away 15m. Keep it or remove it?"       # more it can't count
+    assert pc.view.away == "You were away 15 min. Keep it or remove it?"       # more it can't count
     if keep:
         pc.focus.keep_away()
         assert pc.focus.tick() == "done" and pc.view.state == "ready"       # the break is long over
@@ -306,7 +321,7 @@ def test_away_from_a_computer_that_stays_on(pc, keep):
     pc.pass_(40 * MIN, away=True)
     assert pc.view.state == "run" and not pc.view.away       # nobody there to ask
     pc.pass_(5 * MIN, step=1)
-    assert pc.view.away == "You were away 40m. Keep it or remove it?"
+    assert pc.view.away == "You were away 40 min. Keep it or remove it?"
     if keep is not None:
         assert (pc.focus.keep_away if keep else pc.focus.remove_away)()
         assert not pc.view.away
@@ -337,7 +352,7 @@ def test_removed_time_does_not_come_back_with_the_next_question(pc):
     pc.focus.remove_away()
     pc.sleep(40 * MIN)
     pc.focus.tick()
-    assert pc.view.away == "You were away 40m. Keep it or remove it?"
+    assert pc.view.away == "You were away 40 min. Keep it or remove it?"
     pc.focus.keep_away()
     pc.focus.stop()
     assert pc.times() == [("read", 0, 10), ("read", 30, 40)]
@@ -354,7 +369,7 @@ def test_the_countdown_ends_while_nobody_is_there(pc):
     pc.focus.start("thesis", 25)
     pc.pass_(10 * MIN)
     assert pc.pass_(40 * MIN, away=True) == ["done", "rested"]
-    assert pc.view.away == "You were away 15m. Keep it or remove it?"
+    assert pc.view.away == "You were away 15 min. Keep it or remove it?"
     pc.restart(HOUR)
     pc.focus.remove_away()
     assert pc.times() == [("thesis", 0, 10)] and pc.view.state == "ready"
@@ -366,7 +381,7 @@ def test_two_times_away_are_one_question(pc):
         pc.pass_(10 * MIN, step=1)
         pc.pass_(20 * MIN, away=True)
     pc.pass_(1)
-    assert pc.view.away == "You were away 40m. Keep it or remove it?"
+    assert pc.view.away == "You were away 40 min. Keep it or remove it?"
     pc.focus.remove_away()
     pc.focus.stop()
     assert [m for _t, _a, m in pc.times()] == [10, 10]
@@ -378,7 +393,7 @@ def test_away_and_then_asleep_is_one_question(pc):
     pc.pass_(15 * MIN, away=True)
     pc.sleep(25 * MIN)
     pc.focus.tick(0)
-    assert pc.view.away == "You were away 40m. Keep it or remove it?"
+    assert pc.view.away == "You were away 40 min. Keep it or remove it?"
     pc.focus.remove_away()
     pc.focus.stop()
     assert pc.times() == [("read", 0, 10)]

@@ -8,10 +8,12 @@ The file format is a single JSON document:
                                "done": false, "from": "2026-12-15", "moved": false}]},
       "pos": [x, y],
       "settings": {"theme": "desert", "tz": "", "anim": true, "size": "m", "pixel": 3,
-                   "updates": true, "tray": true},
+                   "updates": true, "tray": true, "away": true, "sounds": false,
+                   "mini": false, "minutes": 25},
       "last_update_check": "2026-12-19T09:00:00+00:00",
       "goals": [["2026-12-29", 120, 90]],
       "rare": 1,
+      "seen": {"goal": "2026-12-29", "place": 3, "tasks": true},
       "gone": ["a1b2c3d4"]
     }
 
@@ -26,6 +28,10 @@ goal from then on, the lowest one of that day]. The days before keep the goal th
 had, so a new goal never takes a reached one away. Read it with goal_on().
 rare:  how often the rare event of the story was shown (see day/progress.py).
 tray: the icon in the top bar or the taskbar (optional; only the Qt UI has one).
+away, sounds, mini, minutes: Qt only. Ask about time nobody was there, make sounds, the
+small window, and how long the next session is (0 counts up).
+seen:  what the Qt UI has shown and does not show again: the last day whose goal was
+celebrated, the last place whose line was shown, and that tasks are gone from it.
 gone:  ids of deleted tasks that the other computers don't know about yet. Only
 there once sync was turned on. A task that is missing without being in this
 list was lost, not deleted, and day/sync.py brings it back.
@@ -42,7 +48,9 @@ import uuid
 
 # Settings: few, with sensible defaults. "" time zone = follow the system.
 DEFAULT_SETTINGS = {"theme": "desert", "tz": "", "anim": True, "size": "m", "pixel": 3,
-                    "updates": True, "tray": True}
+                    "updates": True, "tray": True, "away": True, "sounds": False,
+                    "mini": False, "minutes": 25}
+MAX_MINUTES = 600        # of one focus session
 SIZES = ("s", "m", "l")
 PIXELS = (2, 3, 4)
 TIMEZONES = (
@@ -78,10 +86,12 @@ def clean_settings(raw):
         out["size"] = raw["size"]
     if raw.get("pixel") in PIXELS and not isinstance(raw.get("pixel"), bool):
         out["pixel"] = raw["pixel"]
-    if isinstance(raw.get("updates"), bool):
-        out["updates"] = raw["updates"]
-    if isinstance(raw.get("tray"), bool):
-        out["tray"] = raw["tray"]
+    for key in ("updates", "tray", "away", "sounds", "mini"):
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    minutes = raw.get("minutes")
+    if isinstance(minutes, int) and not isinstance(minutes, bool) and 0 <= minutes <= MAX_MINUTES:
+        out["minutes"] = minutes
     return out
 
 
@@ -104,7 +114,8 @@ MAX_GONE = 10_000
 DEFAULT_GOAL = 120       # minutes of focus a day
 MAX_GOAL = 24 * 60
 MAX_GOALS = 5000         # changes of the goal that are remembered
-TOP_FIELDS = ("days", "pos", "settings", "theme", "last_update_check", "goals", "rare", "gone")
+TOP_FIELDS = ("days", "pos", "settings", "theme", "last_update_check", "goals", "rare", "seen",
+              "gone")
 TASK_FIELDS = ("id", "title", "prio", "done", "from", "was", "moved")
 
 
@@ -188,6 +199,18 @@ def _clean_goals(raw):
             day = dt.date.fromisoformat(g[0]).isoformat()
             good[day] = [day, g[1], min(g[1], g[2])]
     return [good[day] for day in sorted(good)][-MAX_GOALS:]
+
+
+def _clean_seen(raw):
+    """What makes sense of "seen"; a newer Day's own notes stay."""
+    out = dict(raw) if isinstance(raw, dict) else {}
+    if not (isinstance(out.get("goal"), str) and _valid_day(out["goal"])):
+        out.pop("goal", None)
+    if not _minutes(out.get("place")):          # a number from 1 on
+        out.pop("place", None)
+    if out.get("tasks") is not True:
+        out.pop("tasks", None)
+    return out
 
 
 def _valid_pos(pos):
@@ -277,6 +300,9 @@ class Store:
             self.data["goals"] = goals
         if isinstance(rare, int) and not isinstance(rare, bool) and rare > 0:
             self.data["rare"] = rare
+        seen_before = _clean_seen(raw.get("seen"))
+        if seen_before:
+            self.data["seen"] = seen_before
         if isinstance(raw.get("gone"), list):
             self.data["gone"] = [i for i in raw["gone"] if isinstance(i, str)
                                  and 0 < len(i) <= 64][-MAX_GONE:]
@@ -352,6 +378,16 @@ class Store:
         """The rare event of the story was shown `times` times by now."""
         if times > self.data.get("rare", 0):
             self.data["rare"] = times
+            self.save()
+
+    # ── what was shown once ──
+    def seen(self, what):
+        """What note_seen() wrote down about it, or None."""
+        return self.data.get("seen", {}).get(what)
+
+    def note_seen(self, what, value=True):
+        if self.seen(what) != value:
+            self.data["seen"] = {**self.data.get("seen", {}), what: value}
             self.save()
 
     # ── window position ──

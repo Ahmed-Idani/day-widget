@@ -35,9 +35,9 @@ from dataclasses import dataclass, field
 
 from day.timelog import MAX_ENTRY, MAX_GAP, clean_title, duration, read_moment, whole
 from day.tracking import tz_of
+from day_core import MAX_MINUTES
 
 LENGTHS = (25, 50, 90)             # minutes, one click each
-MAX_MINUTES = 600                  # of an own length
 RESTS = {25: 5, 50: 10, 90: 20}    # the break after each
 NO_NAME = "Focus"                  # what a session is called until it gets a name
 AWAY_AFTER = 10 * 60               # seconds without a touch that are worth a question
@@ -91,6 +91,10 @@ def digits(secs):
     secs = max(0, int(secs))
     hours, minutes = secs // 3600, secs // 60 % 60
     return f"{hours}:{minutes:02d}:{secs % 60:02d}" if hours else f"{minutes}:{secs % 60:02d}"
+
+
+def _minutes(secs):
+    return f"{int(secs) // 60} min" if 60 <= secs < 3600 else duration(secs)
 
 
 class Focus:
@@ -362,8 +366,17 @@ class Focus:
         away = sum((a.end - a.start).total_seconds() for a in s.away if a.end)
         return FocusView(s.state, s.title, s.target // 60, worked, left,
                          digits(left if whole else past), min(1.0, past / whole) if whole else 0.0,
-                         f"You were away {duration(away)}. Keep it or remove it?" if away else "",
+                         f"You were away {_minutes(away)}. Keep it or remove it?" if away else "",
                          self.problem)
+
+    def until_change(self):
+        """Seconds until view().clock shows something else, or None while it stands still."""
+        s = self._s
+        if s and s.state == RUN:
+            return self.log.to_next_second()
+        if s and s.state == BREAK:
+            return 1 - (self.log.now() - s.since).total_seconds() % 1
+        return None
 
     def usual(self, most=4):
         """The names used most in the last days, for one click each: [str], the best first."""

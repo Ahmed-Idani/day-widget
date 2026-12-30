@@ -382,6 +382,10 @@ class TimeLog:
             return 0
         return int(self.running["secs"] + min(MAX_GAP, max(0.0, self._mono() - self._last)))
 
+    def to_next_second(self):
+        """Seconds until running_secs() is one more, while something runs."""
+        return 1 - (self.running["secs"] + self._mono() - self._last) % 1
+
     # ── reading ──
     def everything(self):
         """Every entry, the running one included."""

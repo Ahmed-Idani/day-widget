@@ -670,9 +670,15 @@ def test_old_top_level_theme_is_migrated(path):
 
 def test_clean_settings_keeps_valid_values():
     assert clean_settings({"theme": "desert", "size": "s", "anim": False, "pixel": 2,
-                           "tz": "Europe/Paris", "updates": False, "tray": False}) == {
+                           "tz": "Europe/Paris", "updates": False, "tray": False, "away": False,
+                           "sounds": True, "mini": True, "minutes": 0}) == {
         "theme": "desert", "size": "s", "anim": False, "pixel": 2, "tz": "Europe/Paris",
-        "updates": False, "tray": False}
+        "updates": False, "tray": False, "away": False, "sounds": True, "mini": True, "minutes": 0}
+
+
+@pytest.mark.parametrize("minutes", [-1, 601, True, "25", 2.5, None])
+def test_an_odd_length_is_25_minutes(minutes):
+    assert clean_settings({"minutes": minutes})["minutes"] == 25
 
 
 def test_the_icon_in_the_bar_is_on_in_old_and_odd_files(path):
@@ -985,3 +991,19 @@ def test_fields_of_a_newer_day_stay(path, clock):
         raw = json.load(f)
     assert raw["camels"] == [1, 2] and raw["settings"]["sound"] == "oud" and raw["settings"]["size"] == "l"
     assert raw["days"][clock().isoformat()][0]["colour"] == {"r": 1}
+
+
+def test_what_was_shown_once_is_remembered(path, clock):
+    s = Store(path, clock=clock)
+    assert s.seen("goal") is None
+    s.note_seen("goal", "2026-12-29")
+    s.note_seen("place", 3)
+    s.note_seen("tasks")
+    s = Store(path, clock=clock)
+    assert (s.seen("goal"), s.seen("place"), s.seen("tasks")) == ("2026-12-29", 3, True)
+
+
+@pytest.mark.parametrize("seen", [5, [], {"goal": 5, "place": "3", "tasks": 1}, {"goal": "soon", "place": 0}])
+def test_odd_notes_are_forgotten(path, clock, seen):
+    write(path, {"days": {}, "seen": seen})
+    assert "seen" not in Store(path, clock=clock).data
