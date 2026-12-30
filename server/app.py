@@ -256,8 +256,7 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
         return JSONResponse({"detail": "That can't be stored."}, 422)
 
     def con():
-        with pool.connection() as c:
-            yield c
+        return db.Con(pool)
 
     def ip(request: Request):
         return network(request.client.host) if request.client else "?"
@@ -268,9 +267,8 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
 
     def who_is(request):
         """The id of who sends this, or None. Before the body is read."""
-        with pool.connection() as c:
-            row = c.execute("SELECT user_id FROM sessions WHERE token = %s AND used >= %s", (
-                bearer(request.headers.get("authorization", "")), now() - SESSION_DAYS * 86400)).fetchone()
+        row = con().execute("SELECT user_id FROM sessions WHERE token = %s AND used >= %s", (
+            bearer(request.headers.get("authorization", "")), now() - SESSION_DAYS * 86400)).fetchone()
         return row and row["user_id"]
 
     def me(request: Request, authorization: str = Header(""), c=Depends(con)):
@@ -619,8 +617,8 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
                 raise HTTPException(422, "Only the last week can change.")
             rows.append((user["id"], day, min(t.minutes, MAX_DAY_MINUTES), t.tasks))
         with acting(c, user):
-            c.cursor().executemany("INSERT INTO totals VALUES (%s, %s, %s, %s) ON CONFLICT (user_id, day) "
-                                   "DO UPDATE SET minutes = excluded.minutes, tasks = excluded.tasks", rows)
+            c.executemany("INSERT INTO totals VALUES (%s, %s, %s, %s) ON CONFLICT (user_id, day) "
+                          "DO UPDATE SET minutes = excluded.minutes, tasks = excluded.tasks", rows)
         return {"ok": True}
 
     # ── sync ──
@@ -683,9 +681,9 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
             seq += 1
             latest[ch.kind, ch.id] = changed
             rows.append((uid, ch.kind, ch.id, seq, changed, ch.body))
-        c.cursor().executemany("INSERT INTO items VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT "
-                               "(user_id, kind, id) DO UPDATE SET seq = excluded.seq, "
-                               "changed = excluded.changed, body = excluded.body", rows)
+        c.executemany("INSERT INTO items VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT "
+                      "(user_id, kind, id) DO UPDATE SET seq = excluded.seq, "
+                      "changed = excluded.changed, body = excluded.body", rows)
         c.execute("UPDATE users SET seq = %s WHERE id = %s", (seq, uid))
         used = c.execute("SELECT coalesce(sum(octet_length(coalesce(body, '')) + 100), 0) used "
                          "FROM items WHERE user_id = %s", (uid,)).fetchone()["used"]

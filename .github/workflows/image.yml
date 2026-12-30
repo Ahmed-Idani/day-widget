@@ -1,0 +1,86 @@
+name: Server image
+
+# The image of server/. A pull request builds and scans it. A merge to main also puts it on
+# GHCR, named after its commit, and signs it. The cluster only runs what this workflow signed
+# on main, so an image pushed from anywhere else, by anybody, never starts.
+on:
+  push:
+    branches: [main]
+    paths: ["server/**", ".github/workflows/image.yml"]
+  pull_request:
+    paths: ["server/**", ".github/workflows/image.yml"]
+
+permissions: {}
+
+concurrency:                    # one after the other: the last merge is the last image
+  group: image-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/ahmed-idani/day-server
+  TRIVY: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+
+jobs:
+  scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Build
+        run: docker build -q -f server/Dockerfile -t day-server:scan .
+      - name: Known holes in the image, and secrets or bad settings in server/
+        run: |
+          trivy() { docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/server:/server:ro" "$TRIVY" "$@"; }
+          trivy image --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 day-server:scan
+          trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 /server
+
+  check:                        # a pull request runs these by itself
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: [scan, check]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write           # push to GHCR
+      id-token: write           # sign as this workflow, without a key
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with: {cosign-release: v3.1.7}
+      - name: Sign in to GHCR
+        env:
+          TOKEN: ${{ github.token }}
+        run: printf %s "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build for amd64 and arm64, and push
+        run: |
+          docker run --rm --privileged tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0 --install arm64
+          docker buildx create --use --driver-opt image=moby/buildkit@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+          docker buildx build --platform linux/amd64,linux/arm64 --provenance=mode=max --push \
+            --build-arg DAY_VERSION="${GITHUB_SHA::7}" --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --metadata-file built.json -t "$IMAGE:$GITHUB_SHA" -f server/Dockerfile .
+          echo "REF=$IMAGE@$(jq -r '."containerimage.digest"' built.json)" >> "$GITHUB_ENV"
+      - name: Scan both, then sign. What has a known hole stays unsigned
+        run: |
+          trivy() { docker run --rm -v "$HOME/.docker:/root/.docker:ro" -v "$PWD:/out" "$TRIVY" "$@"; }
+          for p in linux/amd64 linux/arm64; do
+            trivy image --platform "$p" --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$REF"
+          done
+          trivy image --format spdx-json --output /out/sbom.json "$REF"
+          cosign sign --yes "$REF"
+          cosign attest --yes --type spdxjson --predicate sbom.json "$REF"
+      - name: Check the signature as the cluster will
+        run: |
+          cosign verify "$REF" --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/.github/workflows/image.yml@refs/heads/main" >/dev/null
+          echo "signed: \`$REF\`" >> "$GITHUB_STEP_SUMMARY"

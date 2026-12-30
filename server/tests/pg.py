@@ -9,7 +9,7 @@ import uuid
 import pytest
 
 IMAGE = "postgres:18"
-_ready = {}
+_ready, _made = {}, []
 
 
 def _start():
@@ -59,5 +59,8 @@ def fresh(tables=True):
     from server import db
     name = f"day_{uuid.uuid4().hex[:12]}"
     with db.connect(server()) as con:
+        while len(_made) > 3:               # 8 MB each, in memory; no test needs more than a few
+            con.execute(f"DROP DATABASE IF EXISTS {_made.pop(0)} WITH (FORCE)")
+        _made.append(name)
         con.execute(f"CREATE DATABASE {name} TEMPLATE {_ready['template'] if tables else 'template0'}")
     return named(name)

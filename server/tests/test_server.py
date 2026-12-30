@@ -435,7 +435,7 @@ def test_a_page_stays_small_enough_for_the_app_to_read(world):
 
 def test_asking_for_news_does_not_wait_for_writers(world):
     a = world.user("ann")
-    with db.connect(world.where) as con, db.writing(con, a.get("/me").json()["id"], groups=True):
+    with db.writing(db.Con(world.app.state.pool), a.get("/me").json()["id"], groups=True):
         began = time.monotonic()
         assert push(a)["changes"] == [] and time.monotonic() - began < 2
 
