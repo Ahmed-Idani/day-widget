@@ -37,12 +37,26 @@ def csv_text(entries, tz=None, sep=","):
     return out.getvalue()
 
 
-def write(path, entries, tz=None, sep=","):
-    """Save it. Raises OSError; a file that was there before then stays as it is."""
+def tasks_text(days, sep=","):
+    """The tasks of the versions before 1.0, each on the day it was planned. A task that was
+    carried over is there once, on its last day."""
+    out = io.StringIO(newline="")
+    lines = csv.writer(out, delimiter=sep, lineterminator="\r\n")
+    lines.writerow(("Day", "Task", "Priority", "Done"))
+    for day in sorted(days):
+        for t in days[day]:
+            if not t.get("moved"):
+                lines.writerow((day, cell(t["title"]), {1: "high", 2: "medium"}.get(t["prio"], "low"),
+                                "yes" if t["done"] else "no"))
+    return out.getvalue()
+
+
+def write(path, text):
+    """Save a text of csv_text() or tasks_text(). Raises OSError; a file that was there before then stays as it is."""
     tmp = f"{path}.part"
     try:
         with open(tmp, "w", encoding="utf-8-sig", errors="replace", newline="") as f:
-            f.write(csv_text(entries, tz, sep))
+            f.write(text)
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, path)

@@ -39,7 +39,7 @@ jobs:
             tests/test_updates.py tests/test_timelog.py tests/test_analytics.py tests/test_account.py tests/test_teams.py tests/test_sync.py \
             tests/test_viewmodels.py tests/test_platform.py tests/test_onlyone.py tests/test_preview.py \
             tests/test_architecture.py tests/test_repaint.py tests/test_tray.py tests/test_journey.py tests/test_stage.py tests/test_sea.py \
-            tests/test_focus.py tests/test_progress.py tests/test_export.py
+            tests/test_focus.py tests/test_progress.py tests/test_export.py tests/test_desk.py tests/test_small_things.py
 
   # The optional server (server/): its tests, its scripts, and that its image builds.
   server:

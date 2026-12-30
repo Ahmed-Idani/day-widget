@@ -8,4 +8,6 @@
 *.py
 day/**/*.py
 assets/logo/tray-*.png
+assets/google/*.png
+assets/sounds/*.wav
 requirements.txt

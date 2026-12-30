@@ -1,5 +1,4 @@
 """What the icon in the bar shows and what its menu holds (day/tray.py). No screen needed."""
-import datetime as dt
 import os
 import re
 import sys
@@ -7,32 +6,16 @@ import sys
 import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, ROOT)
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
 import updates  # noqa: E402
+from computer import Computer  # noqa: E402
 from day import tray  # noqa: E402
-from day.timelog import TimeLog  # noqa: E402
 from day.tray import BREAK, IDLE, PAUSED, RUNNING, Now  # noqa: E402
-from day_core import Store  # noqa: E402
 
 
 @pytest.fixture
-def day(tmp_path):
-    """(store, log, timer, wait): a Day whose clock moves only with wait(seconds)."""
-    at = [0.0]
-    start = dt.datetime(2026, 12, 29, 9, tzinfo=dt.timezone.utc)
-    store = Store(str(tmp_path / "data.json"), clock=lambda: start.date())
-    log = TimeLog(str(tmp_path / "time.json"), now=lambda: start + dt.timedelta(seconds=at[0]),
-                  mono=lambda: at[0])
-
-    def wait(seconds):
-        at[0] += seconds
-    return store, log, tray.Timer(store, log), wait
-
-
-def work(log, wait, title, task=None, seconds=60):
-    log.start(title, task)
-    wait(seconds)
-    log.pause()
+def pc(tmp_path):
+    return Computer(tmp_path)
 
 
 def actions(items):
@@ -41,88 +24,52 @@ def actions(items):
 
 # ── the timer ──
 
-def test_start_pause_resume_stop(day):
-    _store, log, timer, wait = day
+def test_start_pause_resume_stop(pc):
+    timer = tray.Timer(pc.desk)
     assert timer.now() == Now(IDLE)
-    log.start("write")
-    wait(120)
+    assert timer.start("write")
+    pc.wait(120)
     assert timer.now() == Now(RUNNING, "write", 120)
     timer.pause()
-    assert timer.now() == Now(PAUSED, "write", 120) and not log.running
+    assert timer.now() == Now(PAUSED, "write", 120) and not pc.log.running
     timer.resume()
-    assert timer.now().state == RUNNING and log.running["title"] == "write"
-    wait(60)
+    assert timer.now().state == RUNNING and pc.log.running["title"] == "write"
+    pc.wait(60)
     timer.stop()
     assert timer.now() == Now(IDLE)
-    assert [e.secs for e in log.entries] == [120, 60]       # stopping keeps the time
+    assert [e.secs for e in pc.log.entries] == [120, 60]    # stopping keeps the time
 
 
-def test_paused_in_the_window_is_paused_here(day):
-    _store, log, timer, wait = day
-    log.start("write")
-    timer.now()                     # the window tells the icon after every change
-    wait(60)
-    log.pause()
-    assert timer.now().state == PAUSED
-
-
-def test_what_is_deleted_or_done_is_not_paused(day):
-    store, log, timer, wait = day
-    log.start("write")
-    wait(60)
+def test_a_pause_survives_a_restart(pc):
+    timer = tray.Timer(pc.desk)
+    timer.start("write")
+    pc.wait(60)
     timer.pause()
-    log.delete(log.entries[0].id)
-    assert timer.now().state == IDLE and not timer.resume()
+    pc.restart(600)
+    assert tray.Timer(pc.desk).now() == Now(PAUSED, "write", 60)
 
-    task = store.add("call mum", 2)
-    log.start("call mum", store.roots()[task["id"]])
-    wait(60)
-    timer.pause()
-    assert timer.now().state == PAUSED
-    store.toggle(task["id"])
+
+def test_the_break_and_what_is_left_of_it(pc):
+    timer = tray.Timer(pc.desk)
+    timer.start("write")
+    pc.wait(25 * 60)
+    assert timer.now() == Now(BREAK, "", 5 * 60)
+    pc.wait(60)
+    assert timer.now().secs == 4 * 60
+    timer.stop()
     assert timer.now().state == IDLE
 
 
-def test_a_misclick_leaves_nothing_behind(day):
-    _store, log, timer, wait = day
-    log.start("write")
-    wait(1)                         # shorter than MIN_ENTRY: not kept
+def test_usual_things_without_the_paused_one(pc):
+    timer = tray.Timer(pc.desk)
+    for days, title in ((3, "one"), (2, "two"), (1, "two"), (4, "three"), (3, "three"), (2, "three")):
+        pc.did(title, days, 25)
+    assert timer.recent() == ("three", "two", "one")
+    timer.start("two")
+    pc.wait(60)
+    assert not timer.start("one") and pc.log.running["title"] == "two"      # one at a time
     timer.pause()
-    assert timer.now().state == IDLE
-
-
-def test_recent_things_once_each_newest_first(day):
-    store, log, timer, wait = day
-    done, still = store.add("done", 2), store.add("open", 2)
-    roots = store.roots()
-    for title in ("one", "two", "three", "Two"):
-        work(log, wait, title)
-    work(log, wait, "open", roots[still["id"]])
-    work(log, wait, "done", roots[done["id"]])
-    store.toggle(done["id"])
-    assert [name for _id, name in timer.recent()] == ["open", "Two", "three"]
-    assert timer.start(timer.recent()[1][0]) and log.running["title"] == "Two"
-
-
-def test_what_is_paused_is_not_offered_twice(day):
-    _store, log, timer, wait = day
-    work(log, wait, "one")
-    log.start("two")
-    wait(60)
-    timer.pause()
-    assert [name for _id, name in timer.recent()] == ["one"]
-
-
-def test_one_thing_at_a_time(day):
-    _store, log, timer, wait = day
-    work(log, wait, "one")
-    old = log.entries[0].id
-    log.start("two")
-    assert not timer.start(old) and log.running["title"] == "two"
-
-
-def test_an_entry_that_is_gone_starts_nothing(day):
-    assert not day[2].start("no such entry") and not day[2].resume()
+    assert timer.recent() == ("three", "one")
 
 
 # ── the menu ──
@@ -131,11 +78,11 @@ ALWAYS = ["", "show", "hide", "settings", "", "remove", "quit"]
 
 
 @pytest.mark.parametrize("now, recent, expected", [
-    (Now(), (), ["new", *ALWAYS]),
-    (Now(), (("a", "x"), ("b", "y")), ["start", "start", "new", *ALWAYS]),
-    (Now(RUNNING, "w", 60), (("a", "x"),), ["time", "pause", "stop", *ALWAYS]),
-    (Now(PAUSED, "w", 60), (("a", "x"),), ["time", "resume", "stop", "", "start", *ALWAYS]),
-    (Now(BREAK, "", 60), (("a", "x"),), ["time", "stop", *ALWAYS]),
+    (Now(), (), ["start", *ALWAYS]),
+    (Now(), ("x", "y"), ["start", "start", "start", *ALWAYS]),
+    (Now(RUNNING, "w", 60), ("x",), ["time", "pause", "stop", *ALWAYS]),
+    (Now(PAUSED, "w", 60), ("x",), ["time", "resume", "stop", "", "start", *ALWAYS]),
+    (Now(BREAK, "", 60), ("x",), ["time", "stop", *ALWAYS]),
 ])
 def test_the_menu_holds_only_what_fits(now, recent, expected):
     assert actions(tray.menu(now, recent, True)) == expected
@@ -150,11 +97,11 @@ def test_words():
     assert tray.headline(Now(RUNNING, "write", 42 * 60)) == "write · 42m"
     assert tray.headline(Now(PAUSED, "write", 65 * 60)) == "Paused · write · 1h 05m"
     assert tray.headline(Now(BREAK, "", 300)) == "Break · 5m"
-    assert tray.tooltip(Now()) == "Day"
-    assert tray.menu(Now(), (("a", "x"),), True)[0] == tray.Item("▶ x", "start", "a")
+    assert tray.tooltip(Now()) == "Parasang"
+    assert tray.menu(Now(), ("x",), True)[:2] == (
+        tray.Item("Start", "start"), tray.Item("▶ x", "start", "x"))
     long = tray.headline(Now(RUNNING, "word " * 50, 60))
     assert len(long) < 50 and "…" in long
-    assert "taskbar" in tray.setting_name("win32") and "top bar" in tray.setting_name("linux")
 
 
 def test_a_name_with_odd_letters_reads_the_same():

@@ -9,7 +9,7 @@ import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT)
-from day.export import cell, csv_text, separator, write  # noqa: E402
+from day.export import cell, csv_text, separator, tasks_text, write  # noqa: E402
 from day.timelog import Entry  # noqa: E402
 
 UTC = dt.timezone.utc
@@ -57,25 +57,33 @@ def test_the_separator_follows_the_decimal_sign():
 
 def test_the_file_opens_in_excel_with_accents(tmp_path):
     path = str(tmp_path / "day.csv")
-    write(path, [entry("été")], UTC)
+    write(path, csv_text([entry("été")], UTC))
     raw = open(path, "rb").read()
     assert raw.startswith(b"\xef\xbb\xbfDay,Start") and "été\r\n".encode() in raw and b"\r\r" not in raw
-    write(path, [entry("half \ud800 a letter")], UTC)            # what no file can hold
+    write(path, csv_text([entry("half \ud800 a letter")], UTC))            # what no file can hold
     assert os.listdir(tmp_path) == ["day.csv"]
 
 
 def test_a_full_disk_leaves_the_old_file(tmp_path, monkeypatch):
     path = str(tmp_path / "day.csv")
-    write(path, [entry("a")], UTC)
+    write(path, csv_text([entry("a")], UTC))
     before = open(path, "rb").read()
 
     def full(*_a):
         raise OSError(28, "No space left on device")
     monkeypatch.setattr(os, "fsync", full)
     with pytest.raises(OSError):
-        write(path, [entry("b")], UTC)
+        write(path, csv_text([entry("b")], UTC))
     assert open(path, "rb").read() == before and os.listdir(tmp_path) == ["day.csv"]
 
 
 def test_plain_names_stay_plain():
     assert cell("thesis") == "thesis" and cell("") == ""
+
+
+def test_old_tasks_once_each():
+    days = {"2026-12-02": [{"id": "b", "title": "=1+1", "prio": 3, "done": True, "was": "a"}],
+            "2026-12-01": [{"id": "a", "title": "=1+1", "prio": 3, "done": False, "moved": True},
+                           {"id": "c", "title": "x, y", "prio": 1, "done": False}]}
+    assert tasks_text(days).splitlines() == [
+        "Day,Task,Priority,Done", '2026-12-01,"x, y",high,no', "2026-12-02,'=1+1,low,yes"]

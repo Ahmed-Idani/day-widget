@@ -6,7 +6,7 @@ import types
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from day.platform import bar_is_light, data_path  # noqa: E402
+from day.platform import Login, bar_is_light, data_path  # noqa: E402
 
 
 def test_linux_keeps_the_path_every_install_has_used():
@@ -73,3 +73,45 @@ def test_the_taskbar_on_windows(monkeypatch, value, light):
         HKEY_CURRENT_USER=1, OpenKey=lambda root, path: Key(), QueryValueEx=query))
     assert bar_is_light("win32", {}, light=not light) is light
     assert asked == ["SystemUsesLightTheme"]
+
+
+# ── start at login ──
+
+@pytest.fixture
+def home(tmp_path):
+    (tmp_path / ".local/bin").mkdir(parents=True)
+    (tmp_path / ".local/bin/day-widget").write_text("#!/bin/sh\n")
+    return tmp_path
+
+
+def login(home, **env):
+    return Login(env=env, system="linux", home=str(home))
+
+
+def test_start_at_login_on_and_off(home):
+    here = login(home)
+    assert here.on is False
+    here.set(True)
+    path = home / ".config/autostart/io.github.ahmed_idani.DayWidget.desktop"
+    assert here.on is True and "Name=Parasang\n" in path.read_text()
+    assert f"Exec={home}/.local/bin/day-widget\n" in path.read_text()
+    here.set(False)
+    assert login(home).on is False and "Hidden=true" in path.read_text()
+    here.set(True)
+    assert here.on is True and "Hidden" not in path.read_text()
+
+
+def test_the_installers_file_keeps_its_lines(home):
+    path = home / ".config/autostart/io.github.ahmed_idani.DayWidget.desktop"
+    path.parent.mkdir(parents=True)
+    path.write_text("[Desktop Entry]\nExec=other\nX-GNOME-Autostart-enabled=false\n")
+    here = login(home)
+    assert here.on is False
+    here.set(True)
+    assert here.on is True and path.read_text() == "[Desktop Entry]\nExec=other\n"
+
+
+def test_no_switch_where_it_can_not_work(home, tmp_path):
+    assert login(home, DAY_WIDGET_DATA="/tmp/x.json").on is None
+    assert Login(env={}, system="win32", home=str(home)).on is None
+    assert Login(env={}, system="linux", home=str(tmp_path / "other")).on is None
