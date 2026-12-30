@@ -73,7 +73,7 @@ PICTURES = {
     "running": ("timer", 18.4, lambda pc: (usual(pc), running(pc)), {}),
     "paused": ("timer", 18.4, lambda pc: (usual(pc), running(pc, secs=500), pc.do("main")), {}),
     "break": ("timer", 21.5, lambda pc: (usual(pc), running(pc, secs=25 * 60 + 22)), {}),
-    "lengths": ("timer", 10, lambda pc: (usual(pc), pc.store.set("minutes", 50)), {"DAY_WIDGET_EVENT": "choose"}),
+    "lengths": ("timer", 10, lambda pc: (usual(pc), pc.store.set("minutes", 50)), {"PARASANG_EVENT": "choose"}),
     "away": ("timer", 15, away, {}),
     "place": ("timer", 18.8, arrived, {}),
     "goal": ("timer", 20, goal, {}),
@@ -84,16 +84,16 @@ PICTURES = {
     "time": ("time", 15, today, {}),
     "settings": ("settings", 15, today, {}),
     "groups": ("groups", 15, today, {}),
-    "sea": ("timer", 18.4, lambda pc: (usual(pc), running(pc)), {"DAY_WIDGET_THEME": "sea"}),
-    "forest": ("timer", 15, lambda pc: (usual(pc), running(pc)), {"DAY_WIDGET_THEME": "forest"}),
-    "wonders": ("timer", 11, lambda pc: (usual(pc), running(pc)), {"DAY_WIDGET_THEME": "wonders"}),
-    "nightrain": ("timer", 22, lambda pc: (usual(pc), running(pc)), {"DAY_WIDGET_THEME": "nightrain"}),
-    "nightrain-start": ("timer", 22, usual, {"DAY_WIDGET_THEME": "nightrain"}),
-    "robot": ("timer", 18.4, lambda pc: (usual(pc), running(pc, secs=700)), {"DAY_WIDGET_THEME": "nightshift"}),
-    "small": ("timer", 6.3, usual, {"DAY_WIDGET_SIZE": "s"}),
-    "large": ("timer", 6.3, usual, {"DAY_WIDGET_SIZE": "l"}),
-    "small-time": ("time", 15, today, {"DAY_WIDGET_SIZE": "s"}),
-    "small-settings": ("settings", 15, today, {"DAY_WIDGET_SIZE": "s"}),
+    "sea": ("timer", 18.4, lambda pc: (usual(pc), running(pc)), {"PARASANG_THEME": "sea"}),
+    "forest": ("timer", 15, lambda pc: (usual(pc), running(pc)), {"PARASANG_THEME": "forest"}),
+    "wonders": ("timer", 11, lambda pc: (usual(pc), running(pc)), {"PARASANG_THEME": "wonders"}),
+    "nightrain": ("timer", 22, lambda pc: (usual(pc), running(pc)), {"PARASANG_THEME": "nightrain"}),
+    "nightrain-start": ("timer", 22, usual, {"PARASANG_THEME": "nightrain"}),
+    "robot": ("timer", 18.4, lambda pc: (usual(pc), running(pc, secs=700)), {"PARASANG_THEME": "nightshift"}),
+    "small": ("timer", 6.3, usual, {"PARASANG_SIZE": "s"}),
+    "large": ("timer", 6.3, usual, {"PARASANG_SIZE": "l"}),
+    "small-time": ("time", 15, today, {"PARASANG_SIZE": "s"}),
+    "small-settings": ("settings", 15, today, {"PARASANG_SIZE": "s"}),
 }
 
 
@@ -106,8 +106,8 @@ def make(name, folder):
             assert not os.path.exists(os.path.join(tmp, file)) or json.load(open(os.path.join(tmp, file)))
         subprocess.run([sys.executable, "-m", "parasang.qt.app", "--snapshot",
                         os.path.join(folder, f"{name}.png"), view], cwd=os.path.join(ROOT, "src"), check=True, env={
-                            **os.environ, "DAY_WIDGET_DATA": os.path.join(tmp, "data.json"), "TZ": "Etc/GMT-1",
-                            "QT_QPA_PLATFORM": "offscreen", "DAY_WIDGET_NOW": pc.wall.isoformat(), **env})
+                            **os.environ, "PARASANG_DATA": os.path.join(tmp, "data.json"), "TZ": "Etc/GMT-1",
+                            "QT_QPA_PLATFORM": "offscreen", "PARASANG_NOW": pc.wall.isoformat(), **env})
 
 
 CLUB = [("Mira", 1210, 0), ("me", 890, 0), ("Jonas", 640, 0), ("Lea", 215, 0)]

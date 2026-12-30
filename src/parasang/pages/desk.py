@@ -24,7 +24,7 @@ from parasang.timer.progress import progress, short, story
 from parasang.scenes import theme_of
 from parasang.scenes.stage import Moment
 from parasang.timer.stories import DESERT
-from parasang.timer.store import MAX_MINUTES
+from parasang.timer.values import MAX_MINUTES
 
 LENGTHS = (25, 50, 90, 0)           # 0 counts up
 NAMES = 3                           # things to start with one click

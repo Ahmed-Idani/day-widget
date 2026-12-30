@@ -14,6 +14,6 @@ For AI agents. Read this before you touch the window, the icon, sync, time or th
 - **The tasks of the versions before 1.0 are only kept.** The UI never calls `Store.tasks`, `ensure_today()` or `tracking.follow()`: they roll tasks over. Only sync does.
 - **`QTimer.singleShot` always gets a receiver object.** Without one it fires after its widget was deleted, and Python crashes. A test checks it.
 - `Store.set` checks types strictly: `True` is not `1`.
-- **Changing carry-over, ids, `was`, `moved` or deleting?** Sync reads all of them. Read the top of `src/parasang/online/sync.py`, then run the storm for a while: `PYTHONPATH=.:tests python tests/sync_world.py 0 100 300` (three computers, random changes, random time offline; it says which seed fails).
+- **Changing carry-over, ids, `was`, `moved` or deleting?** Sync reads all of them. Read the top of `src/parasang/online/sync.py`, then run the storm for a while: `PYTHONPATH=src:tests python tests/sync_world.py 0 100 300` (three computers, random changes, random time offline; it says which seed fails).
 - **Every version runs the installer of the next one:** `src/parasang/__main__.py --install --from-app`. Never change that call.
 - **An X11 program ends with an error when the desktop goes away.** `start.sh` tells a logout from a crash.

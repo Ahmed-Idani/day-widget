@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 
 from parasang.timer.timelog import MAX_ENTRY, MAX_GAP, clean_title, duration, read_moment, whole
 from parasang.timer.tracking import tz_of
-from parasang.timer.store import MAX_MINUTES
+from parasang.timer.values import MAX_MINUTES
 
 LENGTHS = (25, 50, 90)             # minutes, one click each
 RESTS = {25: 5, 50: 10, 90: 20}    # the break after each

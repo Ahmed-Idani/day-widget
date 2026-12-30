@@ -11,7 +11,7 @@ from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from parasang.online import sync  # noqa: E402
+from parasang.online.account import AccountError  # noqa: E402
 from parasang.qt import syncing  # noqa: E402
 from parasang.qt.window import Window  # noqa: E402
 from parasang.timer.store import Store  # noqa: E402
@@ -214,7 +214,7 @@ def test_signed_out_by_the_server(make, server, monkeypatch):
     account_page(win)
 
     def refuse(*_a):
-        raise sync.AccountError("Sign in again.", 401)
+        raise AccountError("Sign in again.", 401)
     monkeypatch.setattr(server, "call", refuse)
     win.syncing.go()
     settle()

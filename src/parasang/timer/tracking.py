@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from parasang.timer import analytics as an
 from parasang.timer.timelog import clean_title, duration, parse_times
-from parasang.timer.store import nice_day, parse_task, zone
+from parasang.timer.values import nice_day, parse_task, zone
 
 START_PLACEHOLDER = "What are you working on?"
 RENAME = "Click to change the name"

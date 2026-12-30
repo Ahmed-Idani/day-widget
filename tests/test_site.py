@@ -61,7 +61,7 @@ def _readme_command(heading):
 
 @pytest.mark.parametrize("code_id, heading", [
     ("cmd-install", "## Install"),
-    ("cmd-windows", "On Windows 10 or 11"),
+    ("cmd-windows", "**Windows** 10 and 11"),
 ])
 def test_commands_match_the_readme(page, code_id, heading):
     assert page.code[code_id].strip() == _readme_command(heading)

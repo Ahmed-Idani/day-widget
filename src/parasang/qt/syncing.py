@@ -9,7 +9,8 @@ import os
 from PySide6.QtCore import QObject, Qt, QTimer
 from PySide6.QtGui import QGuiApplication
 
-from parasang.online.sync import NO_DISK, Sync, erase, exchange
+from parasang.online.exchange import erase, exchange
+from parasang.online.sync import NO_DISK, Sync
 
 SOON_MS = 4000
 EVERY_MS = 5 * 60 * 1000

@@ -26,7 +26,8 @@ src/parasang/
 |---|---|---|
 | `src/parasang/__main__.py` | Entry point only: finds the libraries installed for this version, starts `parasang.qt.app`, and tells `src/parasang/system/install.py` once it has run for a minute. | `updates`, `install`, `qt`, `PySide6` for one timer |
 | `src/parasang/__init__.py` | `NAME` and `__version__`. | nothing |
-| `src/parasang/timer/store.py` | `Store`: settings, window position, atomic saving, and the days and tasks of older versions. | stdlib |
+| `src/parasang/timer/store.py` | `Store`: settings, window position, atomic saving, and the days and tasks of older versions. | `values` |
+| `src/parasang/timer/values.py` | What may be in `data.json`: settings and tasks, checked and repaired as they are read. Pure functions. | stdlib |
 | `src/parasang/art/look.py` | `Look`: what the settings say about how it looks: the theme, the sizes S, M and L of the card and the small window, animations. | `scenes` |
 | `src/parasang/art/pixel.py` | The 5×7 pixel font and stepped shapes. | `repaint` |
 | `src/parasang/scenes/` | The scenes, and `THEMES` in `__init__.py`: for each theme its name, its scene, its small scene, its story and the landmarks. | `pixel`, `src/parasang/timer/stories.py` |
@@ -49,7 +50,9 @@ src/parasang/
 | `src/parasang/timer/export.py` | The entries as a CSV file for spreadsheet programs. | stdlib |
 | `src/parasang/online/account.py` | The optional account: signing in through the browser, calls to the server. Blocking; the UI runs it on a thread. | stdlib |
 | `src/parasang/online/teams.py` | What a group gets to know, and the view model of the GROUPS page. | `analytics`, `timelog`, `tracking` |
-| `src/parasang/online/sync.py` | `Sync`: the same tasks and time entries on all of a user's computers. Turns the lists into items and back, merges, keeps its own state in `sync.json`. The rules are at the top of the file. Off until the user turns it on. | `core`, `timelog`, `tracking`, `account` |
+| `src/parasang/online/sync.py` | `Sync`: the same tasks and time entries on all of a user's computers. Keeps its own state in `sync.json`. The rules are at the top of the file. Off until the user turns it on. | `items`, `exchange`, `store`, `timelog`, `tracking`, `account` |
+| `src/parasang/online/items.py` | What is sent: one item per task, estimate or time entry, and how two versions become one. Pure functions. | `values`, `timelog` |
+| `src/parasang/online/exchange.py` | The network part of a round, on a thread: a `Job` in, an `Answer` out. | `items`, `account` |
 | `src/parasang/system/updates.py` | `Updater` for the UI: is there a new release, and install it. Downloads and verifies the release, then hands over to that release's `src/parasang/system/install.py`. Also says where things are in a release (`MAIN`, `VERSION_FILE`, `MANIFEST`). | stdlib |
 | `src/parasang/system/install.py` | Puts a release in place, step by step, and cleans up afterwards. The only code that does it: `install.sh` and `Updater` both run it from the new release. | `updates`, `platform` |
 | `src/parasang/system/former.py` | Once, at the first installation: copies the history of Day, as Parasang was called up to 0.4, and removes its program. | `platform` |

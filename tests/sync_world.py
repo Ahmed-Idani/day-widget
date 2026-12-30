@@ -4,8 +4,10 @@ import json
 import os
 
 from parasang.online.account import AccountError
-from parasang.online.sync import Sync, exchange, view
-from parasang.online.sync import chains, shown
+from parasang.online.exchange import exchange
+from parasang.online.items import view
+from parasang.online.sync import Sync
+from parasang.online.items import chains, shown
 from parasang.timer.timelog import TimeLog
 from parasang.timer.store import Store
 

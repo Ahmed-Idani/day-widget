@@ -5,7 +5,8 @@ import os
 
 import pytest
 
-from parasang.timer.store import Store, nice_day, parse_task, MAX_TITLE
+from parasang.timer.store import Store
+from parasang.timer.values import nice_day, parse_task, MAX_TITLE
 
 D = dt.date
 
@@ -617,7 +618,7 @@ def test_history_newest_first_and_skips_empty_days(path, clock):
 
 # ───────────────────────── settings ─────────────────────────
 
-from parasang.timer.store import DEFAULT_SETTINGS, clean_settings, zone  # noqa: E402
+from parasang.timer.values import DEFAULT_SETTINGS, clean_settings, zone  # noqa: E402
 
 
 def test_default_settings(path):

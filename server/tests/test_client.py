@@ -14,7 +14,8 @@ import httpx  # noqa: E402
 import uvicorn  # noqa: E402
 
 from parasang.online.account import Account, AccountError  # noqa: E402
-from parasang.online.sync import Sync, erase, exchange  # noqa: E402
+from parasang.online.exchange import erase, exchange  # noqa: E402
+from parasang.online.sync import Sync  # noqa: E402
 from parasang.online.teams import groups_view, week_of  # noqa: E402
 from parasang.timer.timelog import TimeLog  # noqa: E402
 from parasang.timer.store import Store  # noqa: E402

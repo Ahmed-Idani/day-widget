@@ -48,428 +48,24 @@ What must never happen is that a task gets lost, so
 The UI's thread calls note(), begin() and finish(); exchange() does the network and touches
 neither Store nor TimeLog.
 """
-import bisect
 import datetime as dt
-import hashlib
 import json
-import math
 import os
-import re
 import time
-from dataclasses import dataclass, field
-from typing import NamedTuple
 
 from parasang.timer import timelog, tracking
-from parasang.online.account import AccountError
-from parasang.timer.store import MAX_TITLE, PRIORITIES, TASK_FIELDS, new_id, unknown
+from parasang.online.exchange import Job, KINDS, MAX_BODY, OTHER
+from parasang.online.items import (
+    FIELDS, MAX_POS, NOWHERE, body, cap, chains, day_ms, is_day, is_id, latest, merge, print_of, read,
+    read_later, read_ms, read_rising, read_what, read_when, shown, title_of, view, wire)
+from parasang.timer.values import TASK_FIELDS, new_id, unknown
 
 ASK = ("Sync sends your tasks and your tracked time, with their names, to our server, "
        "where whoever runs it can read them.")
-FULL = "Your sync space is full. Nothing is lost, but the newest changes stay on this computer."
-CLOCK = "The clock of this computer is wrong by more than a day. Set it right to sync."
-ERASED = "The synced copy was erased, so sync is off here too. Your tasks are all still here."
-OTHER = "This is another account than before, so sync is off. Turn it on to sync with this one."
 DAMAGED = "The file of the sync was damaged. Turn sync on again: nothing is lost."
-NONSENSE = "The server's answer makes no sense. Try again later."
 NO_DISK = "Can't save your tasks. Is the disk full?"
-
-KINDS = ("task", "estimate", "entry")           # in this order: an entry needs its task
-PAGE = 500                                      # the server's limits
-MAX_BODY = 4000
-MAX_SEND = 900_000
-MAX_ROWS = 200_000
 MAX_FILE = 128 * 1024 * 1024
-MAX_MS = 2 ** 53
-MAX_POS = 10 ** 15
-MAX_SPAN = 4000                                 # days a task may roll over; later ones are left out
-CLOCK_OFF = 24 * 3600 * 1000                    # further from the server's time we don't sync
-JITTER = 5000                                   # ms: not worth correcting
 STEPS = 6                                       # sends of one round; the rest waits for the next
-
-_ID = re.compile(r"[A-Za-z0-9_-]{1,64}", re.A)
-_DAY = re.compile(r"(19[7-9]|20\d|21\d)\d-\d\d-\d\d", re.A)
-_BITS = re.compile(r"[0-9a-f]{1,1000}", re.A)
-
-
-# ── items: {field: [value, ms]}, for a task also "days" and "from"; or {"gone": ms} ──
-# Never changed in place, always replaced.
-
-def _is_day(value):
-    if not isinstance(value, str) or not _DAY.fullmatch(value):
-        return False
-    try:
-        dt.date.fromisoformat(value)
-    except ValueError:
-        return False
-    return True
-
-
-def _is_id(value):
-    return isinstance(value, str) and bool(_ID.fullmatch(value))
-
-
-def _day_ms(day):
-    return (dt.date.fromisoformat(day) - dt.date(1970, 1, 1)).days * 86_400_000
-
-
-def _later(day, n):
-    return (dt.date.fromisoformat(day) + dt.timedelta(days=n)).isoformat()
-
-
-def _text(value):
-    """Text that can be saved and sent: half a surrogate pair would break both."""
-    return value.encode("utf-8", "replace").decode()
-
-
-def _title(value):
-    title = _text(value).strip()[:MAX_TITLE].strip() if isinstance(value, str) else ""
-    if not title:
-        raise ValueError("no title")
-    return title
-
-
-def _prio(value):
-    if isinstance(value, bool) or value not in PRIORITIES:
-        raise ValueError("no priority")
-    return int(value)
-
-
-def _end(value):
-    if value is None:
-        return None
-    day, done = value
-    if not _is_day(day) or not isinstance(done, bool):
-        raise ValueError("no end")
-    return [day, done]
-
-
-def _pos(value):
-    if isinstance(value, bool) or not isinstance(value, (int, float)) \
-            or not math.isfinite(value) or abs(value) > MAX_POS:
-        raise ValueError("no position")
-    return value
-
-
-def _what(value):
-    title, task = value
-    title = timelog.clean_title(_title(title)).strip()
-    if task is not None and not _is_id(task):
-        raise ValueError("no task")
-    return [title, task]
-
-
-def _when(value):
-    start, secs = value
-    if not isinstance(start, str) or len(start) > 40 or not _is_day(start[:10]):
-        raise ValueError("no start")
-    moment = dt.datetime.fromisoformat(start)
-    if moment.tzinfo is None or isinstance(secs, bool) or not isinstance(secs, int) \
-            or not 1 <= secs <= timelog.MAX_ENTRY:
-        raise ValueError("no time")
-    return [moment.isoformat(), secs]
-
-
-def _minutes(value):
-    if isinstance(value, bool) or not isinstance(value, int) \
-            or not 1 <= value <= timelog.MAX_ESTIMATE:
-        raise ValueError("no minutes")
-    return value
-
-
-FIELDS = {"task": {"title": _title, "prio": _prio, "end": _end, "pos": _pos},
-          "entry": {"what": _what, "when": _when},
-          "estimate": {"minutes": _minutes}}
-
-
-def _ms(value):
-    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value < MAX_MS:
-        raise ValueError("no time of change")
-    return value
-
-
-def _pack(days):
-    """Days as their first one and one bit per day: a year of rolling over is 92 letters."""
-    numbers = [dt.date.fromisoformat(d).toordinal() for d in days]
-    first = min(numbers)
-    bits = sum(1 << (n - first) for n in numbers if n < first + MAX_SPAN)
-    return [dt.date.fromordinal(first).isoformat(), f"{bits:x}"]
-
-
-def _unpack(raw):
-    first, bits = raw
-    if not _is_day(first) or not isinstance(bits, str) or not _BITS.fullmatch(bits):
-        raise ValueError("no days")
-    number, start = int(bits, 16), dt.date.fromisoformat(first)
-    days = frozenset((start + dt.timedelta(days=i)).isoformat()
-                     for i in range(number.bit_length()) if number >> i & 1)
-    if not days or not all(map(_is_day, days)):
-        raise ValueError("no days")
-    return days
-
-
-def read(kind, raw):
-    """The item in a body (parsed), from the server or from sync.json. None if it makes no sense."""
-    try:
-        if "gone" in raw:
-            return {"gone": _ms(raw["gone"])}
-        item = {}
-        for name, check in FIELDS[kind].items():
-            value, at = raw[name]
-            item[name] = [check(value), _ms(at)]
-        if kind == "task":
-            item["days"] = _unpack(raw["days"])
-            item["from"] = raw["from"] if _is_day(raw.get("from")) else None
-        return item
-    except (KeyError, TypeError, ValueError, OverflowError, AttributeError):
-        return None
-
-
-def wire(kind, item):
-    """What read() reads."""
-    if "gone" in item:
-        return item
-    raw = {"v": 1, **{name: item[name] for name in FIELDS[kind]}}
-    if kind == "task":
-        raw["days"] = _pack(item["days"])
-        if item["from"]:
-            raw["from"] = item["from"]
-    return raw
-
-
-def body(kind, item):
-    """The text for the server; None: deleted. The same item always gives the same text."""
-    return None if "gone" in item else json.dumps(wire(kind, item), sort_keys=True,
-                                                  ensure_ascii=False, separators=(",", ":"))
-
-
-def _print_of(text):
-    return "-" if text is None else hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()[:20]
-
-
-def _times(item):
-    return [v[1] for k, v in item.items() if k not in ("days", "from")]
-
-
-def latest(item):
-    """When anything in it changed last."""
-    return item["gone"] if "gone" in item else max(_times(item))
-
-
-def touched(item):
-    """The last change that shows somebody wants it. Its place in the list doesn't."""
-    return max(v[1] for k, v in item.items() if k not in ("days", "from", "pos"))
-
-
-def cap(item, most):
-    """No change can be later than the server got it: a clock that is ahead must not win for ever."""
-    if latest(item) <= most:
-        return item
-    return {k: min(v, most) if k == "gone" else v if k in ("days", "from") else [v[0], min(v[1], most)]
-            for k, v in item.items()}
-
-
-def _rank(name, value):
-    if name == "end":
-        return (1, "") if value is None else (2 if value[1] else 0, value[0])
-    return json.dumps(value)
-
-
-def merge(a, b):
-    """Two versions of an item as one (the rules are at the top)."""
-    if "gone" in a and "gone" in b:
-        return a if a["gone"] >= b["gone"] else b
-    if "gone" in a or "gone" in b:
-        dead, alive = (a, b) if "gone" in a else (b, a)
-        return alive if touched(alive) >= dead["gone"] else dead
-    out = {}
-    for name, mine in a.items():
-        theirs = b[name]
-        if name == "days":
-            out[name] = mine | theirs
-        elif name == "from":
-            out[name] = min(filter(None, (mine, theirs)), default=None)
-        else:
-            out[name] = max(mine, theirs, key=lambda v: (v[1], _rank(name, v[0])))
-    return out
-
-
-# ── tasks as they are in the lists ──
-
-class Chain(NamedTuple):
-    """A task as one computer shows it: on the last of `days`, and "moved" on those before."""
-    title: str
-    prio: int
-    state: str                      # "open", "done" or "dropped"
-    days: tuple
-
-
-NOWHERE = Chain("", 0, "", ())
-
-
-def view(item, today):
-    """What the lists should show of a task today."""
-    if "gone" in item:
-        return NOWHERE
-    title, prio, (end, at), days = item["title"], item["prio"], item["end"], item["days"]
-    if end and not end[1] and max(title[1], prio[1]) > at:
-        end = None                              # changed after it was dropped: it is wanted
-    if end is None:
-        return Chain(title[0], prio[0], "open", (*sorted(d for d in days if d < today), today))
-    last, done = end
-    if not done:
-        days = tuple(sorted(d for d in days if d <= last and d < today))
-        return Chain(title[0], prio[0], "dropped", days) if days else NOWHERE
-    if today < last <= _later(today, 2):
-        last = today                            # done where it is tomorrow already
-    return Chain(title[0], prio[0], "done", (*sorted(d for d in days if d < min(last, today)), last))
-
-
-def chains(days):
-    """{id of the first copy: [(day, task), …]} of the lists, oldest copy first."""
-    found, root_of = {}, {}
-    for day in sorted(filter(_is_day, days)):
-        for t in days[day]:
-            root = root_of.get(t.get("was"))
-            if root:
-                before, last = found[root][-1]
-                if before >= day or last["done"] or not last.get("moved"):
-                    root = None                 # not its next copy: a task of its own
-            root = root or t["id"]
-            if _is_id(root):                    # an id written by hand stays on this computer
-                found.setdefault(root, []).append((day, t))
-                root_of[t["id"]] = root
-    return found
-
-
-def shown(copies):
-    """The Chain that the lists show."""
-    last = copies[-1][1]
-    days = tuple(day for day, _t in copies)
-    state = "done" if last["done"] else "dropped" if last.get("moved") else "open"
-    return Chain(_title(last["title"]), last["prio"], state, days)
-
-
-def _rising(keys):
-    """Indexes of a longest rising part of `keys`: those that kept their order."""
-    ends, ends_at, before = [], [], []
-    for i, key in enumerate(keys):
-        n = bisect.bisect_left(ends, key)
-        before.append(ends_at[n - 1] if n else None)
-        ends[n:n + 1], ends_at[n:n + 1] = [key], [i]
-    kept, i = set(), ends_at[-1] if ends_at else None
-    while i is not None:
-        kept.add(i)
-        i = before[i]
-    return kept
-
-
-# ── the network, on a thread ──
-
-@dataclass(frozen=True)
-class Job:
-    """Everything exchange() needs, so that it touches nothing else."""
-    cursor: int
-    copy: object                    # the number of the server's copy, or None before the first time
-    who: object                     # the account it is for, or None
-    ask_who: bool
-    send: tuple = ()                # changes, most important first
-    step: int = 0
-    wall: object = time.time
-
-
-@dataclass
-class Answer:
-    job: Job
-    rows: list = field(default_factory=list)
-    cursor: int = 0
-    copy: object = None
-    who: object = None
-    offset: object = None           # the server's clock minus ours, ms
-    wrong: str = ""
-    status: int = 0
-    off: str = ""                   # why sync has to be turned off
-
-
-def exchange(account, job):
-    """Send what changed, get what is new. Waits for the network; never raises AccountError."""
-    a = Answer(job, cursor=job.cursor, copy=job.copy, who=job.who)
-    try:
-        if job.ask_who:
-            a.who = _text(str(account.call("GET", "/me")["id"]))
-            if job.who not in (None, a.who):
-                a.off = OTHER
-                return a
-        size, todo = PAGE, list(job.send)
-        while True:
-            batch = _batch(todo, size)
-            try:
-                _post(account, a, batch)
-            except AccountError as e:
-                if e.status == 402 and len(batch) > 1:
-                    size = len(batch) // 2      # refused as a whole: maybe a part has room
-                    continue
-                raise
-            del todo[:len(batch)]
-            if a.off or a.wrong or not todo:
-                return a
-    except AccountError as e:
-        a.wrong, a.status = str(e), e.status
-        if e.status == 409:
-            a.wrong, a.off = "", ERASED
-        elif e.status == 402:
-            a.wrong = FULL
-    except (KeyError, TypeError, ValueError):
-        a.wrong = NONSENSE
-    return a
-
-
-def _batch(changes, size):
-    out, length = [], 0
-    for ch in changes[:size]:
-        length += len(json.dumps(ch)) + 2
-        if out and length > MAX_SEND:
-            break
-        out.append(ch)
-    return out
-
-
-def _post(account, a, changes):
-    """One call, and the pages that follow it. Either all of its rows count, or none."""
-    rows, since, call = [], a.cursor, {"changes": changes}
-    while True:
-        call["since"] = since
-        if a.copy is not None:
-            call["copy"] = a.copy
-        got = account.call("POST", "/sync", call)
-        cursor, copy, now = _ms(got["cursor"]), got.get("copy"), got.get("now")
-        if copy is not None and a.copy not in (None, _ms(copy)):
-            a.off = ERASED
-            return
-        a.copy = copy
-        if now is not None:
-            offset = _ms(now) - int(a.job.wall() * 1000)
-            a.offset = 0 if abs(offset) < JITTER else offset
-            if abs(offset) > CLOCK_OFF:
-                a.wrong = CLOCK
-                return
-        for r in got["changes"]:
-            if r["kind"] in KINDS and _is_id(r["id"]) and (r["body"] is None or (
-                    isinstance(r["body"], str) and len(r["body"]) <= MAX_BODY)):
-                rows.append((r["kind"], r["id"], _ms(r["changed"]), r["body"]))
-        if not got["more"]:
-            break
-        if cursor <= since or len(rows) > MAX_ROWS:
-            raise ValueError("it never ends")
-        since, call = cursor, {"changes": []}
-    a.rows += rows
-    a.cursor = max(cursor, since)
-
-
-def erase(account, who):
-    """Delete the server's copy. The user's other computers keep their tasks and turn sync off."""
-    if who is not None and account.call("GET", "/me").get("id") != who:
-        raise AccountError("That copy belongs to the account you used before.")
-    account.call("DELETE", "/sync")
 
 
 # ── this computer ──
@@ -490,7 +86,7 @@ class Record:
     def print(self):
         if self._print is None:
             text = body(self.kind, self.item)
-            self._print, self._fits = _print_of(text), len(text or "") <= MAX_BODY
+            self._print, self._fits = print_of(text), len(text or "") <= MAX_BODY
         return self._print
 
     @property
@@ -540,17 +136,17 @@ class Sync:
             raise ValueError("too large")
         with open(self.path, encoding="utf-8") as f:
             raw = json.load(f)
-        self.cursor, self.copy, self.who = _ms(raw["cursor"]), raw["copy"], raw["who"]
+        self.cursor, self.copy, self.who = read_ms(raw["cursor"]), raw["copy"], raw["who"]
         self.offset, self.day, self.looked = int(raw["offset"]), raw["day"], raw["looked"]
-        if not (self.copy is None or _ms(self.copy) >= 0) or not isinstance(self.who, (str, type(None))) \
-                or not (self.day is None or _is_day(self.day)):
+        if not (self.copy is None or read_ms(self.copy) >= 0) or not isinstance(self.who, (str, type(None))) \
+                or not (self.day is None or is_day(self.day)):
             raise ValueError("not a sync file")
         for kind in KINDS:
             for iid, (at, has, item) in raw["items"][kind].items():
                 item = read(kind, item)
-                if item is None or not _is_id(iid) or not isinstance(has, str):
+                if item is None or not is_id(iid) or not isinstance(has, str):
                     raise ValueError("not an item")
-                self.records[kind][iid] = Record(kind, item, _ms(at), has)
+                self.records[kind][iid] = Record(kind, item, read_ms(at), has)
         self.on = raw["on"] is True
 
     def save(self):
@@ -563,7 +159,7 @@ class Sync:
                "items": {kind: {iid: [r.at, r.has, wire(kind, r.item)] for iid, r in records.items()}
                          for kind, records in self.records.items()}}
         text = json.dumps(raw, separators=(",", ":"), ensure_ascii=False)
-        if _print_of(text) == self._saved:
+        if print_of(text) == self._saved:
             return
         os.makedirs(os.path.dirname(os.path.abspath(self.path)), mode=0o700, exist_ok=True)
         tmp = self.path + ".tmp"
@@ -573,7 +169,7 @@ class Sync:
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, self.path)
-        self._saved = _print_of(text)
+        self._saved = print_of(text)
 
     # ── the user's choice ──
     def turn_on(self):
@@ -692,7 +288,7 @@ class Sync:
 
     def _take(self, kind, iid, at, text):
         """Something the server has."""
-        r, has = self.records[kind].get(iid), _print_of(text)
+        r, has = self.records[kind].get(iid), print_of(text)
         item = {"gone": at}
         if text is not None:
             try:
@@ -774,7 +370,7 @@ class Sync:
                          fresh)
         for root in self.store.data.get("gone", ()):
             r = records.get(root)
-            if root in found or not _is_id(root):
+            if root in found or not is_id(root):
                 continue
             if r is None and self.cursor == 0:  # the server may know it, we don't (yet)
                 records[root] = Record("task", {"gone": now})
@@ -789,13 +385,13 @@ class Sync:
         chain, last = shown(copies), copies[-1][1]
         if chain.state == "open" and chain.days[-1] < today:
             chain = chain._replace(state="dropped")     # left behind long ago: don't dig it out
-        first = min(now, _day_ms(chain.days[0]))
+        first = min(now, day_ms(chain.days[0]))
         ended = first if chain.state == "open" else \
-            min(now, _day_ms(_later(chain.days[-1], chain.state == "dropped")))
+            min(now, day_ms(read_later(chain.days[-1], chain.state == "dropped")))
         start = copies[0][1].get("from")
-        return {"title": [_title(last["title"]), first], "prio": [last["prio"], first],
-                "end": [_end_of(chain), ended], "pos": [_day_ms(chain.days[-1]) + place, first],
-                "days": frozenset(chain.days), "from": start if _is_day(start) else None}
+        return {"title": [title_of(last["title"]), first], "prio": [last["prio"], first],
+                "end": [_end_of(chain), ended], "pos": [day_ms(chain.days[-1]) + place, first],
+                "days": frozenset(chain.days), "from": start if is_day(start) else None}
 
     def _keep_order(self, order, fresh):
         """order: today's tasks. Give a new place to those that are new, or were moved."""
@@ -809,7 +405,7 @@ class Sync:
             at = item["pos"][1] if root in fresh else self._stamp(item)
             records[root].put({**item, "pos": [place, at]})
         known = [root for root in order if root not in fresh]
-        kept = {known[i] for i in _rising([(pos(root), root) for root in known])}
+        kept = {known[i] for i in read_rising([(pos(root), root) for root in known])}
         if len(kept) == len(order):
             return
         above = []                              # for each task, the next place below it
@@ -832,14 +428,14 @@ class Sync:
         out = {}
         for e in self.log.entries:
             try:
-                out[e.id] = ({"what": _what([e.title, e.task if _is_id(e.task) else None]),
-                              "when": _when([e.start.isoformat(), e.secs])}, int(e.end.timestamp() * 1000))
+                out[e.id] = ({"what": read_what([e.title, e.task if is_id(e.task) else None]),
+                              "when": read_when([e.start.isoformat(), e.secs])}, int(e.end.timestamp() * 1000))
             except (ValueError, OverflowError):
                 pass                            # a time that no other computer would take
-        return {iid: v for iid, v in out.items() if _is_id(iid)}
+        return {iid: v for iid, v in out.items() if is_id(iid)}
 
     def _estimates(self):
-        return {root: ({"minutes": m}, 0) for root, m in self.log.estimates.items() if _is_id(root)}
+        return {root: ({"minutes": m}, 0) for root, m in self.log.estimates.items() if is_id(root)}
 
     def _absorb_log(self, kind, found, mark):
         records, now = self.records[kind], self.now()
@@ -861,7 +457,7 @@ class Sync:
                 r.put({**({} if "gone" in r.item else r.item), **new})
         for name in self.log.gone or ():
             iid = name[len(mark):]
-            if not name.startswith(mark) or iid in found or not _is_id(iid):
+            if not name.startswith(mark) or iid in found or not is_id(iid):
                 continue
             r = records.get(iid)
             if r is None and self.cursor == 0:

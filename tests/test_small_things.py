@@ -14,7 +14,7 @@ from parasang.system import updates  # noqa: E402
 from parasang.system import sound  # noqa: E402
 from parasang.timer import idle  # noqa: E402
 from parasang.art.look import SIZES, look_of  # noqa: E402
-from parasang.timer.store import DEFAULT_SETTINGS  # noqa: E402
+from parasang.timer.values import DEFAULT_SETTINGS  # noqa: E402
 
 
 # ── away ──
