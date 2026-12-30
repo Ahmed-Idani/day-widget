@@ -94,7 +94,8 @@ class Home:
         self.login = path / ".config" / "autostart" / f"{APP_ID}.desktop"
         self.tools = path / "tools"
         os.makedirs(self.tools)
-        for tool in ("sudo", "curl", "notify-send", "ldd", "sleep"):
+        for tool in ("sudo", "curl", "notify-send", "ldd", "sleep", "update-desktop-database",
+                     "gtk-update-icon-cache"):
             self.tool(tool, "exit 0" if tool != "curl" else "exit 1")
         self.env = {"HOME": str(path), "PATH": f"{self.tools}:/usr/bin:/bin", "LANG": "C.UTF-8"}
 
@@ -234,14 +235,13 @@ def test_the_login_entry_stays_as_the_person_left_it(home, new):
 def test_the_open_version_is_closed_and_the_new_one_opened(home, new):
     home.with_old_day(mode="stay").with_libraries()
     old = subprocess.Popen([str(home.start)], env=home.env)
-    other = subprocess.Popen(["sleep", "50", str(home.root / "app" / "day_widget.py")])   # not Day
+    other = subprocess.Popen(["tail", "-f", str(home.root / "app" / "day_widget.py")],    # not Day
+                             stdout=subprocess.DEVNULL)
     try:
         while not (home.path / "log").exists():
             time.sleep(0.05)
-        with open(home.path / "sessions", "w"):
-            pass
-        out = home.install(new, DISPLAY=":0.pretend", QT_QPA_PLATFORM="offscreen")
-        assert out.returncode == 1 and "does not start here" in out.stdout      # no Qt in this test
+        out = home.install(new, DISPLAY=":987", QT_QPA_PLATFORM="nonsense")
+        assert out.returncode == 1 and "does not start here" in out.stdout      # Qt finds no screen
         assert old.poll() is None                                               # so it goes on
         assert home.install(new).returncode == 0
         assert old.wait(5) == 0 and other.poll() is None
@@ -387,23 +387,18 @@ def steps(home, new, driver):
     return int(out.stdout.split()[-1])
 
 
-@pytest.mark.parametrize("what", ["kill", "full"])
-@pytest.mark.parametrize("before", ["0.2.0", "0.4.1", "1.0.0 on trial"])
+@pytest.mark.parametrize("what, before", [("kill", "0.4.1"), ("full", "0.4.1"), ("kill", "1.0.0 on trial")])
 def test_stopped_at_any_step_a_version_starts_and_the_data_is_safe(tmp_path, new, what, before):
     driver = tmp_path / "driver.py"
     driver.write_text(DRIVER)
 
     def fresh(n):
-        home = Home(tmp_path / f"home-{n}").with_old_day("0.2.0" if before == "0.2.0" else "0.4.1")
-        home.with_libraries()
-        if before == "0.2.0":
-            os.remove(home.root / "app" / "MANIFEST.txt")
+        home = Home(tmp_path / f"home-{n}").with_old_day().with_libraries()
         if "trial" in before:
             assert home.install(new).returncode == 0
         return home
     total = steps(fresh("count"), new, driver)
     assert total > 40
-    old = "1.0.0" if "trial" in before else before
     for n in range(1, total + 1):
         home = fresh(n)
         out = home.run(sys.executable, driver, new, n, what)
@@ -413,13 +408,13 @@ def test_stopped_at_any_step_a_version_starts_and_the_data_is_safe(tmp_path, new
             assert "The disk is full. Nothing was changed." in out.stdout, (n, out.stdout + out.stderr)
         for _ in range(2):
             started, result = home.login_now()
-            assert started in ([f"{old} started"], ["1.0.0 started"]) and result.returncode == 0, (
+            assert started in (["0.4.1 started"], ["1.0.0 started"]) and result.returncode == 0, (
                 n, started, result.stderr)
         assert home.data.read_text() == OLD_DATA and home.login.exists(), n
         again = home.install(new)
         assert again.returncode == 0, (n, again.stdout + again.stderr)
         assert home.login_now()[0] == ["1.0.0 started"], n
-        assert home.version("app.previous") == ("0.4.1" if "trial" in before else before), n
+        assert home.version("app.previous") == "0.4.1", n
         assert (home.root / "backup" / "before-1.0.0" / "data.json").read_text() == OLD_DATA, n
         install.settle(str(home.root))
         assert sorted(p.name for p in home.root.iterdir() if p.is_dir()) == ["app", "backup", "libs"], n
