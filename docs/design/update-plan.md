@@ -18,7 +18,7 @@ This has a good side: the install command always takes `install.sh` from `main`.
 **If GTK vanished now,** I made a 0.5.0 without GTK and installed it over 0.4.1 with today's `install.sh`, in a temporary home, from a local server instead of GitHub:
 
 - Without Day (new), Day no longer starts. It prints one line in a terminal nobody sees. At login there is just no widget. **(T)**
-- With Day (new), it works. **(T)**
+- With Day (new), it works, also at login. **(T)**
 - If the installer is killed or the disk gets full while it copies, the old Day is already deleted and the new one is half there. Nothing starts. This can happen today, with any update. **(T)**
 - If `updates.py` is killed between its two renames, there is no `app/`, only `app.previous/`. **(T)**
 - After an Ubuntu upgrade with a new Python, `venv/` stops working. Today the GTK Day still opens. Without GTK, nothing would. **(R)**
@@ -34,7 +34,7 @@ This has a good side: the install command always takes `install.sh` from `main`.
 5. **Change over.** Close the old Day, rename `app` to `app.previous` and `app.new` to `app`, start the new one.
 6. **Go back by itself.** The start script `day-widget` knows the update is fresh. If the new Day ends with an error, or did not run for a minute in three starts, the script puts `app.previous` back and starts it. If `app/` is missing, it does the same.
 
-I built steps 3 to 6 small, with pretend Days, and killed them after each of 11 steps: every time a Day started, running the update again worked, and the data was the same. A new Day that exits, crashes or hangs went back to the old one. **(T)**
+I built steps 3 to 6 small, with pretend Days, and killed them after each of 12 small steps: at the next two logins a Day started every time, running the update again worked, and the data was the same. A new Day that exits, crashes or hangs went back to the old one. **(T)**
 
 | If… | the person has | and sees |
 |---|---|---|
@@ -45,11 +45,15 @@ I built steps 3 to 6 small, with pretend Days, and killed them after each of 11 
 | the new Day does not start | the old Day again | "The new Day did not start, so the old one is back. Nothing is lost." |
 | all is well | the new Day | their history, and once: "Day is a focus timer now. Your old tasks are still saved." |
 
+**At login.** Today the login entry (`~/.config/autostart/io.github.ahmed_idani.DayWidget.desktop`) runs `~/.local/bin/day-widget`, which opens the old Day, also for people who have Day (new). The new Day keeps both names. So the same entry opens the new Day after the update, and the old one if step 6 went back **(T)**, and nobody has to change anything. Only its description changes, "today's tasks" is wrong now. One thing to repair: today's installer switches the login start on again for people who had switched it off or removed it **(T)**. The new one leaves their choice alone.
+
 **X11 and Wayland.** Both Days are X11 programs and use XWayland on Wayland **(R)**, so where the old one runs the new one can. Qt needs a few more system libraries than GTK (`libxcb-cursor0`). The installer asks for the password for them; without it, step 3 fails and nothing changes.
 
 **The data.** The new Day writes the same files. The code of 0.3.0, 0.4.0 and 0.4.1 read data written by the new one: every task was there, and in 0.4 every minute. 0.3.0 doesn't know the minutes and leaves their file alone. **(T)** They forget the daily goal and the length of a running countdown when they save. Computers with 0.4.1 and 0.5.0 can sync with each other: the entries have the same form. **(R)**
 
 **Day (new)** disappears from the app menu, and `day-widget --new` just opens Day. The GTK packages stay, other programs use them.
+
+**The owner's PC** gets it like everybody's: when 0.5.0 is out, run the install command once. No special steps, no files copied by hand.
 
 **From then on** 0.5.0 really checks once a day and shows an update button, with the same steps 1 to 6. This is the last update by hand. People with an old Day only hear of it from the README, the site and the release page, because their Day never asks.
 
@@ -68,7 +72,7 @@ On clean systems in CI: Ubuntu 22.04, 24.04 and the newest, Debian 12, Fedora. E
 |---|---|
 | 1, 2 | no network; network that stops half way; PyPI blocked; wrong checksum; a disk of fixed size that gets full |
 | 3 | without `libxcb-cursor0`; with broken data; on Xvfb, and on a Wayland desktop with and without XWayland |
-| 4, 5 | killed after every step, then started and updated again; the data compared byte by byte |
+| 4, 5 | killed after every step, then started and updated again; the data compared byte by byte; what the login entry opens, with the entry on, switched off and removed |
 | 6 | a new Day that exits, crashes and hangs; one that breaks a week later must *not* go back |
 | all | an Ubuntu upgrade to a newer Python; then a real PC with GNOME on Wayland, and one with X11 |
 
