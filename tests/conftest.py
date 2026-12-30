@@ -1,5 +1,12 @@
 """Fixtures for more than one test file."""
+import os
+import time
+
 import pytest
+
+if hasattr(time, "tzset"):          # what "today" is must not depend on where the tests run
+    os.environ["TZ"] = "UTC"
+    time.tzset()
 
 
 @pytest.fixture

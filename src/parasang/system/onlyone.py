@@ -84,9 +84,13 @@ def take(data_path, wait=8.0):
             break
     _held[path] = fd
     try:
-        os.ftruncate(fd, 0)
+        if fcntl is None:           # Windows can't shorten a file that is locked: spaces over the old number
+            number = b"%-20d" % os.getpid()
+        else:
+            os.ftruncate(fd, 0)
+            number = b"%d" % os.getpid()
         os.lseek(fd, 0, os.SEEK_SET)
-        os.write(fd, b"%d" % os.getpid())
+        os.write(fd, number)
     except OSError:
         pass                        # disk full: the lock itself still holds
     return True

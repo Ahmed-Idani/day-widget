@@ -301,12 +301,12 @@ def test_a_break_goes_on_while_day_is_closed(pc):
 
 def test_a_killed_process_loses_nothing(tmp_path):
     """A real one, killed while its timer runs."""
-    code = ("import sys, os, signal; sys.path.insert(0, sys.argv[1])\n"
+    code = ("import sys, os; sys.path.insert(0, sys.argv[1])\n"
             "from parasang.timer.focus import Focus\nfrom parasang.timer.timelog import TimeLog\n"
             "from parasang.timer.store import Store\n"
             "d = sys.argv[2]\nf = Focus(Store(d + '/data.json'), TimeLog(d + '/time.json'))\n"
-            "f.start('thesis', 25)\nos.kill(os.getpid(), signal.SIGKILL)\n")
-    assert subprocess.run([sys.executable, "-c", code, os.path.join(ROOT, "src"), str(tmp_path)]).returncode == -9
+            "f.start('thesis', 25)\nos.kill(os.getpid(), 9)\n")
+    assert subprocess.run([sys.executable, "-c", code, os.path.join(ROOT, "src"), str(tmp_path)]).returncode in (-9, 9)
     log = TimeLog(str(tmp_path / "time.json"))
     f = Focus(Store(str(tmp_path / "data.json")), log)
     assert f.view().state == "run" and f.view().title == "thesis" and log.entries == []

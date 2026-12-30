@@ -8,6 +8,7 @@ import posixpath
 import sys
 
 from parasang import NAME
+from parasang.system import windows
 
 
 def data_path(env=None, system=None, home=None):
@@ -67,9 +68,10 @@ Terminal=false
 
 
 class Login:
-    """Whether the installed app starts at login. Linux so far; elsewhere the installer does it.
+    """Whether the installed app starts at login. None where it is not installed.
 
-    The switch is the file that desktops read, and Hidden=true in it, which is how their own
+    On Windows the switch is in the registry (windows.py), and Windows has one of its own beside
+    it. On Linux it is the file that desktops read, and Hidden=true in it, which is how their own
     settings turn a program off, too. So an update that finds the file can see the choice.
     """
 
@@ -80,7 +82,11 @@ class Login:
         config = env.get("XDG_CONFIG_HOME") or os.path.join(home, ".config")
         self.path = os.path.join(config, "autostart", f"{APP_ID}.desktop")
         self.launcher = os.path.join(home, ".local", "bin", "day-widget")
-        self.there = system.startswith("linux") and not env.get("DAY_WIDGET_DATA") \
+        self.windows = system == "win32"
+        if self.windows:
+            self.root = os.path.join(env.get("LOCALAPPDATA") or os.path.join(home, "AppData", "Local"), "day-widget")
+            self.launcher = windows.places(self.root)["start"]
+        self.there = (self.windows or system.startswith("linux")) and not env.get("DAY_WIDGET_DATA") \
             and os.path.isfile(self.launcher)
 
     def _lines(self):
@@ -95,6 +101,8 @@ class Login:
         """True, False, or None if it can't be set here."""
         if not self.there:
             return None
+        if self.windows:
+            return windows.starts_at_login()
         lines = [line.replace(" ", "").lower() for line in self._lines()]
         return bool(lines) and not {"hidden=true", "x-gnome-autostart-enabled=false"} & set(lines)
 
@@ -102,6 +110,8 @@ class Login:
         """Raises OSError if it can't be saved."""
         if not self.there:
             return
+        if self.windows:
+            return windows.start_at_login(on, self.root)
         lines = self._lines() or ENTRY.format(name=NAME, launcher=self.launcher, id=APP_ID).splitlines()
         lines = [line for line in lines if not line.lower().startswith(
             ("hidden", "x-gnome-autostart-enabled"))]

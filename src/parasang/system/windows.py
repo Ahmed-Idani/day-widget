@@ -187,7 +187,7 @@ def running():
         return 0
     except OSError:
         os.lseek(fd, 0, os.SEEK_SET)
-        number = os.read(fd, 20)
+        number = os.read(fd, 20).strip()
         return int(number) if number.isdigit() else -1
     finally:
         os.close(fd)                # frees the lock, too

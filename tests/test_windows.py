@@ -187,3 +187,20 @@ def test_only_one_has_the_data(tmp_path, monkeypatch):
         other.kill()
         other.wait()
     assert windows.running() == 0
+
+
+@only_windows
+def test_the_switch_in_the_settings(tmp_path, monkeypatch):
+    from parasang.system.platform import Login
+    env = {"LOCALAPPDATA": str(tmp_path)}
+    assert Login(env=env).on is None            # not installed
+    (tmp_path / "day-widget").mkdir()
+    (tmp_path / "day-widget" / "start.pyw").write_text("")
+    login = Login(env=env)
+    assert login.on is False
+    try:
+        login.set(True)
+        assert login.on is True
+    finally:
+        login.set(False)
+    assert login.on is False
