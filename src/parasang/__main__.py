@@ -10,7 +10,10 @@ import sys
 import threading
 
 if not __package__:                 # started by its path: Python looks beside this file, not above it
-    sys.path[0] = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    HERE = os.path.dirname(os.path.abspath(__file__))
+    if sys.path and os.path.abspath(sys.path[0]) == HERE:       # not so in the Python Windows gets
+        del sys.path[0]
+    sys.path.insert(0, os.path.dirname(HERE))
 
 from parasang import __version__  # noqa: E402
 

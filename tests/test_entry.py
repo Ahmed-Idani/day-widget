@@ -21,6 +21,16 @@ def test_version_and_help_need_no_libraries(tmp_path):
     assert "usage" in run(ROOT, "--help", home=tmp_path).stdout
 
 
+def test_it_keeps_the_path_of_a_python_that_does_not_add_the_scripts_folder():
+    """The Python that Windows gets has its own library first in the path, not this folder."""
+    entry = os.path.join(ROOT, "src", "parasang", "__main__.py")
+    look = ("import runpy, sys\nbefore = list(sys.path)\nsys.argv = ['x', '--version']\n"
+            f"try:\n    runpy.run_path({entry!r}, run_name='__main__')\nexcept SystemExit:\n    pass\n"
+            "print(sys.path[1:] == before)")
+    out = subprocess.run([sys.executable, "-I", "-S", "-c", look], capture_output=True, text=True, timeout=60)
+    assert out.stdout.splitlines()[-1:] == ["True"], out.stderr
+
+
 def copy_to(app):
     for rel in updates.app_files(ROOT):
         target = app / rel
