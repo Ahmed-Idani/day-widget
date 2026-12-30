@@ -25,7 +25,7 @@ Parasang is a focus timer that lives on your desktop, in pixel art. This guide c
 curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/parasang/main/install.sh | bash
 ```
 
-It installs the latest release into your home folder, adds **Parasang** to your apps and to startup, and opens it. It downloads about 90 MB, and needs 450 MB of free space while it works and 250 MB after. If a system library is missing it asks for your password once, to install it. Prefer clicking? Use the [install page](https://ahmed-idani.github.io/parasang/).
+It installs the latest release into your home folder, adds **Parasang** to your apps and to startup, and opens it. It downloads about 90 MB, and needs 450 MB of free space while it works and 250 MB after. If a system library is missing it asks for your password once, to install it. Prefer clicking? Use the [install page](https://parasang.ahmedbuilds.dev/).
 
 **Windows** 10 or 11 (64-bit). Open **PowerShell** from the Start menu and run:
 
@@ -104,6 +104,7 @@ Study or work next to each other: a private group sees how long everybody focuse
 - **The three dots** at the top right have the rest: the code, the goal, another group, and leaving. You can be in 3 groups, with up to 20 people each.
 - **The goal** is for everybody together, in hours a week. Who started the group sets it.
 - **The week** starts on Monday. Time from before you joined stays private. Nobody sees what you worked on.
+- **Sign out** and **delete the account** in the settings, under **Account**. Deleting removes everything at once; the server's backups forget it within 14 days.
 
 ## Sync
 
@@ -156,7 +157,8 @@ Running it from a copy of the source code (a `git clone`)? Update with `git pull
 
 - **No account needed, no tracking.** Your time never leaves your computer, unless you turn on [sync](#sync).
 - **If you sign in for groups,** Parasang sends your nickname, and for each of the last seven days your minutes. Never what you worked on. Your group sees the same.
-- **If you turn on sync,** Parasang sends your time entries, and the tasks and estimates of older versions, with their names. They are stored so that whoever runs the server can read them, and only your own account gets them back. **erase the synced copy** deletes them at once; the server's nightly backups forget them within 14 days. Signing in alone never turns sync on.
+- **If you turn on sync,** Parasang sends your time entries, and the tasks and estimates of older versions, with their names. They are stored so that whoever runs the server can read them, and only your own account gets them back. **erase the synced copy** deletes them at once; the server's backups forget them within 14 days. Signing in alone never turns sync on.
+- **Who runs the server** has a private page that shows nicknames, groups, when somebody was last here, minutes and finished tasks per day, and, only for people who use sync, their tasks and time entries when it opens them. Every such look is written down. It's there to keep the server working, to help, and to stop abuse.
 - **Without an account, the only network traffic** is the daily update check with GitHub while **Updates** is on, and the download when you click update: the new version from GitHub, and sometimes PySide6, the library it is drawn with, from PyPI. Nothing about you is sent: no id, no names, no usage data.
 - **Only you can read these files.** Other users of the computer can't.
 - **Your data is two files** in `~/.local/share/parasang` on Linux and `%APPDATA%\parasang` on Windows: `time.json` has your time, `data.json` your settings and old tasks. It's plain JSON. What sync remembers is in `sync.json`.

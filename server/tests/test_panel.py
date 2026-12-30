@@ -1,4 +1,5 @@
 """The control panel: who gets in, what its database login can't do, and what it shows."""
+import re
 import json
 import time
 
@@ -11,7 +12,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from server import db, migrate  # noqa: E402
-from server.panel import numbers  # noqa: E402
+from server.panel import database, numbers, pages  # noqa: E402
 from server.panel.app import create_app, read_links  # noqa: E402
 from server.tests import pg  # noqa: E402
 
@@ -86,7 +87,7 @@ def panel(where, prometheus=None, clock=lambda: NOW):
 def test_nothing_is_shown_without_the_right_login(where):
     with panel(where) as c:
         paths = [r.path.replace("{who}", "a") for r in c.app.routes if r.path not in ("/health", "/static")]
-        assert len(paths) == 5
+        assert len(paths) == 6
         for path in paths + ["/static/panel.css", "/nothing", "/docs", "/openapi.json"]:
             for method in ("GET", "POST"):
                 for bad in ("", "Bearer", "Basic abc", f"Bearer {token()}x"):
@@ -157,7 +158,7 @@ def test_online_means_the_last_twelve_minutes(where):
 
 def test_names_stay_text_and_pages_are_not_kept(where):
     with panel(where) as c:
-        for path in ("/", "/people", "/people/b"):
+        for path in ("/", "/people", "/people/b", "/database"):
             r = c.get(path)
             assert "<script>x" not in r.text and r.headers["cache-control"] == "no-store"
             assert "noindex" in r.headers["x-robots-tag"] and "default-src 'none'" in r.headers["content-security-policy"]
@@ -186,3 +187,41 @@ def test_links_carry_no_secrets(tmp_path):
     file.write_text(json.dumps([{"name": "x", "url": "https://a.example/b", "group": "g"}]))
     assert len(read_links(file)) == 1
     assert read_links(None) == []
+
+
+def test_the_database_page_draws_what_is_there_and_shows_no_content(where):
+    with panel(where) as c, db.connect(where) as con:
+        page = c.get("/database").text
+        for name in ("users", "sessions", "teams", "members", "totals", "items", "logins", "codes", "erased"):
+            assert f'<section id="{name}">' in page
+        assert "members.team belongs to teams" in page and "0001_start" in page and "doesn't keep that" in page
+        for secret in ("Nomad 3", "x&lt;/script", "SECRETINVITE", "hash-a", "token-a", "Oasis", "cactus"):
+            assert secret not in page
+        tables = int(re.search(r"(\d+) tables", page)[1])
+        assert not con.execute("""SELECT c.relname, a.attname FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid
+            WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND a.attnum >= 0 AND NOT a.attisdropped
+              AND c.relname NOT IN ('migrations', 'schema_migrations')
+              AND (col_description(c.oid, a.attnum) IS NULL OR obj_description(c.oid, 'pg_class') IS NULL)""").fetchall()
+        # a release that changes the tables: right on the next look
+        con.execute("CREATE TABLE camels (id INT PRIMARY KEY, rider TEXT REFERENCES users)")
+        con.execute("COMMENT ON COLUMN camels.rider IS 'Who <rides> it'")
+        page = c.get("/database").text
+        assert "camels.rider belongs to users" in page and "Who &lt;rides&gt; it" in page and f"{tables + 1} tables" in page
+
+
+def test_slow_questions_come_from_a_function_that_the_cluster_makes(where):
+    with panel(where) as c, db.connect(where) as con:
+        con.execute("CREATE SCHEMA watch")
+        con.execute("CREATE FUNCTION watch.slow() RETURNS TABLE (query TEXT, calls BIGINT, ms FLOAT8) LANGUAGE sql AS "
+                    "$$ SELECT 'SELECT <x>  FROM t WHERE a = $1', 1200::bigint, 3.25::float8 $$")
+        con.execute("GRANT USAGE ON SCHEMA watch TO day_panel")
+        page = c.get("/database").text
+        assert "SELECT &lt;x&gt; FROM t WHERE a = $1" in page and "1,200" in page and "3.2 ms" in page
+
+
+def test_tables_that_point_at_each_other_can_be_drawn():
+    def made(name, *to):
+        return {"name": name, "about": "", "columns": [{"name": x, "type": "text", "key": False, "points": x, "about": ""} for x in to]}
+    found = [made("a", "b"), made("b", "a"), made("c", "c"), made("d")]
+    assert database.levels(found)["d"] is None
+    assert pages.drawing(found).count("<path") == 2 and pages.drawing([])

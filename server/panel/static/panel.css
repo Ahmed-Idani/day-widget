@@ -141,6 +141,18 @@ th { color: var(--soft); }
 .facts dt { color: var(--soft); font-size: 15px; }
 .private { padding: 16px 20px 20px; background: var(--raised); box-shadow: inset 4px 0 var(--coral); }
 .private button { margin-top: 14px; }
+.map { display: block; margin-top: 14px; font: 14px var(--mono); }
+.map text { fill: var(--text); }
+.map .key { fill: var(--amber); }
+.map .type { fill: var(--soft); text-anchor: end; }
+.map .box { fill: var(--raised); }
+.map .title { fill: var(--line); }
+.map .table { font-weight: 700; }
+.map path { fill: none; stroke: var(--edge); stroke-width: 2; }
+.map path:hover { stroke: var(--teal); }
+.words section { margin-top: 32px; }
+td.long { white-space: normal; min-width: 14em; }
+td code { font-size: 14px; overflow-wrap: anywhere; }
 @media (min-width: 900px) {
   .tiles { grid-template-columns: 1fr 1.6fr; gap: 64px 72px; }
   .tiles.half { grid-template-columns: 1fr 1fr; }

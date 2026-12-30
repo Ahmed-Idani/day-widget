@@ -1,8 +1,8 @@
 name: Install page
 
-# Publishes site/ to https://parasang.ahmedbuilds.dev/, and beside it which lines the tests
-# run (coverage/, with the badge of the README). The address is set in the repo's settings
-# under Pages, not by a CNAME file here.
+# Publishes site/ as a GitHub page, and beside it which lines the tests run (coverage/, with
+# the badge of the README). https://parasang.ahmedbuilds.dev/ itself is served by the owner's
+# server from the image that server/Dockerfile builds; see server/site.py.
 on:
   push:
     branches: [main]

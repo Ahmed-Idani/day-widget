@@ -7,7 +7,7 @@
 **A focus timer in pixel art. Press start, and a caravan sets out.**
 
 [![Tests](https://github.com/Ahmed-Idani/parasang/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ahmed-Idani/parasang/actions/workflows/ci.yml)
-[![Coverage](https://parasang.ahmedbuilds.dev/coverage/badge.svg)](https://parasang.ahmedbuilds.dev/coverage/)
+[![Coverage](https://ahmed-idani.github.io/parasang/coverage/badge.svg)](https://ahmed-idani.github.io/parasang/coverage/)
 [![Release](https://img.shields.io/github/v/release/Ahmed-Idani/parasang?label=release&color=c96a2b)](https://github.com/Ahmed-Idani/parasang/releases/latest)
 [![Linux and Windows](https://img.shields.io/badge/runs%20on-Linux%20%7C%20Windows-c96a2b)](#install)
 [![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial-c96a2b)](#license)
@@ -45,7 +45,7 @@ It updates itself, and [goes away cleanly](docs/guide.md#uninstall). macOS and A
 
 ## Private by default
 
-No ads, no tracking, no account needed. Your data is a [readable file on your computer](docs/guide.md#privacy-and-your-data). It goes online to look for updates once a day, and for groups or sync if you turn them on.
+No ads, no tracking, no account needed. Your data is a [readable file on your computer](docs/guide.md#privacy-and-your-data). It goes online to look for updates once a day, and for groups or sync if you turn them on. I run the server for those two, and I can see who is active and, if you sync, what you worked on: [what exactly, and why](https://day-api.ahmedbuilds.dev/privacy).
 
 ## Work on it
 

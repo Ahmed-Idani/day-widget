@@ -11,6 +11,7 @@ All notable changes to Parasang, which was called Day up to 0.4.1. The format fo
 - Groups show everybody's hours, no longer finished tasks.
 - A pause survives a restart.
 - One app instead of two: Parasang takes the place of Day and of **Day (new)**. Your history is copied to `~/.local/share/parasang`; Day's files stay where they were.
+- Privacy, for people with an account: the person who runs the server (me) now has a private page that shows nicknames, groups, when somebody was last here, and minutes and finished tasks per day. If you use sync, I can open your time entries and old tasks there too, and every look is written down. The [privacy page](https://day-api.ahmedbuilds.dev/privacy) says it all. Without an account nothing changes: Parasang still sends nothing about you.
 - The license: [PolyForm Noncommercial](LICENSE) instead of MIT. Free for everybody, also at work, but nobody else may sell it. Versions up to 0.4.1 stay MIT.
 - Updating is safe at every moment. The new version is made ready beside the old one and tried on a copy of your data. Without a connection, with a full disk or if it does not start here, nothing changes. If it does not start later, the old one comes back by itself.
 - The installer needs no GTK and no `python3-venv`. It asks for your password only if a system library is missing.

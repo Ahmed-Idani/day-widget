@@ -92,7 +92,7 @@ class Layout:
         self.w, self.h, self.s = w, h, s
         foot = round(h * 0.24) if m.foot is None else round(m.foot / s)
         self.road = max(1, h - min(foot, h * 2 // 3))   # where the travellers walk
-        self.name, self.name_k = fit_text(m.name, w - (self.name_room if w >= 100 else 16), 2)
+        self.name, self.name_k = fit_text(m.name, w - (self.name_room if w >= 140 else 16), 2)
         self.name_h = 7 * self.name_k if self.name else 0
         time = m.time if m.state != "done" else "00:00"
         top = self.first + self.name_h + 8 + self.head
