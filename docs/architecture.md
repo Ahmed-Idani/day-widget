@@ -88,6 +88,8 @@ They pick the size of their art pixels themselves (about 180 across) and keep th
 
 **Repainting.** A scene always draws its whole picture and knows nothing of this. In Qt each frame is drawn into a `Recording` first, `changed()` compares it with the one before, and only the rectangles that differ are repainted, with the text on top of them. `Picture` in `painter.py` keeps the last recording (rectangles, no pixels), so when something in front of the scene is repainted the scene is not asked again. Repainting the whole card (`card.update()`) always draws the scene anew, so after a change of theme, size, page or progress call that and nothing old is left. The pixel-art widgets (`Drawn` in `widgets.py`) are painted from a recording in the same way.
 
+**What it costs.** Percent of one core over 30 seconds, size M, in Xvfb on a laptop that was busy with other work, one run each, so take them as a rough size (December 2026): waiting 0.0, paused 0.0, hidden 0.0, running with animations 1.6 (Deep Desert) to about 3.5 (Night rain), running once the scene rests 0.5, the small window 0.9, animations off 0.6. Measure again after a change to the drawing.
+
 **Old tasks.** The versions before 1.0 were a list of tasks. The tasks stay in `data.json` and nothing in the UI changes them: never call `Store.tasks`, `ensure_today()` or anything else that rolls them over. Only sync, if somebody turned it on, still does, because the other computers may run an older version. A test opens an old file, uses everything and compares.
 
 **The clock.** `DayWindow.tick()` runs once a second while the time runs, twice a minute while it stands still, and just when a session ends while nobody sees the window. It asks `Desk.tick(idle)` and draws again only if the view is another one.
