@@ -1,6 +1,6 @@
 """Pictures of the journey scenes without the app, a screen or a toolkit.
 
-    PYTHONPATH=. python tests/scene_pictures.py OUT_FOLDER [desert|sea|forest|wonders] [name ...]
+    PYTHONPATH=. python tests/scene_pictures.py OUT_FOLDER [desert|sea|forest|wonders|nightrain] [name ...]
 
 Bitmap offers the calls in scenes.DRAW_CALLS and paints them into plain bytes;
 png() writes them down. Without names all pictures of the theme are made.
@@ -13,6 +13,7 @@ from dataclasses import replace
 
 from day.scenes.forest import ForestScene, MiniForest
 from day.scenes.journey import JourneyScene, MiniJourney, Moment
+from day.scenes.nightrain import MiniNightRain, NightRainScene
 from day.scenes.sea import MiniSea, SeaScene
 from day.scenes.wonders import MiniWonders, WondersScene
 from look import look_from_settings
@@ -153,6 +154,9 @@ THEMES = {
         focus=dict(foot=144, progress=0.7), start=dict(foot=192, place=9),
         done=dict(foot=72, progress=0.7), phone=dict(foot=360, place=14), **{
             "break": dict(foot=120)})),
+    "nightrain": (NightRainScene, MiniNightRain, dict(
+        start=dict(foot=180, hour=22), done=dict(foot=162), phone=dict(foot=336, hour=6.25),
+        focus=dict(foot=138, hour=21), **{"break": dict(foot=114)})),
 }
 
 
