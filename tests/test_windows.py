@@ -45,6 +45,9 @@ def test_it_finds_the_data_where_the_app_keeps_it(monkeypatch):
 @pytest.fixture
 def root(tmp_path, monkeypatch):
     monkeypatch.setattr(windows, "MAIN", "day_widget.py")
+    if sys.platform != "win32":
+        import fcntl
+        monkeypatch.setattr(windows, "lock", lambda fd: fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB))
     for name in ("app", "app.previous"):
         (tmp_path / name).mkdir()
         (tmp_path / name / "day_widget.py").write_text(name)
@@ -96,6 +99,18 @@ def test_three_starts_without_a_minute_are_enough(root, monkeypatch):
     for _ in range(4):
         windows.start(str(root))
     assert which(root) == "app.previous"
+
+
+def test_clicking_the_icon_many_times_is_one_try(root, monkeypatch):
+    def run(command, stderr, **_):              # while the first one runs, five more
+        for _i in range(5):
+            assert windows.start(str(root)) == 0
+        assert (root / "app" / "trial").read_text() == "1\n"
+        return subprocess.CompletedProcess(command, 0)
+    monkeypatch.setattr(subprocess, "run", run)
+    windows.start(str(root))
+    assert which(root) == "app" and monkeypatch.said == []
+    assert monkeypatch.opened == [str(root / "app" / "day_widget.py")] * 5
 
 
 def test_what_breaks_after_the_trial_is_not_the_update(root, monkeypatch):

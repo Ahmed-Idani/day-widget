@@ -261,6 +261,17 @@ def _go_back(root):
     return True
 
 
+def _alone(root):
+    """A lock to hold while a version is on trial, or None if another start holds it."""
+    f = open(os.path.join(root, "start.lock"), "a+b")
+    try:
+        lock(f.fileno())
+    except OSError:
+        f.close()
+        return None
+    return f
+
+
 def start(root=HERE, args=()):
     """start.sh for Windows. An update is on trial (app/trial) until it has run for a minute."""
     app, previous = os.path.join(root, "app"), os.path.join(root, "app.previous")
@@ -270,7 +281,9 @@ def start(root=HERE, args=()):
     if not _main_in(app) and not _go_back(root):
         say(f"{NAME} is not completely installed. Run the install command again.", 0x10)
         return 1
-    if os.path.isfile(trial) and _main_in(previous) and not args:
+    # Somebody who clicks the icon five times makes one try, not five: the first holds this lock.
+    alone = _alone(root) if os.path.isfile(trial) and _main_in(previous) and not args else None
+    if alone:
         with open(trial, encoding="ascii", errors="replace") as f:
             starts = f.read().strip()
         starts = int(starts) if starts.isdigit() else 0
@@ -295,6 +308,7 @@ def start(root=HERE, args=()):
             except OSError:
                 pass
             news = f"The new {NAME} did not start, so the old one is back. Nothing is lost."
+        alone.close()
     subprocess.Popen([sys.executable, _main_in(app), *args], cwd=home, creationflags=ALONE,
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if news:
@@ -324,7 +338,7 @@ def uninstall(root=HERE, args=()):
         os.remove(where["menu"])
     try:
         ours = [n for n in os.listdir(root) if n in ("app", "libs", "update", "update.lock", "last-check",
-                "errors.txt", "start.pyw", "parasang.ico") or n.startswith(("app.", "python-", "download-"))]
+                "errors.txt", "start.lock", "start.pyw", "parasang.ico") or n.startswith(("app.", "python-", "download-"))]
     except OSError:
         ours = []
     for name in ours:

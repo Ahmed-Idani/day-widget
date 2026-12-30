@@ -14,6 +14,7 @@ import signal
 import subprocess
 import sys
 import tarfile
+import threading
 import time
 import urllib.error
 import zipfile
@@ -308,6 +309,23 @@ def test_opening_and_closing_it_often_is_no_failure(home, new):
     home.with_old_day().with_libraries()
     assert home.install(new).returncode == 0
     assert all(home.login_now()[0] == ["1.0.0 started"] for _ in range(6))
+
+
+def test_clicking_the_icon_many_times_is_one_try(home, tmp_path):
+    home.with_old_day().with_libraries()
+    assert home.install(release(tmp_path / "new", "1.0.0", "stay")).returncode == 0
+    threads = [threading.Thread(target=home.run, args=(home.start,)) for _ in range(6)]
+    for t in threads:
+        t.start()
+    log, end = home.path / "log", time.monotonic() + 30
+    while not (log.exists() and log.read_text().count("started") == 6):
+        assert time.monotonic() < end
+        time.sleep(0.05)
+    assert (home.root / "app" / "trial").read_text() == "1\n" and home.version() == "1.0.0"
+    subprocess.run(["pkill", "-9", "-f", str(home.root / "app")])
+    for t in threads:
+        t.join(20)
+    assert home.version() == "1.0.0"
 
 
 def test_what_breaks_after_the_first_minute_does_not_go_back(home, tmp_path):

@@ -46,13 +46,19 @@ if ! main_in "$app" >/dev/null && ! go_back; then
   exit 1
 fi
 
-if [ -f "$app/trial" ] && main_in "$previous" >/dev/null && { [ $# -eq 0 ] || [ "$1" = --new ]; }; then
+# Somebody who clicks the icon five times makes one try, not five: the first holds this lock.
+alone() {
+  exec 9< "$app/trial"
+  ! command -v flock >/dev/null || flock -n 9
+}
+
+if [ -f "$app/trial" ] && main_in "$previous" >/dev/null && { [ $# -eq 0 ] || [ "$1" = --new ]; } && alone; then
   starts="$(cat "$app/trial")"
   case "$starts" in [0-9]) ;; *) starts=0 ;; esac
   if [ "$starts" -lt 3 ]; then
     echo $((starts + 1)) > "$app/trial"
     code=0
-    "$python" "$(main_in "$app")" "$@" 2> "$app/errors.txt" || code=$?
+    "$python" "$(main_in "$app")" "$@" 2> "$app/errors.txt" 9>&- || code=$?
     case "$code" in
       0 | 75)               # closed, or another one is open: says nothing about this version
         [ ! -f "$app/trial" ] || echo "$starts" > "$app/trial"
@@ -66,4 +72,4 @@ if [ -f "$app/trial" ] && main_in "$previous" >/dev/null && { [ $# -eq 0 ] || [ 
   if go_back; then tell "The new Parasang did not start, so the old one is back. Nothing is lost."; fi
 fi
 
-exec "$python" "$(main_in "$app")" "$@"
+exec "$python" "$(main_in "$app")" "$@" 9>&-
