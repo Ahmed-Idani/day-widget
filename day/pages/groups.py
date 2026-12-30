@@ -139,9 +139,9 @@ class GroupsPage(Page):
     def _nobody(self, p, view):
         app, room, mid = self.app, p.w - 24, p.w // 2
         pictures.group(p.sheet, p.c, p.h - 74, 16, [(0.45, False), (0.7, True)], [1, 0], True)
-        p.panel(6, 16, p.w - 12, p.h - 108, a=0.55)
+        p.panel(6, 24, p.w - 12, p.h - (134 if p.h > 190 else 108), a=0.7)
         if not app.signed_in:
-            y = p.lines("Focus together. Your friends see your hours.", mid, 24, room - 6)
+            y = p.lines("Focus together. Your friends see your hours.", mid, 31, room - 6)
             y = google(p, app, y + 4)
             text = self.app.wrong
             if text:
@@ -149,9 +149,9 @@ class GroupsPage(Page):
             elif p.h > 190:
                 p.lines("Nobody sees what you do.", mid, y, room, dim(INK, 0.8))
         elif not app.club:
-            p.lines(self.app.wrong or "Asking the server..", mid, 34, room, RED if self.app.wrong else INK)
+            p.lines(self.app.wrong or "Asking the server..", mid, 42, room, RED if self.app.wrong else INK)
         else:
-            y = p.lines("Start a group, or join one with a code.", mid, 30, room)
+            y = p.lines("Start a group, or join one with a code.", mid, 34, room)
             p.pair(y + 6, ("new", "NEW", "New group", lambda: self.ask("new"), True),
                    ("join", "JOIN", "Join a group", lambda: self.ask("join"), False), h=17)
             if self.app.wrong:
@@ -163,7 +163,8 @@ class GroupsPage(Page):
         room = (strip - top) // ROW
         members = self.people.cut(group.members, room)
         seeds = [zlib.crc32(m.name.encode()) for m in members]
-        pictures.group(p.sheet, p.c, top, ROW, [(m.frac, m.you) for m in members], seeds, group.goal >= 0)
+        pictures.group(p.sheet, p.c, top, ROW, [(m.frac, m.you) for m in members], seeds, group.goal >= 0,
+                       [18 + min(p.w // 2, 6 * len(m.name)) for m in members])
         several = len(view.groups) > 1
         p.text(group.name, mid, 9, 1, INK, "center", p.w - 70)
         p.text(teams.hours(group), mid, 20, 3, INK, "center")

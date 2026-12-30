@@ -16,7 +16,7 @@ what a person sees of them, and when: one thing at a time, never twice, and neve
       soon as nothing runs.
     - Two clicks in a row are one: START turns into a pause under the pointer.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from day import NAME
 from day.focus import AWAY, BREAK, NO_DISK, NO_NAME, PAUSE, READY, RETRY, RUN, Focus, digits
@@ -265,7 +265,9 @@ class Desk:
         moment = self._moment(f, minutes)
         if party:
             moment = Moment(short(self.sums.today), "", "done", 0.75, moment.hour)
-        note = self._note(f)
+        note = None if party else self._note(f)
+        if note and note.what != "problem":
+            moment = replace(moment, name="")       # the question stands in its place
         return DeskView(
             moment=moment, party=party,
             main="" if party else "start" if ready else "pause" if f.state == RUN else "play",
@@ -275,7 +277,7 @@ class Desk:
             name=f.title if active else "", unnamed=active and f.title == NO_NAME,
             names=tuple(self.focus.usual(NAMES)) if ready and not party and not self.choosing else (),
             lengths=self._lengths(minutes) if self.choosing and ready and not party else (),
-            minutes=minutes, note=None if party else note)
+            minutes=minutes, note=note)
 
     @staticmethod
     def _lengths(minutes):

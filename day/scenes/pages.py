@@ -58,9 +58,10 @@ def week(sheet, c, foot, top, days, goal, picked):
     return out
 
 
-def group(sheet, c, top, step, rows, seeds, goal):
+def group(sheet, c, top, step, rows, seeds, goal, words=()):
     """People on their way to the town, one below the other. rows: [(share of the way 0..1, is it
-    you?)]; seeds: a number for each, for the colour of the coat; goal: whether there is a town."""
+    you?)]; seeds: a number for each, for the colour of the coat; goal: whether there is a town;
+    words: how far the name above each person's feet reaches, so nobody stands on it."""
     _sky(sheet, c, top + 8, moon=(24, 22, 8))
     line = land.dunes(sheet, 11, top + 4, 14, 80, *c.dune[0])
     land.dunes(sheet, 6, top + 6, 9, 62, *c.dune[1])
@@ -75,6 +76,8 @@ def group(sheet, c, top, step, rows, seeds, goal):
         y = top + i * step
         ground = layer(sheet, c, y, shades[min(i, 8)], 30 + i)
         x = 20 + round((end - 20) * share)
+        if i and i <= len(words):
+            x = min(end, max(x, words[i - 1]))
         coat = AMBER if you else COATS[1 + seed % (len(COATS) - 1)]
         steps = [(q, ground[q] - 1, 2, 1) for q in range(8, x, 5)]
         sheet.cells(steps, coat, 0.45)

@@ -106,7 +106,35 @@ def make(name, folder):
                             "QT_QPA_PLATFORM": "offscreen", "DAY_WIDGET_NOW": pc.wall.isoformat(), **env})
 
 
+CLUB = [("Mira", 1210, 0), ("me", 890, 0), ("Jonas", 640, 0), ("Lea", 215, 0)]
+# The pages behind the pages: a click after the other, with a pretend server.
+DEEPER = {"day": ("time", "day 5"), "entries": ("time", "row 0"), "entry": ("time", "row 0", "row 0"),
+          "story": ("time", "story"), "people": ("groups",), "more": ("groups", "menu"),
+          "join": ("groups", "menu", "join"), "account": ("settings", "account"),
+          "sync": ("settings", "account", "sync")}
+
+
+def deeper(name, folder):
+    from day.qt.app import photo
+    from qt_day import QApplication, Day
+    from test_qt_pages import Server, board, settle
+    app = QApplication.instance() or QApplication([])
+    with tempfile.TemporaryDirectory() as tmp:
+        pc = Day(tmp, dt.datetime(2026, 12, 29, 15, tzinfo=TZ), preview=True)
+        today(pc)
+        server = Server()
+        server.boards = [board(*CLUB, goal=4800, owner=True)]
+        pc.win.account, pc.win.club = server, server.exchange({}, "")
+        pc.win.tracked()
+        for key in DEEPER[name]:
+            pc.click(key)
+        settle(pc)
+        photo(pc.win).save(os.path.join(folder, f"{name}.png"))
+        pc.close()
+    app.processEvents()
+
+
 if __name__ == "__main__":
-    where, names = (sys.argv[1] if len(sys.argv) > 1 else HERE), sys.argv[2:] or PICTURES
+    where, names = (sys.argv[1] if len(sys.argv) > 1 else HERE), sys.argv[2:] or [*PICTURES, *DEEPER]
     for one in names:
-        make(one, where)
+        (make if one in PICTURES else deeper)(one, where)

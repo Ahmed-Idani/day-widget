@@ -37,6 +37,21 @@ def _server_name():
     return f"day-widget-{user}"
 
 
+def photo(win):
+    """The card on something like a wallpaper."""
+    w, h = win.card.width() + 80, win.card.height() + 80
+    img = QImage(w, h, QImage.Format.Format_ARGB32_Premultiplied)
+    p = QPainter(img)
+    grad = QLinearGradient(0, 0, w, h)
+    grad.setColorAt(0, QColor.fromRgbF(0.47, 0.16, 0.36))   # Ubuntu-ish aubergine → orange
+    grad.setColorAt(0.6, QColor.fromRgbF(0.80, 0.30, 0.25))
+    grad.setColorAt(1, QColor.fromRgbF(0.96, 0.55, 0.30))
+    p.fillRect(0, 0, w, h, grad)
+    win.card.render(p, QPoint(40, 40), QRegion(), QWidget.RenderFlag.DrawChildren)
+    p.end()
+    return img
+
+
 def snapshot(path, view="timer"):
     """Render the widget over a wallpaper-like backdrop to a PNG (previews, tests).
 
@@ -71,17 +86,7 @@ def snapshot(path, view="timer"):
             win.scene.goal_reached() if event == "goal" else win.scene.rare(), win.frames.wake()))
 
     def shoot():
-        w, h = win.card.width() + 80, win.card.height() + 80
-        img = QImage(w, h, QImage.Format.Format_ARGB32_Premultiplied)
-        p = QPainter(img)
-        grad = QLinearGradient(0, 0, w, h)
-        grad.setColorAt(0, QColor.fromRgbF(0.47, 0.16, 0.36))   # Ubuntu-ish aubergine → orange
-        grad.setColorAt(0.6, QColor.fromRgbF(0.80, 0.30, 0.25))
-        grad.setColorAt(1, QColor.fromRgbF(0.96, 0.55, 0.30))
-        p.fillRect(0, 0, w, h, grad)
-        win.card.render(p, QPoint(40, 40), QRegion(), QWidget.RenderFlag.DrawChildren)
-        p.end()
-        img.save(path)
+        photo(win).save(path)
         app.quit()
     QTimer.singleShot(4000 if event in ("goal", "rare") else 400, win, shoot)
     app.exec()
