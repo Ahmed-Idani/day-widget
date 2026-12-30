@@ -17,6 +17,7 @@ All notable changes to Parasang, which was called Day up to 0.4.1. The format fo
 - `--uninstall` asks whether your history should go too.
 
 ### Added
+- **Windows 10 and 11.** One command in PowerShell, no administrator. It is in the Start menu, starts at login, updates itself, and goes away in Settings, under Apps.
 - Six themes: Desert, Sea, Forest, Wonders, Night rain and Robot. The sky follows your clock, and all but Robot tell a journey in 20 places: one hour of focus is one hour of road.
 - My time: the last seven days as towers, the share of each thing, a daily goal. Click a time to correct it. Export it all as CSV.
 - "You were away 40 min. Keep it or remove it?", as a small question, never a window.
@@ -25,7 +26,7 @@ All notable changes to Parasang, which was called Day up to 0.4.1. The format fo
 - Everything works with the keyboard and has a name for screen readers. Names in any script can be read.
 - Your data is copied to `backup/before-VERSION/` before each update.
 - Parasang can update itself: it asks GitHub once a day and installs the new version with one click.
-- New interface: an icon in the top bar (on Windows in the taskbar) shows whether your timer runs. Its menu pauses it, goes on, starts one of the last things again, and hides or shows Day. Remove it from its own menu or in the settings.
+- An icon in the top bar (on Windows in the taskbar) shows whether your timer runs. Its menu pauses it, goes on, starts one of the last things again, and hides or shows Parasang. Remove it from its own menu or in the settings.
 
 ## [0.4.1] - 2026-12-29
 

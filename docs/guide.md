@@ -147,7 +147,7 @@ While **Updates** is on, Parasang asks GitHub once a day whether a new version e
 
 - **Your version is safe until the new one works.** The new one is downloaded beside it, its checksum must match the release, and it is tried on a copy of your data. If anything goes wrong, nothing was changed.
 - **If the new one does not start later,** the one before comes back by itself. That is possible until the new one has run for a minute; then the one before is removed.
-- **Your data is copied first,** to `backup/before-VERSION/` in `~/.local/share/day-widget`. To go back to it, close Parasang and copy the files one folder up.
+- **Your data is copied first,** to `backup/before-VERSION/` in the [folder with your data](#privacy-and-your-data). To go back to it, close Parasang and copy the files one folder up.
 - **Sometimes a new version needs a system package.** Then it tells you to run the install command once.
 
 Turn **Updates** off and it never asks. You can still update by running the install command again.
@@ -161,10 +161,14 @@ Running it from a copy of the source code (a `git clone`)? Update with `git pull
 - **If you turn on sync,** Parasang sends your time entries, and the tasks and estimates of older versions, with their names. They are stored so that whoever runs the server can read them, and only your own account gets them back. **erase the synced copy** deletes them at once; the server's nightly backups forget them within 14 days. Signing in alone never turns sync on.
 - **Without an account, the only network traffic** is the daily update check with GitHub while **Updates** is on, and the download when you click update: the new version from GitHub, and sometimes PySide6, the library it is drawn with, from PyPI. Nothing about you is sent: no id, no names, no usage data.
 - **Only you can read these files.** Other users of the computer can't.
-- **Your data is two files** in `~/.local/share/day-widget` on Linux: `time.json` has your time, `data.json` your settings and old tasks. It's plain JSON. What sync remembers is in `sync.json`.
+- **Your data is two files** in `~/.local/share/day-widget` on Linux and `%APPDATA%\day-widget` on Windows: `time.json` has your time, `data.json` your settings and old tasks. It's plain JSON. What sync remembers is in `sync.json`.
 - **A file that can't be read is never overwritten.** If `data.json` is ever damaged, a copy is kept next to it (`data.json.broken-…`), and Parasang starts fresh.
 
 ## Uninstall
+
+**Windows:** Settings, **Apps**, **Installed apps**, **Parasang**, **Uninstall**. It asks whether your history should go too.
+
+**Linux:**
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash -s -- --uninstall
@@ -176,7 +180,7 @@ It asks whether your history should go too. If you say no, it stays in `~/.local
 
 **I can't see it.** It is behind your windows on purpose. Press <kbd>Super</kbd>+<kbd>D</kbd> (<kbd>Windows</kbd>+<kbd>D</kbd>), or open **Parasang** from your apps to bring it forward.
 
-**There is no icon in the top bar.** GNOME shows such icons only with an extension. Ubuntu has it on by default: look for *Ubuntu AppIndicators* in the **Extensions** app. On other systems with GNOME, install *AppIndicator and KStatusNotifierItem Support*. The icon appears as soon as it is on.
+**There is no icon.** On Windows it is behind the small arrow in the taskbar; drag it out to keep it in sight. GNOME shows such icons only with an extension. Ubuntu has it on by default: look for *Ubuntu AppIndicators* in the **Extensions** app. On other systems with GNOME, install *AppIndicator and KStatusNotifierItem Support*. The icon appears as soon as it is on.
 
 **It covers my desktop icons.** Drag it somewhere empty. It opens there from now on.
 
@@ -186,6 +190,6 @@ It asks whether your history should go too. If you say no, it stays in `~/.local
 
 **The update failed.** The last line says why. Nothing changed: the version you had goes on. Try again later, or run the install command again.
 
-**"The new Parasang did not start, so the old one is back."** Please [tell us](https://github.com/Ahmed-Idani/day-widget/issues/new/choose), with the file `~/.local/share/day-widget/app.failed/errors.txt`.
+**"The new Parasang did not start, so the old one is back."** Please [tell us](https://github.com/Ahmed-Idani/day-widget/issues/new/choose), with the file `~/.local/share/day-widget/app.failed/errors.txt`, on Windows `%LOCALAPPDATA%\day-widget\app.failed\errors.txt`.
 
-**Something else?** [Open an issue](https://github.com/Ahmed-Idani/day-widget/issues/new/choose) with what happened, what you expected, and your system (`lsb_release -ds`, `echo $XDG_SESSION_TYPE`).
+**Something else?** [Open an issue](https://github.com/Ahmed-Idani/day-widget/issues/new/choose) with what happened, what you expected, and your system (on Linux `lsb_release -ds` and `echo $XDG_SESSION_TYPE`, on Windows `winver`).
