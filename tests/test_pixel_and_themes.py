@@ -199,13 +199,6 @@ def test_unknown_theme_falls_back():
     assert themes.get(None) is themes.THEMES[themes.DEFAULT]
 
 
-@pytest.mark.parametrize("key", list(themes.THEMES))
-def test_css_builds(key):
-    css = themes.css(key)
-    assert ".card" in css and "{" in css
-    assert css.count("{") == css.count("}")
-
-
 def test_rgb():
     assert themes.rgb("#FF0000") == (1.0, 0.0, 0.0)
     assert themes.rgb("00ff00") == (0.0, 1.0, 0.0)

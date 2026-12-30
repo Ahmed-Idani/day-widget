@@ -45,6 +45,8 @@ LATEST_URL = f"{GITHUB}/{REPO}/releases/latest"
 TAG_PREFIX = f"{GITHUB}/{REPO}/releases/tag/"
 DOWNLOAD_URL = f"{GITHUB}/{REPO}/releases/download"
 
+COMMAND = f"curl -fsSL https://raw.githubusercontent.com/{REPO}/main/install.sh | bash"
+
 CHECK_EVERY = dt.timedelta(days=1)
 TAG_RE = re.compile(r"[A-Za-z0-9._-]{1,64}")
 VERSION_RE = re.compile(r"v?(\d{1,6})\.(\d{1,6})\.(\d{1,6})")

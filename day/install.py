@@ -20,7 +20,6 @@ stdout is for people, the last one is the reason if the exit code is not 0. With
 """
 import errno
 import glob
-import hashlib
 import json
 import os
 import platform
@@ -43,7 +42,6 @@ GLIBC = {"x86_64": (2, 34), "aarch64": (2, 39)}     # what the pinned PySide6 is
 SPACE = 450                         # MB: PySide6 takes 250, its download 85
 APP_ID = "io.github.ahmed_idani.DayWidget"          # Parasang was called Day: the ids stay
 LOGIN_KEYS = ("Name", "GenericName", "Comment", "Icon", "Keywords")
-COMMAND = "curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash"
 UNCHANGED = "Nothing was changed."
 
 
@@ -496,6 +494,6 @@ def main(args):
     except Stop as stop:
         print(bullet + str(stop), flush=True)
         if from_app and stop.code == 3:
-            print(f"This version needs more system packages. Install it once in a terminal: {COMMAND}")
+            print(f"This version needs more system packages. Install it once in a terminal: {updates.COMMAND}")
         return stop.code
     return 0

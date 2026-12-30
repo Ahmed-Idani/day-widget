@@ -1,8 +1,8 @@
 """The dependency rule from docs/architecture.md, checked by reading the imports.
 
 Only day/qt/ may import PySide6, and nothing below the UI may import a
-toolkit. The GTK window (day_widget.py) is the one exception for gi and
-cairo until it is removed. No UI, no display needed.
+toolkit. The one exception is the entry point, day_widget.py: a timer that
+tells whether a new version still answers. No UI, no display needed.
 """
 import ast
 import os
@@ -50,8 +50,8 @@ def test_only_the_ui_imports_a_toolkit(path):
     used = imports(path) & set(UI_TOOLKITS)
     if path.startswith("day/qt/"):
         assert used <= {"PySide6"}, path
-    elif path == "day_widget.py":                    # the GTK UI, until it goes
-        assert used <= {"gi", "cairo"}, path
+    elif path == "day_widget.py":
+        assert used <= {"PySide6"}, path
     else:
         assert not used, f"{path} imports {sorted(used)}"
 

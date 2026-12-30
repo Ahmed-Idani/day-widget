@@ -1,10 +1,20 @@
 # Changelog
 
-All notable changes to Day. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+All notable changes to Parasang, which was called Day up to 0.4.1. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.0.0] - unreleased
+
+### Changed
+- Day is called **Parasang** now. Your history, your settings and the place of the window stay.
+- One app instead of two: the new interface is the app, and **Day (new)** is gone from your menu. The old interface is removed.
+- Updating is safe at every moment. The new version is made ready beside the old one and tried on a copy of your data. Without a connection, with a full disk or if it does not start here, nothing changes. If it does not start later, the old one comes back by itself.
+- Updating no longer switches the start at login on again if you had switched it off or removed it.
+- The installer needs no GTK and no `python3-venv`. It asks for your password only if a system library is missing.
+- `--uninstall` asks whether your history should go too.
 
 ### Added
+- Your data is copied to `backup/before-VERSION/` before each update.
+- Parasang can update itself: it asks GitHub once a day and installs the new version with one click.
 - New interface: an icon in the top bar (on Windows in the taskbar) shows whether your timer runs. Its menu pauses it, goes on, starts one of the last things again, and hides or shows Day. Remove it from its own menu or in the settings.
 
 ## [0.4.1] - 2026-12-29

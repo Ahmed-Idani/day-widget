@@ -1,4 +1,4 @@
-"""Colour themes. Each one is a palette plus the CSS built from it.
+"""Colour themes. Each one is a palette.
 
 Every theme is pixel art. Adding one: copy an entry, change the colours, give
 it a new key, and set "scene" to pick what is drawn behind it: a name in
@@ -9,10 +9,6 @@ scenes.SCENES ("desert" or "nightshift").
 def rgb(hex_):
     hex_ = hex_.lstrip("#")
     return tuple(int(hex_[i:i + 2], 16) / 255 for i in (0, 2, 4))
-
-
-def css_rgba(c, a=1.0):
-    return f"rgba({int(c[0]*255)}, {int(c[1]*255)}, {int(c[2]*255)}, {a})"
 
 
 THEMES = {
@@ -92,49 +88,3 @@ DEFAULT = "desert"
 
 def get(key):
     return THEMES.get(key) or THEMES[DEFAULT]
-
-
-def css(key):
-    """GTK CSS for one theme (colours and fonts only; layout lives in the app)."""
-    t = get(key)
-    card, a = t["card"]
-    border, ba = t["border"]
-    line, la = t["line"]
-    acc = css_rgba(t["accent"])
-    on_acc = css_rgba(t["ground"])
-    return f"""
-* {{ font-family: {t["font"]}; }}
-.card {{
-  background-color: {css_rgba(card, a)};
-  border: 1px solid {css_rgba(border, ba)};
-  border-radius: 0;
-}}
-.card label {{ color: {css_rgba(t["text"])}; }}
-.card .weekday {{ color: {acc}; }}
-.card .meta, .card .daycount {{ color: {css_rgba(t["muted"], 0.60)}; }}
-.card .streak {{ color: {acc}; }}
-.card .task, .card .dayhead {{ border-bottom: 1px solid {css_rgba(line, la)}; }}
-.card .task-title.done, .card .hist-task.done {{ color: {css_rgba(t["muted"], 0.40)}; }}
-.card .task-sub {{ color: {css_rgba(t["muted"], 0.50)}; }}
-.card .task-sub.stale {{ color: {acc}; }}
-.card .let-go {{ font-weight: 700; }}
-.card .del {{ color: {css_rgba(t["muted"], 0.35)}; }}
-.card .empty {{ color: {css_rgba(t["muted"], 0.50)}; }}
-.card .hist-moved {{ color: {css_rgba(t["muted"], 0.40)}; }}
-.card .plus {{ color: {acc}; }}
-.card entry.add, .card entry.edit {{ color: {css_rgba(t["text"])}; caret-color: {acc}; }}
-.card entry.edit {{ border-bottom: 1px solid {acc}; }}
-.card button.link label {{ color: {acc}; }}
-.card button.chip, .card combobox button {{
-  background-color: {css_rgba(line, 0.06)};
-  border: 1px solid {css_rgba(line, 0.16)};
-  border-radius: 0;
-}}
-.card button.chip:hover {{ background-color: {css_rgba(line, 0.14)}; }}
-.card button.chip label, .card combobox button label {{ color: {css_rgba(t["text"])}; }}
-.card button.chip.on {{ background-color: {acc}; border-color: {acc}; }}
-.card button.chip.on label {{ color: {on_acc}; font-weight: 700; }}
-.card button.chip:disabled {{ opacity: 0.4; }}
-.card combobox button cellview {{ color: {css_rgba(t["text"])}; }}
-.card combobox arrow {{ color: {css_rgba(t["muted"], 0.6)}; }}
-"""

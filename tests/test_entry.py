@@ -1,0 +1,60 @@
+"""day_widget.py as launchers call it. No screen, no network."""
+import os
+import subprocess
+import sys
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, ROOT)
+import updates  # noqa: E402
+
+BARE = {"PATH": "/usr/bin:/bin", "QT_QPA_PLATFORM": "offscreen"}
+
+
+def run(folder, *args, home, **env):
+    return subprocess.run([sys.executable, "-S", os.path.join(folder, "day_widget.py"), *args],
+                          env={**BARE, "HOME": str(home), "DAY_WIDGET_DATA": str(home / "d.json"), **env},
+                          capture_output=True, text=True, timeout=60)
+
+
+def test_version_and_help_need_no_libraries(tmp_path):
+    version = updates.read_version(os.path.join(ROOT, "day_widget.py"))
+    assert run(ROOT, "--version", home=tmp_path).stdout == version + "\n"
+    assert "usage" in run(ROOT, "--help", home=tmp_path).stdout
+
+
+def test_without_libraries_it_says_how_to_repair_it(tmp_path):
+    for args in ((), ("--new",), ("--snapshot", "x.png")):
+        out = run(ROOT, *args, home=tmp_path, PATH=str(tmp_path))       # no notify-send either
+        assert out.returncode == 1 and out.stderr.count("\n") == 1, out.stderr
+        assert "install.sh" in out.stderr
+    assert not os.listdir(tmp_path)
+
+
+def test_it_uses_the_libraries_of_its_own_requirements(tmp_path):
+    """Not those of another version that is still there, and not the system's."""
+    app = tmp_path / "app"
+    for rel in updates.app_files(ROOT):
+        target = app / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with open(os.path.join(ROOT, rel), "rb") as f:
+            target.write_bytes(f.read())
+    (app / "day" / "qt" / "app.py").write_text(
+        "import sys, PySide6\ndef main(args):\n    print(PySide6.__file__, args)\n    return 1\n")
+    libs = updates.library_folder(str(app))
+    assert os.path.dirname(libs) == str(tmp_path / "libs")
+    for folder in (libs, str(tmp_path / "libs" / "another")):
+        os.makedirs(os.path.join(folder, "PySide6"))
+        for name in ("__init__.py", "QtCore.py"):
+            open(os.path.join(folder, "PySide6", name), "w").close()
+    out = run(str(app), "--new", home=tmp_path)
+    assert out.stdout == os.path.join(libs, "PySide6", "__init__.py") + " []\n"
+    assert out.returncode == 75                 # it decided to end; start.sh must not go back
+
+
+def test_requirements_are_pinned_with_checksums():
+    with open(os.path.join(ROOT, "requirements.txt"), encoding="utf-8") as f:
+        text = f.read()
+    entries = [e for e in updates.requirement_lines(ROOT) if not e.startswith("--hash")]
+    assert [e.split("==")[0] for e in entries] == ["PySide6_Essentials", "shiboken6"]
+    assert len({e.split("==")[1].split()[0] for e in entries}) == 1     # they only work as a pair
+    assert text.count("--hash=sha256:") >= 2 * 5                # Linux, Windows and macOS files
