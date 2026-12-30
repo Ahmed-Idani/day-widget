@@ -1,13 +1,12 @@
 """The icon in the bar beside the other programs' icons: what it shows and what its
 menu holds, as plain data. No GTK, no Qt.
 
-Timer is the one place where the icon meets the time tracker. Another timer
-only has to answer the same six calls.
+Timer is the one place where the icon meets the focus timer.
 """
 import os
-import sys
 from dataclasses import dataclass
 
+from day import NAME, focus
 from day.timelog import duration
 
 IDLE, RUNNING, PAUSED, BREAK = "idle", "running", "paused", "break"     # also in the file names
@@ -36,57 +35,37 @@ class Item:
 
 
 class Timer:
-    """What the icon asks the time tracker, and tells it.
+    """What the icon asks the focus timer, and tells it. desk: day/desk.py"""
 
-    TimeLog knows no pause: pausing ends the entry, and going on starts another
-    one with its name. So what ran last while this program was open is what is
-    paused, until it is stopped, deleted, or its task is done.
-    """
-
-    def __init__(self, store, log):
-        self.store, self.log = store, log
-        self._last = None               # id of the entry that runs, or ran last
-
-    def _open_tasks(self):
-        roots = self.store.roots()
-        return {roots[t["id"]] for t in self.store.tasks if not t["done"]}
+    def __init__(self, desk):
+        self.desk = desk
 
     def now(self):
-        run = self.log.running
-        if run:
-            self._last = run["id"]
-            return Now(RUNNING, run["title"], self.log.running_secs())
-        entry = self.log.find(self._last) if self._last else None
-        if entry and (entry.task is None or entry.task in self._open_tasks()):
-            return Now(PAUSED, entry.title, entry.secs)
-        self._last = None
-        return Now()
+        f = self.desk.focus.view()
+        if f.state == focus.BREAK:
+            return Now(BREAK, "", f.left)
+        if f.state == focus.READY:
+            return Now()
+        return Now(RUNNING if f.state == focus.RUN else PAUSED, f.title, f.worked)
 
     def recent(self):
-        """((id, name), ...): what was worked on last, without finished tasks and what is paused."""
-        now, still, found = self.now(), self._open_tasks(), {}
-        for e in reversed(self.log.entries):
-            name = e.title.casefold()
-            if name != now.title.casefold() and (e.task is None or e.task in still):
-                found.setdefault(name, (e.id, e.title))
-                if len(found) == RECENT:
-                    break
-        return tuple(found.values())
+        """The names of what is done most, without the one that is paused."""
+        now = self.now().title.casefold()
+        return tuple(name for name in self.desk.focus.usual(RECENT + 1)
+                     if name.casefold() != now)[:RECENT]
 
-    def start(self, eid):
-        """Go on with something from before. Like everywhere, only while nothing runs."""
-        return not self.log.running and self.log.again(eid)
+    def start(self, name=""):
+        """Only while nothing runs, like everywhere."""
+        return self.desk.do("start", name)
 
     def pause(self):
-        self.now()                      # it may have been started a moment ago
-        self.log.pause()
+        return self.desk.do("pause")
 
     def resume(self):
-        return bool(self._last) and self.start(self._last)
+        return self.desk.do("resume")
 
     def stop(self):
-        self.log.pause()
-        self._last = None
+        return self.desk.do("stop")
 
 
 def shorten(name):
@@ -102,11 +81,12 @@ def headline(now):
 
 
 def tooltip(now):
-    return headline(now) or "Day"
+    return headline(now) or NAME
 
 
 def menu(now, recent, visible):
-    """The Items of the menu, top to bottom. visible: whether Day is on the desktop."""
+    """The Items of the menu, top to bottom. recent: names. visible: whether the widget is on
+    the desktop."""
     # Desktops draw a line that does nothing very pale, so this one opens the page.
     timer = [Item(headline(now), "time")] if now.state != IDLE else []
     if now.state == RUNNING:
@@ -117,11 +97,11 @@ def menu(now, recent, visible):
         timer.append(Item("Stop", "stop"))
     begin = []
     if now.state in (IDLE, PAUSED):     # one thing at a time
-        begin = [Item("▶ " + shorten(name), "start", eid) for eid, name in recent]
+        begin = [Item("▶ " + shorten(name), "start", name) for name in recent]
     if now.state == IDLE:
-        begin.append(Item("Start…", "new"))
-    # Day lies behind the other windows, so "Show" makes sense while it is there, too.
-    day = [Item("Show Day", "show")] + [Item("Hide Day", "hide")] * visible + \
+        begin.insert(0, Item("Start", "start"))
+    # It lies behind the other windows, so "Show" makes sense while it is there, too.
+    day = [Item(f"Show {NAME}", "show")] + [Item(f"Hide {NAME}", "hide")] * visible + \
         [Item("Settings", "settings")]
     out = []
     for group in (timer, begin, day, [Item("Remove this icon", "remove"), Item("Quit", "quit")]):
@@ -162,7 +142,3 @@ def icon_files(state, ink, folder=ICONS):
     paths = {size: os.path.join(folder, f"tray-{state}-{ink}-{size}.png") for size in SIZES}
     return {size: path for size, path in paths.items() if os.path.isfile(path)}
 
-
-def setting_name(system=None):
-    system = sys.platform if system is None else system
-    return "Icon in the\ntaskbar" if system == "win32" else "Icon in the\ntop bar"

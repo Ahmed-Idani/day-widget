@@ -108,6 +108,14 @@ class Story:
     rare: bool                     # the rare event is due: show it, then call rare_shown()
 
 
+def short(secs):
+    """The big letters of a page: '45M', '4H', '3H 20'."""
+    minutes = int(max(0, secs)) // 60
+    if minutes < 60:
+        return f"{minutes}M"
+    return f"{minutes // 60}H" + (f" {minutes % 60:02d}" if minutes % 60 else "")
+
+
 def once(entries):
     """The entries without the time that another one, which began earlier, has already: so the
     sum of the names is the total."""

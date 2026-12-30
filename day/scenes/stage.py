@@ -120,6 +120,8 @@ class Layout:
 
 
 def name_on(sheet, c, lay, resting):
+    if pixel.UNKNOWN in lay.name:           # letters the pixel font does not have: the page
+        return                              # writes them in its place, with a font of the system
     ink = mix(TEAL, (1, 1, 1), 0.7) if resting else c.ink
     x = (sheet.w - pixel.text_size(lay.name, lay.name_k)[0]) // 2
     write(sheet, lay.name, x, lay.name_y, lay.name_k, ink, c.shadow)
@@ -331,6 +333,7 @@ class MiniStage(Stage):
     A theme mixes it in before its own scene and says in _view() what is seen on the left."""
 
     ART_H = 30                          # about so many art pixels high
+    name_at = (0, 0, 1)                 # x, y and room of the name in screen pixels, once drawn
 
     def _grid(self):
         w, h = (int(v) for v in self.host.size())
@@ -376,7 +379,8 @@ class MiniStage(Stage):
             name, _k = fit_text(m.name, bx - panel - 10, 1)
             left = panel + 8
             y = max(0, (h - 7 * k - (9 if name else 0)) // 2)
-            if name:
+            self.name_at = left * s, y * s, max(1, bx - panel - 10) * s
+            if name and pixel.UNKNOWN not in name:
                 write(sheet, name, left, y, 1, ink)
             write(sheet, m.time, left, y + (9 if name else 0), k, ink)
             self._plate(sheet, bx, by, bw, bh, "pause" if m.state == "running" else "play",
