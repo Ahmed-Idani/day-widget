@@ -50,7 +50,7 @@ The sky follows the real time, but it stays a rainy city.
 
 - Almost everything is black or dark blue. Lamp light is warm, the screen is blue, and there is one strong red: umbrella, scarf, cup, sofa, folder. In a break, the lit windows are green like the break button in every theme.
 - The time is lit windows in high towers. One tower for each digit.
-- The cat is in every picture, always small, once giant. It never asks for anything.
+- The cat is in every picture, mostly small, once giant. It never asks for anything.
 - With animations off, the rain stands still. The time stays just as easy to read.
 
 ## The name
