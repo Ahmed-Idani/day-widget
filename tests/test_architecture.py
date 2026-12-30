@@ -66,3 +66,16 @@ def test_the_plain_layers_do_not_reach_up_into_the_ui(path):
 def test_the_check_sees_imports_inside_functions():
     # day/qt/window.py imports ctypes inside a function (Windows only)
     assert "ctypes" in imports("day/qt/window.py")
+
+
+def test_no_timer_calls_into_a_widget_that_is_gone():
+    """QTimer.singleShot(0, self.f) fires even when Qt has already deleted self: the call then ends
+    in "Internal C++ object already deleted", or crashes. With an object in the middle Qt forgets
+    the timer together with that object."""
+    for path in python_files():
+        if path.startswith("day/qt/"):
+            with open(os.path.join(ROOT, path), encoding="utf-8") as f:
+                tree = ast.parse(f.read(), path)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "singleShot":
+                    assert len(node.args) >= 3, f"{path}:{node.lineno} has no receiver"

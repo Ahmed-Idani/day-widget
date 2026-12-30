@@ -87,7 +87,7 @@ class SettingChanged(QAbstractNativeEventFilter):
         from ctypes import wintypes
         if kind == b"windows_generic_MSG" and \
                 wintypes.MSG.from_address(int(message)).message == WM_SETTINGCHANGE:
-            QTimer.singleShot(0, self.then)
+            QTimer.singleShot(0, QApplication.instance(), self.then)
         return False
 
 

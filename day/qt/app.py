@@ -58,9 +58,9 @@ def snapshot(path, view="today"):
     win.show_page(view)
     event = os.environ.get("DAY_WIDGET_EVENT")
     if event == "worm":
-        QTimer.singleShot(300, lambda: (win.scene.task_done(), win.frames.wake()))
+        QTimer.singleShot(300, win, lambda: (win.scene.task_done(), win.frames.wake()))
     elif event == "done":
-        QTimer.singleShot(300, lambda: (win.scene.day_done(), win.page.ring.pulse(),
+        QTimer.singleShot(300, win, lambda: (win.scene.day_done(), win.page.ring.pulse(),
                                         win.frames.wake()))
 
     def shoot():
@@ -76,7 +76,7 @@ def snapshot(path, view="today"):
         p.end()
         img.save(path)
         app.quit()
-    QTimer.singleShot(1150 if event else 900, shoot)
+    QTimer.singleShot(1150 if event else 900, win, shoot)
     app.exec()
     return 0
 

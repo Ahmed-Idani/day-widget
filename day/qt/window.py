@@ -429,7 +429,7 @@ class DayWindow(QWidget):
                 and not self._owned:
             self._owned = keep_on_desktop(self)
         if self._sink:
-            QTimer.singleShot(300, self.lower)
+            QTimer.singleShot(300, self, self.lower)
 
     def present(self, front=True):
         """Show the widget: started again, or asked for in the menu of its icon.

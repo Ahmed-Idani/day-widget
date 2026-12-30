@@ -593,7 +593,7 @@ class TaskRow(Row):
             self.edit = plain_entry(look, EditLine(r.title, self.finish_edit))
             self.edit.returnPressed.connect(lambda: self.finish_edit(True))
             texts.addWidget(self.edit)
-            QTimer.singleShot(0, self._focus_edit)
+            QTimer.singleShot(0, self.edit, self._focus_edit)
         else:
             self.name = Elided(r.title, font(look, 14, strike=r.done),
                                muted(look, 0.40) if r.done else qcolor(T["text"]))
@@ -685,7 +685,7 @@ class TaskRow(Row):
             self.page.dragging = False
         # The rows are rebuilt only now that the drag is over: this row must
         # not be deleted while it still runs the drag.
-        QTimer.singleShot(0, self.page.apply_drop)
+        QTimer.singleShot(0, self.page, self.page.apply_drop)
 
     def dragEnterEvent(self, e):
         if e.mimeData().hasFormat(MIME):
