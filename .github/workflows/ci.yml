@@ -126,7 +126,7 @@ jobs:
       - name: Qt tests
         env:
           QT_QPA_PLATFORM: offscreen
-        run: /tmp/qt/bin/python -m pytest -q -p no:cacheprovider -rs tests/test_qt_painter.py tests/test_qt_ui.py tests/test_qt_time.py tests/test_qt_groups.py tests/test_qt_settings.py tests/test_qt_repaint.py tests/test_qt_sync.py tests/test_qt_tray.py tests/test_qt_tray_bus.py tests/test_qt_journey.py
+        run: /tmp/qt/bin/python -m pytest -q -p no:cacheprovider -rs tests/test_qt_painter.py tests/test_qt_entry.py tests/test_qt_ui.py tests/test_qt_time.py tests/test_qt_groups.py tests/test_qt_settings.py tests/test_qt_repaint.py tests/test_qt_sync.py tests/test_qt_tray.py tests/test_qt_tray_bus.py tests/test_qt_journey.py
 
   # On clean systems, as people do it: a first installation, an update from every old
   # version, back to the old one, and removing it. With the real PySide6 from PyPI and
