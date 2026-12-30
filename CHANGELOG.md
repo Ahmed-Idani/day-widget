@@ -6,13 +6,10 @@ All notable changes to Parasang, which was called Day up to 0.4.1. The format fo
 
 ### Changed
 - Day is called **Parasang** now. Your history, your settings and the place of the window stay.
-<<<<<<< HEAD
-=======
 - It is a **focus timer** now. One big time, one big START, and a break when it is over: 25, 50, 90 or your own number of minutes, or counting up. Name what you do, also while it runs.
 - The tasks are gone from the window. They stay in your file, untouched, and you can export them.
 - Groups show everybody's hours, no longer finished tasks.
 - A pause survives a restart.
->>>>>>> focus/app
 - One app instead of two: the new interface is the app, and **Day (new)** is gone from your menu. The old interface is removed.
 - Updating is safe at every moment. The new version is made ready beside the old one and tried on a copy of your data. Without a connection, with a full disk or if it does not start here, nothing changes. If it does not start later, the old one comes back by itself.
 - Updating no longer switches the start at login on again if you had switched it off or removed it.
@@ -20,15 +17,12 @@ All notable changes to Parasang, which was called Day up to 0.4.1. The format fo
 - `--uninstall` asks whether your history should go too.
 
 ### Added
-<<<<<<< HEAD
-=======
 - Six themes: Desert, Sea, Forest, Wonders, Night rain and Robot. The sky follows your clock, and all but Robot tell a journey in 20 places: one hour of focus is one hour of road.
 - My time: the last seven days as towers, the share of each thing, a daily goal. Click a time to correct it. Export it all as CSV.
 - "You were away 40 min. Keep it or remove it?", as a small question, never a window.
 - A small window with only the name, the time and a pause button.
 - Quiet sounds, off until you want them, and a switch for the start at login.
 - Everything works with the keyboard and has a name for screen readers. Names in any script can be read.
->>>>>>> focus/app
 - Your data is copied to `backup/before-VERSION/` before each update.
 - Parasang can update itself: it asks GitHub once a day and installs the new version with one click.
 - New interface: an icon in the top bar (on Windows in the taskbar) shows whether your timer runs. Its menu pauses it, goes on, starts one of the last things again, and hides or shows Day. Remove it from its own menu or in the settings.

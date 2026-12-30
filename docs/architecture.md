@@ -70,11 +70,7 @@ Day is a small desktop widget written in Python. One UI toolkit, **Qt** (through
 | `src/parasang/system/tray.py` | The icon in the bar: its state, its menu, what a click does, which picture, and what happens when the bar goes away. `Timer` in it is the only place where the icon meets the time tracker. | `timelog` |
 | `src/parasang/system/platform.py` | Per-OS facts: where data lives, whether the bar with the icons is dark, how start-at-login works, whether self-update is possible. | stdlib |
 | `src/parasang/system/onlyone.py` | One program at a time on a data file, whichever version. | stdlib |
-<<<<<<< HEAD
-| `src/parasang/qt/` | The UI: `app.py` (start, single instance, snapshot mode), `window.py` (frameless card, placement, sinking behind windows), `page.py` (what every page has: head, scene strip, tabs), `today.py`, `timer.py`, `groups.py`, `settings.py` (one page each), `syncing.py` (when to sync), `tray.py` (the icon in the bar), `widgets.py` (ring, checkbox, buttons, chart, task row), `painter.py` (QPainter as a `Canvas`). | everything above, PySide6 |
-=======
 | `src/parasang/qt/` | The UI: `app.py` (start, single instance, snapshots), `window.py` (`DayWindow`: the ticking, the pages, staying on the desktop, and what a page may ask for), `card.py` (paints scene and page, puts a real button on each place to click, and one line to type in), `painter.py` (QPainter as a `Canvas`), `net.py` (what takes a while, on a thread), `syncing.py` (when to sync), `tray.py` (the icon in the bar), `idle.py` (GNOME's idle time). | everything above, PySide6 |
->>>>>>> focus/app
 
 ## Interfaces
 
