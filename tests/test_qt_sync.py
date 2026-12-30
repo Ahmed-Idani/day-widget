@@ -131,7 +131,7 @@ def test_the_page_is_left_alone_while_the_user_types(make):
     settle()
     uni.do("start", "writing")
     uni.refresh()
-    click(uni, "name")
+    uni.card.hots["name"].click()                       # not click(): sync waits while somebody types
     uni.card.line.setText("mine, renamed")
     uni.syncing.go()
     QTest.qWait(400)
