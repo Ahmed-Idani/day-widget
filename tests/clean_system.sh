@@ -6,7 +6,7 @@
 #   docker run --rm -v DIR:/releases:ro ubuntu:24.04 bash /releases/clean_system.sh [START …]
 #
 # START is what was there before: none, 0.2.0, 0.3.0, 0.4.0, 0.4.1 or preview (0.4.1
-# with "Day (new)"). All of them without one. PySide6 comes from PyPI, unless
+# with "Day (new)"); itself is this version updating from inside. All of them without one. PySide6 comes from PyPI, unless
 # /libs holds a copy of the libs/ folder from an earlier run.
 # shellcheck disable=SC2329  # check() calls the functions
 set -euo pipefail
@@ -173,8 +173,46 @@ install_old() {
 
 seed() { if [[ -d /libs ]]; then mkdir -p "$D"; cp -R /libs "$D/libs"; fi; }
 
+# What happens when somebody clicks update: a program that is open, and a newer release.
+updates_itself() {
+  printf '%s\n' "── this version updates itself"
+  local name="day-widget-v99.0.0"
+  mkdir -p /tmp/newer
+  tar -xzf "$RELEASES/day-widget-v$NEW.tar.gz" -C /tmp/newer
+  mv "/tmp/newer/day-widget-v$NEW" "/tmp/newer/$name"
+  grep -rl "^__version__ = \"$NEW\"" "/tmp/newer/$name" --include='*.py' \
+    | xargs sed -i "s/^__version__ = .*/__version__ = \"99.0.0\"/"
+  tar -czf "/tmp/newer/$name.tar.gz" -C /tmp/newer "$name"
+  (cd /tmp/newer && sha256sum "$name.tar.gz" > SHA256SUMS)
+  seed
+  check "a first installation" command_line
+  check "it is open" window "$NEW"
+  check "it finds and installs the new version" python3 - "$D/app" <<'EOF'
+import os, sys, urllib.error
+sys.path.insert(0, sys.argv[1])
+import updates
+
+class GitHub:
+    def open(self, request, timeout=None):
+        if request.get_method() == "HEAD":
+            to = {"Location": "https://github.com/Ahmed-Idani/day-widget/releases/tag/v99.0.0"}
+            raise urllib.error.HTTPError(request.full_url, 302, "Found", to, None)
+        return open("/tmp/newer/" + os.path.basename(request.full_url), "rb")
+
+updater = updates.Updater(opener=GitHub())
+assert updater.check(False) is None
+assert updater.check(True) == "99.0.0"
+assert updater.install(print) == ""
+EOF
+  check "the new one is open, the old one is closed" window 99.0.0
+  check "it is on trial" test -e "$D/app/trial" -a -e "$D/app.previous"
+  close || true
+  command_line --purge >/dev/null
+}
+
 from() {
   local start="$1" old="$1" entry
+  if [[ "$start" == "itself" ]]; then updates_itself; return; fi
   printf '%s\n' "── from $start"
   if [[ "$start" == "none" ]]; then
     seed
@@ -253,6 +291,6 @@ from() {
 
 grep PRETTY_NAME /etc/os-release
 echo "$(python3 --version), $(getconf GNU_LIBC_VERSION)"
-[[ $# -gt 0 ]] || set -- none 0.2.0 0.3.0 0.4.0 0.4.1 preview
+[[ $# -gt 0 ]] || set -- none 0.2.0 0.3.0 0.4.0 0.4.1 preview itself
 for start in "$@"; do from "$start"; done
 exit $failed
