@@ -4,6 +4,9 @@ All notable changes to Day. The format follows [Keep a Changelog](https://keepac
 
 ## [Unreleased]
 
+### Changed
+- Privacy, for people with an account: the person who runs Day's server (me) now has a private page that shows nicknames, groups, when somebody was last here, and minutes and finished tasks per day. If you use sync, I can open your tasks there too, and every look is written down. The [privacy page](https://day-api.ahmedbuilds.dev/privacy) says it all. Without an account nothing changes: Day still sends nothing about you.
+
 ## [0.4.1] - 2026-12-29
 
 ### Changed

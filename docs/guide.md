@@ -119,7 +119,7 @@ Study or work next to each other: a private group sees who worked how long this 
 - **All your groups** are on one page, with everybody in them. You can be in 3 groups, with up to 20 people each.
 - **The goal** is for everybody together, in hours a week. Who started the group sets it, under **⋯**.
 - **The week** starts on Monday. Time from before you joined stays private.
-- **Leave a group** under **⋯**. **SIGN OUT** and **delete account** are in the settings. Deleting removes everything at once; the server's nightly backups forget it within 14 days.
+- **Leave a group** under **⋯**. **SIGN OUT** and **delete account** are in the settings. Deleting removes everything at once; the server's backups forget it within 14 days.
 
 ## Sync
 
@@ -169,7 +169,8 @@ Running Day from a copy of the source code (a `git clone`)? Update with `git pul
 
 - **No account needed, no tracking.** Your tasks never leave your computer, unless you turn on [sync](#sync).
 - **If you sign in for groups,** Day sends your nickname, and for each of the last seven days your minutes. Never your tasks, their names or how many you finished. Your group sees the same.
-- **If you turn on sync,** Day sends your tasks, time entries and estimates with their names. They are stored so that whoever runs the server can read them, and only your own account gets them back. **erase the synced copy** deletes them at once; the server's nightly backups forget them within 14 days. Signing in alone never turns sync on.
+- **If you turn on sync,** Day sends your tasks, time entries and estimates with their names. They are stored so that whoever runs the server can read them, and only your own account gets them back. **erase the synced copy** deletes them at once; the server's backups forget them within 14 days. Signing in alone never turns sync on.
+- **Who runs the server** has a private page that shows nicknames, groups, when somebody was last here, minutes and finished tasks per day, and, only for people who use sync, their tasks and time entries when it opens them. Every such look is written down. It's there to keep the server working, to help, and to stop abuse.
 - **Without an account, the only network traffic** is the daily update check while **Updates** is on, and the download when you click update. Nothing about you is sent: no id, no tasks, no usage data.
 - **Your time** is in `time.json` in the same folder, and what sync remembers in `sync.json`.
 - **Only you can read these files.** Other users of the computer can't.
