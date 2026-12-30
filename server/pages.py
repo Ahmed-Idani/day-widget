@@ -17,7 +17,7 @@ groups where friends see who did how much this week.</p>
 
 PRIVACY = _PAGE.replace("{title}", "Day Widget: privacy").replace("{body}", """
 <h1>Privacy</h1>
-<p>Last changed on 29 December 2026.</p>
+<p>Last changed on 30 December 2026.</p>
 <p>Day works without an account, and then this server gets nothing from you. This page is about what
 happens when you sign in.</p>
 <h2>What is kept</h2>
@@ -27,17 +27,23 @@ scrambled (a keyed hash), to recognise you the next time.</li>
 <li><b>For groups:</b> your nickname, the groups you are in, and per day your tracked minutes and how
 many tasks you finished. The members of your groups see this, but not what your tasks are.</li>
 <li><b>For sync, only if you use it:</b> your tasks and time entries, so your computers can share
-them. Other users can't see them. They are not end-to-end encrypted, so the person who runs this
-server technically could.</li>
+them. Other users can't see them. They are not end-to-end encrypted: see below who can.</li>
 <li><b>Your sessions:</b> when a computer was last signed in.</li>
 </ul>
 <p>Your IP address is used for a minute, in memory, to stop abuse. It is not saved.</p>
+<h2>What the person who runs this server can see</h2>
+<p>I run it, and I have a private page for it that only I can open. It shows me nicknames, groups, when somebody
+was last here and whether Day is running now, how many computers are signed in, the tracked minutes and finished
+tasks per day, and how much somebody syncs. If you use sync, I can also open your tasks and time entries, with
+their names. They only load when I ask for them, and every time that happens is written down.</p>
+<p>Why: to see that the server works, to help when something is broken, and to stop abuse. If you don't want
+this, use Day without an account, or without sync. Then there is nothing to see.</p>
 <h2>What is not done</h2>
 <p>No ads, no tracking, no selling, no sharing with anyone. What Google sends is used for signing in
 and for nothing else.</p>
 <h2>How to get rid of it</h2>
-<p>"Delete account" on the GROUPS page removes everything at once. Backups are made every night and
-kept for 14 days, so it is gone from there about two weeks later. You can also ask for a
+<p>"Delete account" on the GROUPS page removes everything at once. Copies made for emergencies are encrypted and
+kept for 14 days at most, so it is gone from there within two weeks. You can also ask for a
 copy of what is stored.</p>
 <h2>Who runs this</h2>
 <p>Ahmed Idani, who makes Day. Questions: open an issue on

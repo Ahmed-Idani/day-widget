@@ -29,7 +29,7 @@ New in 0.4.0: a simpler interface with four pages: tasks, time, groups, settings
 
 The names and hours in these pictures are made up.
 
-**Privacy.** Tracking needs no account. Groups do: you sign in with Google, and Day never gets your email or your real name. Your group sees your nickname and your minutes. Never your tasks. Sync between your own computers is off until you turn it on, because it does send the names of your tasks to Day's server.
+**Privacy.** Tracking needs no account. Groups do: you sign in with Google, and Day never gets your email or your real name. Your group sees your nickname and your minutes. Never your tasks. Sync between your own computers is off until you turn it on, because it does send the names of your tasks to Day's server. I run that server, and I can see who is active and, if you sync, your tasks: [what exactly, and why](https://day-api.ahmedbuilds.dev/privacy).
 
 Try it:
 
