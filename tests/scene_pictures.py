@@ -1,16 +1,18 @@
 """Pictures of the journey scenes without the app, a screen or a toolkit.
 
-    PYTHONPATH=. python tests/scene_pictures.py OUT_FOLDER [name ...]
+    PYTHONPATH=. python tests/scene_pictures.py OUT_FOLDER [desert|sea] [name ...]
 
 Bitmap offers the calls in scenes.DRAW_CALLS and paints them into plain bytes;
-png() writes them down. Without names every picture in PICTURES is made.
+png() writes them down. Without names all pictures of the theme are made.
 """
 import os
 import struct
 import sys
 import zlib
+from dataclasses import replace
 
 from day.scenes.journey import JourneyScene, MiniJourney, Moment
+from day.scenes.sea import MiniSea, SeaScene
 from look import look_from_settings
 
 
@@ -136,44 +138,67 @@ def picture(moment, size=(540, 636), anim=True, event=None, after=0.0, now=1000.
 
 FOCUS = dict(time="24:13", name="Thesis", state="running", progress=0.75, hour=18.75, foot=153)
 MINI = (528, 96)
-PICTURES = {
-    # the approved pictures in docs/design (d_*.png)
-    "focus": dict(moment=Moment(**FOCUS)),
-    "start": dict(moment=Moment("25:00", state="idle", progress=0.8, hour=6.25, foot=207)),
-    "break": dict(moment=Moment("4:38", "Break", "break", hour=22, foot=138)),
-    "done": dict(moment=Moment("4h", state="done", progress=0.75, foot=162)),
-    "phone": dict(moment=Moment("25:00", "Thesis", "idle", 0.8, 10, foot=402), size=(540, 1170)),
-    "mini": dict(moment=Moment(**FOCUS), size=MINI, make=MiniJourney),
-    # the other states
-    "paused": dict(moment=Moment("24:13", "Thesis", "paused", 0.4, 10.5, 7, 153)),
-    "rest": dict(moment=Moment("25:00", "Day off", "rest", 0, 20, foot=138)),
-    "still": dict(moment=Moment(**FOCUS), anim=False),
-    "goal": dict(moment=Moment(**dict(FOCUS, hour=20.5)), event="goal_reached", after=3.5),
-    "rukh": dict(moment=Moment(**dict(FOCUS, hour=23)), event="rukh", after=3.6),
-    "mini-break": dict(moment=Moment("4:38", "Break", "break", hour=22), size=MINI,
-                       make=MiniJourney),
-    "mini-paused": dict(moment=Moment("1:24:13", "Thesis", "paused", 0.4, 10), size=MINI,
-                        make=MiniJourney),
-    "long": dict(moment=Moment("1:24:13", "Écrire la thèse", "running", 0.5, 9, 3, 153)),
+SIZES = ((296, 360), (330, 400), (380, 460), (330, 260), (200, 160), (120, 90), (900, 700))
+# theme → (scene, mini mode, what is different in the approved pictures: feet, hours, progress)
+THEMES = {
+    "desert": (JourneyScene, MiniJourney, {}),
+    "sea": (SeaScene, MiniSea, dict(focus=dict(foot=138, progress=0.7), start=dict(foot=189),
+                                    phone=dict(foot=372), **{"break": dict(foot=174)})),
 }
-for _hour in range(0, 24, 2):
-    PICTURES[f"hour-{_hour:02}"] = dict(moment=Moment(**dict(FOCUS, hour=_hour, place=7)))
-for _place in range(1, 21):
-    PICTURES[f"place-{_place:02}"] = dict(moment=Moment(**dict(
-        FOCUS, hour=(7, 10, 18.75, 22)[_place % 4], place=_place, progress=0.6)))
-for _w, _h in ((296, 360), (330, 400), (380, 460), (330, 260), (200, 160), (120, 90), (900, 700)):
-    PICTURES[f"size-{_w}x{_h}"] = dict(moment=Moment(**dict(FOCUS, foot=None, place=7)),
-                                       size=(_w, _h))
+
+
+def pictures(theme):
+    """name → what picture() needs, for one theme. The first six are in docs/design."""
+    scene, mini, own = THEMES[theme]
+    focus = dict(FOCUS, **own.get("focus", {}))
+    foot = focus["foot"]
+    out = {
+        "focus": dict(moment=Moment(**focus)),
+        "start": dict(moment=Moment("25:00", state="idle", progress=0.8, hour=6.25, foot=207)),
+        "break": dict(moment=Moment("4:38", "Break", "break", hour=22, foot=138)),
+        "done": dict(moment=Moment("4h", state="done", progress=0.75, foot=162)),
+        "phone": dict(moment=Moment("25:00", "Thesis", "idle", 0.8, 10, foot=402),
+                      size=(540, 1170)),
+        "mini": dict(moment=Moment(**focus), size=MINI, make=mini),
+        # the other states
+        "paused": dict(moment=Moment("24:13", "Thesis", "paused", 0.4, 10.5, 7, foot)),
+        "rest": dict(moment=Moment("25:00", "Day off", "rest", 0, 20, foot=138)),
+        "still": dict(moment=Moment(**focus), anim=False),
+        "goal": dict(moment=Moment(**dict(focus, hour=20.5)), event="goal_reached", after=3.5),
+        "rare": dict(moment=Moment(**dict(focus, hour=23)), event="rare", after=3.6),
+        "mini-break": dict(moment=Moment("4:38", "Break", "break", hour=22), size=MINI, make=mini),
+        "mini-paused": dict(moment=Moment("1:24:13", "Thesis", "paused", 0.4, 10), size=MINI,
+                            make=mini),
+        "long": dict(moment=Moment("1:24:13", "Écrire la thèse", "running", 0.5, 9, 3, foot)),
+    }
+    for hour in range(0, 24, 2):
+        out[f"hour-{hour:02}"] = dict(moment=Moment(**dict(focus, hour=hour, place=7)))
+        out[f"idle-{hour:02}"] = dict(moment=Moment(**dict(focus, state="idle", hour=hour)))
+    for place in range(1, 21):
+        out[f"place-{place:02}"] = dict(moment=Moment(**dict(
+            focus, hour=(7, 10, 18.75, 22)[place % 4], place=place, progress=0.6)))
+    for w, h in SIZES:
+        out[f"size-{w}x{h}"] = dict(moment=Moment(**dict(focus, foot=None, place=7)), size=(w, h))
+    for name, what in out.items():
+        what.setdefault("make", scene)
+        if name in own:
+            what["moment"] = replace(what["moment"], **own[name])
+    return out
+
+
+PICTURES = pictures("desert")
 
 
 def main(args):
     if not args:
         print(__doc__)
         return 2
-    folder, names = args[0], args[1:] or list(PICTURES)
+    folder, names = args[0], args[1:]
+    theme = names.pop(0) if names and names[0] in THEMES else "desert"
     os.makedirs(folder, exist_ok=True)
-    for name in names:
-        png(picture(**PICTURES[name]), os.path.join(folder, f"{name}.png"))
+    every = pictures(theme)
+    for name in names or every:
+        png(picture(**every[name]), os.path.join(folder, f"{name}.png"))
     return 0
 
 

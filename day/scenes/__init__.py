@@ -4,27 +4,30 @@ THEMES maps the setting "theme" to what the UI needs: a scene for the timer page
 small window and the places of its story. Another theme is one more line here.
 
 stage.py has what a page needs to know: the Moment, and what every scene can do. journey.py is
-the desert, shift.py the robot. The rest is drawing: cells.py (bit masks and dithering), hours.py
-(the sky and all colours by the hour), land.py (sky, dunes, water), digits.py (the time as a
-building), figures.py (people and camels), places.py (a landmark for each of the 20 places),
+the desert, sea.py the sea, shift.py the robot. The rest is drawing: cells.py (bit masks and
+dithering), hours.py (the sky and all colours by the hour), land.py (sky, dunes, water),
+digits.py (the time as a building), pen.py (small drawings), figures.py (people and camels),
+ships.py, places.py and sea_places.py (a landmark for each of the 20 places of a story),
 plates.py (names and buttons) and pages.py (the towers of the week, the road of a group).
 """
 from typing import NamedTuple
 
-from day.progress import PLACES
 from day.scenes.journey import JourneyScene, MiniJourney
+from day.scenes.sea import MiniSea, SeaScene
 from day.scenes.shift import MiniShift, ShiftScene
+from day.stories import DESERT, SEA
 
 
 class Theme(NamedTuple):
     name: str
     scene: type                     # a Stage
     mini: type                      # a MiniStage
-    places: tuple = PLACES          # (hours, name, line in the app)
+    places: tuple = DESERT          # its story: (hours, name, line)
 
 
 THEMES = {
     "desert": Theme("Desert", JourneyScene, MiniJourney),
+    "sea": Theme("Sea", SeaScene, MiniSea, SEA),
     "nightshift": Theme("Robot", ShiftScene, MiniShift),
 }
 

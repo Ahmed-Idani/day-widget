@@ -9,16 +9,13 @@ import pixel
 from day.scenes.cells import blank, both, below, cut, disc, dither_row, halo, join, soft, span
 from day.scenes.hours import AMBER, mix, rgb
 
-BANDS = 5                           # seams between the six sky colours
-
-
-def sky(sheet, c, y1):
-    """Hard bands of colour with a dithered seam, like a picture with few colours."""
-    w, h = sheet.w, sheet.h
-    plain = [blank(h) for _ in c.sky]
-    dots = [blank(h) for _ in c.sky]
-    for y in range(min(h, y1)):
-        v = min(0.9999, y / max(1, y1)) * BANDS
+def bands(sheet, colours, y0, y1):
+    """Bands of colour from y0 down to y1 with a dithered seam, like a picture with few colours."""
+    w, h, seams = sheet.w, sheet.h, len(colours) - 1
+    plain = [blank(h) for _ in colours]
+    dots = [blank(h) for _ in colours]
+    for y in range(max(0, y0), min(h, y1)):
+        v = min(0.9999, (y - y0) / max(1, y1 - y0)) * seams
         i = int(v)
         part = max(0.0, (v - i - 0.35) / 0.65)
         near, far = (i, i + 1) if part <= 0.5 else (i + 1, i)
@@ -26,8 +23,12 @@ def sky(sheet, c, y1):
         seam = dither_row(part, y, w)
         dots[far][y] = seam if far == i + 1 else ~seam & (1 << w) - 1
     for masks in (plain, dots):
-        for m, colour in zip(masks, c.sky):
+        for m, colour in zip(masks, colours):
             sheet.mask(m, colour)
+
+
+def sky(sheet, c, y1):
+    bands(sheet, c.sky, 0, y1)
 
 
 def stars(sheet, c, y1, seed=5):
@@ -88,10 +89,12 @@ def in_the_sky(t, lay, size):
     if lay.name and lay.name_y > 2 * r + 12:            # a tall card: above the name
         y = min(round(lay.h * 0.16), lay.name_y - r - 6)
     if y + r > lay.top - 6:                 # no room between the name and the digits
-        x, y = lay.w * (0.82 + 0.06 * t), r + 4
-        if lay.name:                        # beside the name
-            end = (lay.w + pixel.text_size(lay.name, lay.name_k)[0]) // 2
-            x = min(max(x, end + r + 4), lay.w - 2)
+        late, y = t >= 0.5, r + 4           # beside it: on the left first, then on the right
+        x = lay.w * ((0.82 if late else 0.12) + 0.06 * t)
+        if lay.name:
+            half = (pixel.text_size(lay.name, lay.name_k)[0] + 1) // 2 + r + 4
+            x = min(max(x, lay.w / 2 + half), lay.w - 2) if late else \
+                max(min(x, lay.w / 2 - half), 2)
     else:
         x = lay.w * (0.14 + 0.72 * t)
     y += (lay.horizon - y) * abs(2 * t - 1) ** 12

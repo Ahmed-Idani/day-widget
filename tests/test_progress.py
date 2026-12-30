@@ -11,8 +11,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tests"))
 from day.focus import Focus  # noqa: E402
-from day.progress import (PLACES, covered, days_where_made, once, progress,  # noqa: E402
+from day.progress import (covered, days_where_made, once, progress,  # noqa: E402
                           rare_shown, story)
+from day.stories import DESERT, SEA  # noqa: E402
 from day.timelog import Entry, TimeLog  # noqa: E402
 from day_core import Store  # noqa: E402
 
@@ -94,10 +95,11 @@ def test_every_minute_once(seed):
 
 # ── the story ──
 
-def test_the_places_are_those_of_the_story():
-    with open(os.path.join(ROOT, "docs", "design", "story.md"), encoding="utf-8") as f:
+@pytest.mark.parametrize("file, places", [("story.md", DESERT), ("story-sea.md", SEA)])
+def test_the_places_are_those_of_the_story(file, places):
+    with open(os.path.join(ROOT, "docs", "design", file), encoding="utf-8") as f:
         rows = re.findall(r"^\| (\d+) \| (\d+) \| (.+?) \| (.+?) \|", f.read(), re.M)
-    assert [(int(h), name, line) for _n, h, name, line in rows] == list(PLACES)
+    assert [(int(h), name, line) for _n, h, name, line in rows] == list(places)
     assert [int(n) for n, *_ in rows] == list(range(1, 21))
 
 
@@ -110,7 +112,7 @@ def test_an_hour_of_focus_is_an_hour_of_road(world, minutes, place):
         world.did("a", day, 6, some)
         minutes, day = minutes - some, day + 2                  # days without focus cost nothing
     s = world.story
-    assert s.place == place and s.name == PLACES[place - 1][1] and 0 <= s.frac <= 1
+    assert s.place == place and s.name == DESERT[place - 1][1] and 0 <= s.frac <= 1
     assert (s.next_at == 0) == (place == 20)
 
 

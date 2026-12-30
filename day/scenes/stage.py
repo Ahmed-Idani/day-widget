@@ -32,7 +32,6 @@ REST_AFTER = 60                     # seconds without anyone looking until it st
 GOAL_S, RARE_S = 6.0, 7.0           # how long the two events take
 ART_W = 180                         # the picture is about this many art pixels wide
 MOST_ROWS = 640
-KEEP = 48                           # parts of the picture that are kept, all ten last digits too
 NIGHT = step_of(22)
 
 
@@ -134,6 +133,13 @@ def sum_on(sheet, c, lay, text):
     write(sheet, text, (sheet.w - pixel.text_size(text, k)[0]) // 2, y, k, c.ink, c.shadow)
 
 
+def time_on(sheet, c, text):
+    """The time in small letters at the top, while a rare sight has the whole picture."""
+    text, k = fit_text(text, sheet.w - 16, 2)
+    write(sheet, text, (sheet.w - pixel.text_size(text, k)[0]) // 2, min(8, sheet.h // 12), k,
+          c.ink, c.shadow)
+
+
 class Stage:
     """What every scene for the timer page has: the Moment, the frames, the two events and
     the parts that are kept. The interface is the one in scenes.py, plus show().
@@ -145,6 +151,7 @@ class Stage:
     colours = None                      # step of the day → everything that has a colour
     place_number = None                 # 1..20, a name from the story → number, else None
     done_at = NIGHT                     # the goal is a picture of the night
+    keep = 48                           # parts of the picture that are kept, all ten last digits too
 
     def __init__(self, host):
         self.host = host
@@ -220,6 +227,8 @@ class Stage:
         name, begin = self.event
         if not 0 <= self.host.now() - begin < (GOAL_S if name == "goal" else RARE_S):
             return None
+        if name == "rare" and not self._rare_now():     # the night ended while it played
+            return None
         return name
 
     def _begin(self, name):
@@ -281,7 +290,7 @@ class Stage:
             make(sheet)
             kept = key, sheet.close(behind)
         self._kept[name] = kept             # at the end: the first one was not used for longest
-        if len(self._kept) > KEEP:
+        if len(self._kept) > self.keep:
             del self._kept[next(iter(self._kept))]
         return kept[1]
 
@@ -303,6 +312,13 @@ class Stage:
     def _sheets(self, w, h, s):
         """The Sheets of this picture, from the back to the front."""
         raise NotImplementedError
+
+    @staticmethod
+    def _shines(spots):
+        """[(what the light around a character depends on, its place)] for digits.shine(whole)."""
+        chars = [("", 0), *spots, ("", 0)]
+        return [((("shine", ch, x), near[0], after[0]), i) for i, (near, (ch, x), after) in
+                enumerate(zip(chars, chars[1:], chars[2:]))]
 
     def _event(self):
         """(name of the event that plays, how far it is 0..1), in steps of its frames."""

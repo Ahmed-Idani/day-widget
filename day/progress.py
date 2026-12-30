@@ -21,53 +21,10 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from day import analytics as an
+from day.stories import DESERT
 from day.tracking import tz_of
 
 GOALS_PER_RARE = 7
-
-# (hours, name, line in Day): the desert, as in docs/design/story.md
-PLACES = (
-    (0, "Sijilmasa",
-     "The last town before the sand. We buy camels, and food for four months."),
-    (1, "The Open Sand",
-     "No road here. The wind takes a hill and puts it somewhere else."),
-    (3, "Taghaza",
-     "A town built of salt, even the mosque. The roofs are camel skins."),
-    (5, "The Salt Mine",
-     "The people who cut the salt are not free. I can leave. They cannot."),
-    (8, "The Rain Pools",
-     "Ten nights without a well. But it rained, and we find water everywhere."),
-    (11, "The Lost Man",
-     "One of us went away and never came back. Now we stay together."),
-    (14, "Tisarahla",
-     "Water under the sand. We rest three days and mend our waterskins."),
-    (18, "The Messenger",
-     "One man rides ahead, alone, to say we are coming. Everything depends on him."),
-    (22, "The Guide",
-     "Our guide can hardly see. Nobody knows this road better."),
-    (26, "The Fires",
-     "The seventh night. Fires in the dark! They came to meet us."),
-    (30, "Walata",
-     "Two months of sand are over. Watermelons grow in the shade of small palms."),
-    (35, "The Great Trees",
-     "One tree, and our whole caravan rests in its shade."),
-    (40, "The Weaver",
-     "I look into a hollow tree. A man sits inside, making cloth."),
-    (45, "The Great River",
-     "That little boat by the river bank is moving. It is a crocodile."),
-    (50, "The King's Poets",
-     "The king's poets come in, dressed as birds."),
-    (56, "The Gift",
-     "I hoped for gold. I got three breads, beef and sour milk. I laughed."),
-    (62, "The Moonlit River",
-     "Moonlight. Sixteen huge animals. Elephants? No. They walk into the river."),
-    (68, "Timbuktu",
-     "From here I travel by boat, cut out of one single tree."),
-    (74, "Takedda",
-     "A letter from the Sultan, far away in Fez: come home."),
-    (80, "Fez",
-     "Snow in the mountains, then home. I tell my story, and somebody writes it."),
-)
 
 
 @dataclass(frozen=True)
@@ -165,13 +122,13 @@ def days_where_made(entries):
     return {day: covered(parts) for day, parts in spans.items()}
 
 
-def story(store, log):
+def story(store, log, places=DESERT):
     """Where the caravan is. Reads every entry: call it when a minute has passed, not every frame."""
     entries = log.everything()
     hours = covered((e.start, e.end) for e in entries) / 3600
-    place = max(i for i, p in enumerate(PLACES) if p[0] <= hours)
-    at, name, line = PLACES[place]
-    then = PLACES[place + 1][0] if place + 1 < len(PLACES) else 0
+    place = max(i for i, p in enumerate(places) if p[0] <= hours)
+    at, name, line = places[place]
+    then = places[place + 1][0] if place + 1 < len(places) else 0
     goals = sum(secs >= 60 * store.goal_on(day) for day, secs in days_where_made(entries).items())
     return Story(place + 1, name, line, hours, then, (hours - at) / (then - at) if then else 1.0,
                  goals, goals // GOALS_PER_RARE > store.data.get("rare", 0))

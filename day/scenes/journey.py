@@ -66,7 +66,7 @@ class JourneyScene(Stage):
         out = [self._keep("sky", (base, lay.name_y, lay.name_h),
                           lambda sheet: _back(sheet, c, lay), near.cover)]
         if event == "rare":
-            out.append(self._keep("rukh", part, lambda sheet: _fly(sheet, c, lay, part)))
+            out.append(self._keep("rukh", (base, part), lambda sheet: _fly(sheet, c, lay, part)))
         if town:
             out.append(self._keep("town", base, lambda sheet: _town(sheet, c, lay), near.cover))
             lit = min(1.0, part * 1.4) if event == "goal" else 1.0
@@ -85,7 +85,7 @@ class JourneyScene(Stage):
                                   lambda sheet: _mirror(sheet, c, lay, m.time, tint)))
         out.append(road)
         if event == "goal" and not town:
-            out.append(self._keep("meet", part,
+            out.append(self._keep("meet", (base, part),
                                   lambda sheet: _come_to_meet(sheet, c, lay, part)))
         if lay.people:
             out += self._people(c, lay)
@@ -204,24 +204,18 @@ def _camp(sheet, c, ground, flicker):
     at = ground[min(w - 1, x + 2)]
     land.lantern(sheet, x + 2, at - 4, 38, (0.95, 0.88, 0.92)[flicker])
     look = figures.palette(c)
-    look.update(c=mix(c.robe, rgb("C07A5E"), 0.55), b=mix(c.hide, rgb("9A6A5A"), 0.45),
-                n=mix(c.hide, rgb("9A6A5A"), 0.45))
+    look.update(b=mix(c.hide, rgb("9A6A5A"), 0.45), n=mix(c.hide, rgb("9A6A5A"), 0.45))
 
-    def foot(col):
-        return ground[max(0, min(w - 1, col))]
-
-    def stand(lines, x0, a, flip=False):
-        y = foot(x0 + len(lines[0]) // 2) - len(lines) + 2
-        figures.sprite(sheet, lines, x0, y, look, flip)
+    def stand(lines, x0, a):
+        y = ground[max(0, min(w - 1, x0 + len(lines[0]) // 2))] - len(lines) + 2
+        figures.sprite(sheet, lines, x0, y, look)
         if a:
-            figures.rim(sheet, lines, x0, y, a, flip)
+            figures.rim(sheet, lines, x0, y, a)
 
     if w >= 100:
         stand(figures.rows(figures.TENT), x + 28, 0)
         stand(figures.camel(), x - 58, 0.5)
-    stand(figures.rows(figures.SITTER), x - 17, 0.8)
-    stand(figures.rows(figures.SITTER), x + 12, 0, flip=True)
-    figures.fire(sheet, x, at, flicker)
+    figures.by_the_fire(sheet, c, x, ground, flicker)
 
 
 def _fly(sheet, c, lay, t):
