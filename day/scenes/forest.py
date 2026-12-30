@@ -137,7 +137,7 @@ class ForestScene(Stage):
             out += self._people(c, lay, line, base)
         if event == "goal":
             share = min(1.0, part * 1.5), min(1.0, (1 - part) * 5)
-            out.append(self._keep("lamps", (base, share),
+            out.append(self._keep("lamps", (base, lay.leader, share),
                                   lambda sheet: _lamps(sheet, c, lay, line, *share)))
         return out
 
@@ -147,8 +147,9 @@ class ForestScene(Stage):
         if lay.k >= 7 and m.state != "break":           # a monkey sits in the last tree
             up = beat is not None and beat % 24 in (3, 4, 9)
             at = lay.x + lay.wide - round(lay.k * 1.3), lay.top - lay.k - 8 - up
+            fur = dict(FUR, b=mix(FUR["b"], c.edge, 0.4 * min(1.0, c.stars * 1.5)))
             out.append(self._keep("monkey", (base, at), lambda sheet: figures.sprite(
-                sheet, figures.rows(MONKEY), *at, FUR)))
+                sheet, figures.rows(MONKEY), *at, fur)))
         if lay.shelter:
             wet = m.state == "break"
             if wet:
@@ -360,7 +361,7 @@ def _lamps(sheet, c, lay, line, share, fade):
     r = random.Random(12)
     spots = []
     for i in range(max(3, w // 12)):
-        x = min(w - 3, i * 12 + r.randrange(2, 9))
+        x = max(0, min(w - 3, i * 12 + r.randrange(2, 9)))
         up = r.choice((3, 8, 13)) if lay.people else 1
         spots.append((x, line[x] - up - 6, abs(x - lay.leader)))
     spots = sorted(spots, key=lambda q: q[2])[:math.ceil(len(spots) * share)]

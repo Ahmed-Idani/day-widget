@@ -84,21 +84,18 @@ def _shafts(sheet, c, foot, sun, strength):
     x0, y0 = sun
     slope = (x0 / max(1, w) - 0.5) * 1.6
     slope = max(0.3, abs(slope)) * (1 if slope >= 0 else -1)
-    masks = [blank(h), blank(h)]
+    masks = [blank(h) for _ in range(5)]
     for y in range(max(0, y0 - 30), min(h, foot + 2)):
-        v = min(1.0, max(0.0, 1 - (y - y0) / 120)) * strength * 1.5
-        first = round(x0 - (y - y0) * slope)
-        row = 0
+        v = min(0.999, max(0.0, 1 - (y - y0) / 120)) * strength * 4
+        first, row = round(x0 - (y - y0) * slope), 0
         for x in range(first % 33 - 33, w, 33):
             row |= span(x, x + 11)
-        n = int(v)
-        dots = row & dither_row(v - n, y, w)
-        if n:
-            masks[0][y] = row & ~dots
-            masks[1][y] = dots
-        else:
-            masks[0][y] = dots
-    sheet.light(masks, c.sky[5], 0.4)
+        n = int(v)                          # weaker in steps, with a dithered seam between them
+        part = (v - n) * 3
+        dots = row & dither_row(part, y, w) if part < 1 else row
+        masks[n][y] |= row & ~dots
+        masks[n + 1][y] |= dots
+    sheet.light(masks[1:], c.sky[5], 0.3)
 
 
 def roof(sheet, c, seed):

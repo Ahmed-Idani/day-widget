@@ -77,9 +77,9 @@ def reed_forest(p):
 def hiding_place(p):
     """Somebody hides in the reeds until the sun goes down."""
     p.discs(rgb("F08848"), (7, 17, 5))
-    reeds(p, 1, 5, 9, 25, 29)
-    p.art(SITTER, 11, 2, MAN)
-    reeds(p, 11, 15, 21, 23, 18)
+    reeds(p, 1, 5, 8, 20, 25, 29)
+    p.art(SITTER, 9, 2, MAN)
+    reeds(p, 13, 23, 27)
     p.bars(LEAF_SHADE, (0, 0, 30, 3), (3, 3, 4, 1), (12, 3, 7, 1), (22, 3, 5, 1))
 
 
@@ -123,25 +123,15 @@ def jar(p):
 
 def joyous_heart(p):
     """A stranger carries me on his back."""
-    look = dict(MAN, c=rgb("3E6A8A"), d=rgb("24405A"), f=rgb("4A2C20"))
-    p.art("""
-        ....ttt.....
-        ...tttttt...
-        ....ffff....
-        ...cccccc...
-        ..cccccccff.
-        ..ccdcccc...
-        ..ccdcccc...
-        ..ccdcccc...
-        ..ccdcccc...
-        ..ccdcccc...
-        ..ccdcccc...
-        ..ccdcccc...
-        ..ff...ff...""", 11, 0, look)
-    p.bars(MAN["c"], (6, 8, 8, 6), (4, 6, 5, 4), (12, 11, 5, 2))
-    p.bars(MAN["d"], (6, 8, 7, 1), (5, 6, 1, 3))
-    p.bars(MAN["f"], (4, 3, 2, 3), (9, 15, 3, 2), (16, 10, 2, 2))
-    p.bars(MAN["t"], (7, 16, 5, 4), (6, 17, 7, 2))
+    blue, fold = rgb("3E6A8A"), rgb("24405A")
+    p.bars(MAN["f"], (12, 0, 3, 1), (18, 0, 3, 1), (16, 12, 4, 3))      # he walks, bent a bit
+    p.bars(blue, (11, 1, 5, 4), (15, 1, 5, 4), (11, 5, 9, 7))
+    p.bars(fold, (14, 1, 1, 8), (11, 5, 1, 7))
+    p.bars(SALT, (15, 15, 6, 2), (16, 17, 4, 1))
+    p.bars(MAN["c"], (6, 8, 7, 7), (5, 10, 1, 4), (12, 11, 7, 2), (7, 4, 3, 4))
+    p.bars(MAN["d"], (6, 8, 1, 6), (9, 4, 1, 4))
+    p.bars(MAN["f"], (8, 15, 4, 3), (18, 10, 2, 2), (7, 3, 3, 1))
+    p.bars(MAN["t"], (7, 18, 6, 2), (8, 20, 4, 1), (6, 16, 2, 3))
     p.bars(rgb("FF6A5A"), (23, 20, 2, 2), (26, 20, 2, 2), (23, 19, 5, 1), (24, 18, 3, 1),
            (25, 17, 1, 1), light=True)
 
@@ -202,7 +192,7 @@ def bamboo_raft(p):
 def elephants(p):
     """They look at us, and let us walk."""
     grey = [lit(p.c, v) for v in GREY_ONE]
-    elephant(p.sheet, p.x + 11, p.ground, 0.44, grey)
+    elephant(p.sheet, p.x + 11, p.ground, 0.41, grey)
     p.bars(LEAF, (0, 0, 1, 3), (6, 0, 1, 2), (17, 0, 1, 3), (26, 0, 1, 4), (28, 0, 1, 2),
            (23, 0, 1, 2))
 
