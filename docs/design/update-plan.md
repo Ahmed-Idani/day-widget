@@ -1,6 +1,6 @@
 # From Day to Parasang, and from then on
 
-How people get the new version without losing anything. **Built** in `install.sh`, `day/install.py`, `start.sh` and `updates.py`; how it works inside is in [architecture.md](../architecture.md) ("An update never leaves the person without a program"). This page says what was decided, what people see, and what was tried.
+How people get the new version without losing anything. **Built** in `install.sh`, `src/parasang/system/install.py`, `start.sh` and `updates.py`; how it works inside is in [architecture.md](../architecture.md) ("An update never leaves the person without a program"). This page says what was decided, what people see, and what was tried.
 
 ## Decided
 

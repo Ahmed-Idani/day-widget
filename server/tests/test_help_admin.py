@@ -2,10 +2,10 @@
 import json
 import re
 
-import psycopg
 import pytest
 
 pytest.importorskip("fastapi")
+import psycopg  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 

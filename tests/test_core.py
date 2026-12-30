@@ -1,4 +1,4 @@
-"""Tests for day_core: the data model behind the widget (no display needed)."""
+"""Tests for timer/store.py: the data model behind the widget (no display needed)."""
 import datetime as dt
 import json
 import os

@@ -1,8 +1,10 @@
-"""The app's own client (day/account.py) against the real server, over a real socket.
+"""The app's own client (src/parasang/online/account.py) against the real server, over a real socket.
 
 Only Google is pretend: its sign-in page is skipped and its id token is made here.
 """
 import datetime as dt
+import os
+import sys
 import threading
 import time
 import urllib.parse
@@ -13,11 +15,12 @@ pytest.importorskip("fastapi")
 import httpx  # noqa: E402
 import uvicorn  # noqa: E402
 
-from day.account import Account, AccountError  # noqa: E402
-from day.sync import Sync, erase, exchange  # noqa: E402
-from day.teams import groups_view, week_of  # noqa: E402
-from day.timelog import TimeLog  # noqa: E402
-from day_core import Store  # noqa: E402
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "src")))
+from parasang.online.account import Account, AccountError  # noqa: E402
+from parasang.online.sync import Sync, erase, exchange  # noqa: E402
+from parasang.online.teams import groups_view, week_of  # noqa: E402
+from parasang.timer.timelog import TimeLog  # noqa: E402
+from parasang.timer.store import Store  # noqa: E402
 from server.app import create_app  # noqa: E402
 from server.tests import pg  # noqa: E402
 from server.tests.test_server import id_token  # noqa: E402

@@ -75,7 +75,7 @@ Always set `DAY_WIDGET_DATA` to a temp file when experimenting: never touch the 
 
 Everything about how it works is in [server/README.md](server/README.md). What is happening:
 
-- **Real users are still on the old setup**: SQLite in Docker Compose, run by `server/deploy/`. `main` already needs Postgres, so **don't deploy `main` with `push.sh`** until the move is done.
+- **Real users are still on the old setup**: SQLite in Docker Compose, run by `server/deploy/`. `main` already needs Postgres, so **don't deploy `main` with `server/deploy/push.sh`** until the move is done.
 - **The new setup** is a small Kubernetes cluster (k3s) on one server, built from a second, private repo: `Ahmed-Idani/day-deploy`. Only the owner has it, usually in the folder next to this one. If you can open it, **read its `AGENTS.md` first**: it says what runs, what was decided and what went wrong before. If you can't, you don't need it for the app.
 
   | What | Where |

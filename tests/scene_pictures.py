@@ -1,6 +1,6 @@
 """Pictures of the journey scenes without the app, a screen or a toolkit.
 
-    PYTHONPATH=. python tests/scene_pictures.py OUT_FOLDER [desert|sea|forest|wonders|nightrain] [name ...]
+    PYTHONPATH=src python tests/scene_pictures.py OUT_FOLDER [desert|sea|forest|wonders|nightrain] [name ...]
 
 Bitmap offers the calls in parasang.art.repaint.DRAW_CALLS and paints them into plain bytes;
 png() writes them down. Without names all pictures of the theme are made.
