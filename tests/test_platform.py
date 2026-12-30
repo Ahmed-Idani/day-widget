@@ -88,6 +88,7 @@ def login(home, **env):
     return Login(env=env, system="linux", home=str(home))
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="the file of Linux desktops; Windows: test_windows.py")
 def test_start_at_login_on_and_off(home):
     here = login(home)
     assert here.on is False

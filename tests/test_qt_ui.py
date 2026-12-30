@@ -239,7 +239,7 @@ def test_nothing_about_tasks_is_left(make):
     for page in ("time", "groups", "settings", "timer"):
         pc.click(page)
         said += [s.says for s in pc.spots.values()]
-    assert not [s for s in said if "task" in s.lower()]
+    assert not [s for s in said if "task" in s.lower().replace("taskbar", "")]
 
 
 @pytest.mark.parametrize("name", ["كتابة الرسالة", "日本語", "Žluťoučký kůň", "x" * 300, "a  b\tc", "<b>&amp;</b>", "🐪"])
@@ -657,7 +657,7 @@ sys.exit(app.main([]))
     p = subprocess.Popen([sys.executable, str(driver)], env=env, stdout=subprocess.PIPE, text=True)
     try:
         assert p.stdout.readline().strip() == "up"
-        assert (tmp_path / "data.json.lock").read_text() == str(p.pid)
+        assert (tmp_path / "data.json.lock").read_text().strip() == str(p.pid)
         time.sleep(1.5)
         if how == "SIGTERM":
             p.terminate()
