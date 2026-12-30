@@ -1,7 +1,8 @@
 """A pretend desktop for tests/test_qt_tray_bus.py: the D-Bus service that shows icons
-in the bar (org.kde.StatusNotifierWatcher), or the one that says the screen is locked.
+in the bar (org.kde.StatusNotifierWatcher), the one that says the screen is locked, or the one
+of GNOME that says how long nobody touched the computer: the milliseconds in a file.
 
-    python tests/fake_bar.py [lock]       until it is stopped
+    python tests/fake_bar.py [lock | idle FILE]       until it is stopped
 
 It prints "ready", and then the bus name of every icon that says hello.
 """
@@ -29,10 +30,20 @@ class Lock(QObject):
         return True
 
 
+@ClassInfo({"D-Bus Interface": "org.gnome.Mutter.IdleMonitor"})
+class Idle(QObject):
+    @Slot(result="qulonglong")
+    def GetIdletime(self):
+        with open(sys.argv[2], encoding="utf-8") as f:
+            return int(f.read())
+
+
 def main():
     app, bus = QCoreApplication([]), QDBusConnection.sessionBus()
     name, path, thing = ("org.gnome.ScreenSaver", "/org/gnome/ScreenSaver", Lock()) \
-        if "lock" in sys.argv else ("org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher", Watcher())
+        if "lock" in sys.argv else (
+            "org.gnome.Mutter.IdleMonitor", "/org/gnome/Mutter/IdleMonitor/Core", Idle()) \
+        if "idle" in sys.argv else ("org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher", Watcher())
     if not bus.registerObject(path, thing, QDBusConnection.RegisterOption.ExportAllSlots) \
             or not bus.registerService(name):
         sys.exit(f"cannot be {name}")

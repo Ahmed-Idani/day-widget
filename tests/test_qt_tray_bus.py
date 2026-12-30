@@ -236,3 +236,49 @@ def test_without_a_bar_it_is_as_before(desktop):
     day = desktop.day()
     until(desktop.on_screen)
     assert day.poll() is None
+
+
+# ── GNOME says how long nobody touched the computer ──
+
+def test_away_as_gnome_tells_it(desktop):
+    """The real program, half an hour into a session: nobody was there, and it asks."""
+    (desktop.folder / "idle.txt").write_text("0")
+    with open(desktop.folder / "ready.txt", "w") as f:
+        desktop.run(sys.executable, "tests/fake_bar.py", "idle", str(desktop.folder / "idle.txt"), stdout=f)
+    until(lambda: "ready" in (desktop.folder / "ready.txt").read_text())
+    driver = desktop.folder / "driver.py"
+    driver.write_text(f"""
+import datetime as dt
+import sys
+sys.path.insert(0, {ROOT!r})
+from PySide6.QtCore import QTimer
+from day import idle
+from day.qt import app, window
+idle.ASK_EVERY = 0.1
+show = window.DayWindow.show
+def go(self):
+    show(self)
+    self.do("start", "read")
+    self.log.running["secs"] = 1200.0
+    self.log.running["start"] -= dt.timedelta(minutes=20)
+    self.desk.focus._s.since -= dt.timedelta(minutes=20)
+    def look():
+        self.tick()
+        note = self.view.note
+        print(self.idle.source is not None, round(self.idle.seconds()), note.what if note else "-", flush=True)
+    self.test = QTimer(self)
+    self.test.timeout.connect(look)
+    self.test.start(300)
+window.DayWindow.show = go
+sys.exit(app.main([]))
+""")
+    with open(desktop.folder / "said.txt", "w") as f:
+        desktop.run(sys.executable, str(driver), stdout=f)
+
+    def said():
+        return (desktop.folder / "said.txt").read_text().splitlines()
+    until(lambda: "True 0 -" in said())
+    (desktop.folder / "idle.txt").write_text(str(15 * 60 * 1000))
+    until(lambda: "True 900 -" in said())           # gone, and nothing is asked yet
+    (desktop.folder / "idle.txt").write_text("0")   # back again
+    until(lambda: "True 0 away" in said())
