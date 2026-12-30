@@ -21,6 +21,8 @@ SIGNS = {
     "small": "######### #.......# #.......# #..####.# #..####.# #..####.# #.......# ######### .........",
     "big": "####.#### #.......# #.......# #.......# ......... #.......# #.......# #.......# ####.####",
     "glass": "####### .#...#. .#.#.#. ..###.. ...#... ..#.#.. .#.#.#. .#####. #######",
+    "pen": "......##. .....#### ....#.### ...#...#. ..#...#.. .#...#... #.#.#.... ##.#..... ###......",
+    "ok": "......... .......## ......##. #....##.. ##..##... .####.... ..##..... ......... .........",
     "up": "...#... ..###.. .##.##. ##.#.## ...#... ...#... ...#... ...#... .......",
     "down": "....#.... ....#.... ....#.... .#..#..#. ..#.#.#.. ...###... ....#.... ......... #########",
     "dots": "......... ......... ......... ##..#..## ##..#..## ......... ......... ......... .........",
@@ -28,6 +30,11 @@ SIGNS = {
     "right": "#... ##.. ###. #### ###. ##.. #...",
     "back": "....#.... ...##.... ..####### .######## ..####### ...##.... ....#.... ......... .........",
 }
+# Small letters for the words under the signs, three wide and five high.
+SMALL = {" ": "... ... ... ... ...", "E": "### #.. ##. #.. ###", "G": "### #.. #.# #.# ###", "I": "### .#. .#. .#. ###",
+         "M": "#.# ### ### #.# #.#", "N": "##. #.# #.# #.# #.#", "O": "### #.# #.# #.# ###", "P": "### #.# ### #.. #..",
+         "R": "##. #.# ##. #.# #.#", "S": "### #.. ### ..# ###", "T": "### .#. .#. .#. .#.", "U": "#.# #.# #.# #.# ###",
+         "Y": "#.# #.# ### .#. .#."}
 PLAY = "#.. ##. ### ##. #.."
 
 
@@ -65,6 +72,15 @@ class Field:
     align: str = "center"
     typed: object = None            # typed(text) after each key; may answer with another text
     keep: bool = False              # another click takes what was typed, too
+    enter: object = None            # enter(text), if Enter does more than a click elsewhere
+
+
+@dataclass(frozen=True)
+class Slider:
+    """Something to pull up and down. grab(y, first): the mouse is there, first when it was just
+    pressed. True if that changed something."""
+    box: tuple
+    grab: object
 
 
 @dataclass(frozen=True)
@@ -99,7 +115,7 @@ class Paper:
         self.bright = getattr(c, "light", False) is True        # a page of light paper: dark letters
         self.ink = rgb("3A1A12") if self.bright else INK        # for what stands on the bare picture
         self.awake = awake          # somebody points at the card: faint things show themselves
-        self.spots, self.labels, self.images, self.field = [], [], [], None
+        self.spots, self.labels, self.images, self.field, self.slider = [], [], [], None, None
 
     # ── words ──
     def text(self, text, x, y, k=1, colour=INK, align="left", room=None, shadow=True):
@@ -151,9 +167,17 @@ class Paper:
                           for i, ch in enumerate(row) if ch == "#"], colour, a)
         return len(rows[0])
 
-    def sign(self, key, name, x, y, says, run, colour=None, a=1.0, room=6):
-        colour = colour or self.ink
-        w = self.picture(name, x, y, colour, min(1.0, a * (1.7 - 0.7 * self.c.stars)))
+    def sign(self, key, name, x, y, says, run, colour=None, a=1.0, room=6, word=""):
+        """word: stands under it."""
+        colour, a = colour or self.ink, min(1.0, a * (1.7 - 0.7 * self.c.stars))
+        w = self.picture(name, x, y, colour, a)
+        if word:
+            wide = 4 * len(word) - 1
+            self.sheet.cells([(x + w // 2 - wide // 2 + 4 * n + i, y + 12 + j, 1, 1) for n, ch in enumerate(word.upper())
+                              for j, row in enumerate(SMALL[ch].split()) for i, dot in enumerate(row) if dot == "#"],
+                             colour, a)
+            self.spot(key, (x + w // 2 - 15, y - 4, 31, 24), says, run)
+            return
         self.spot(key, (x - room, y - room, w + 2 * room, 9 + 2 * room), says, run)
 
     def panel(self, x, y, w, h, a=0.88):

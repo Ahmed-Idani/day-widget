@@ -16,9 +16,9 @@ class Size:
     mini: tuple                     # the same of the small window
 
 
-SIZES = {"s": Size(2, (300, 354), (300, 60)),
-         "m": Size(2, (360, 424), (352, 64)),
-         "l": Size(3, (540, 636), (528, 96))}
+SIZES = {"s": Size(2, (300, 368), (300, 60)),
+         "m": Size(2, (360, 438), (352, 64)),
+         "l": Size(3, (540, 657), (528, 96))}
 
 
 @dataclass(frozen=True, eq=False)

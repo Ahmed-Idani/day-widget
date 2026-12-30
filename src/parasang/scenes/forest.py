@@ -103,6 +103,7 @@ class ForestScene(Stage):
         self.name_at = lay.name_y, lay.name_k
         event, part = self._event()
         if event == "rare":
+            self.name_at = None                 # no name in this picture
             return self._elephant(c, lay, part)
         if m.state == "done":
             out = self._top(c, lay, part * 1.4 if event == "goal" else 1.0)

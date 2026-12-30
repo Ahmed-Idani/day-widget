@@ -128,7 +128,7 @@ class GroupsPage(Page):
         if self.mode in ("goal", "leave", "menu") and not group or not self.app.signed_in:
             self.mode = None
         if self.mode:
-            pictures.quiet(p.sheet, p.c, p.h - 46)
+            pictures.quiet(p.sheet, p.c, p.h - 53)
             (self._menu if self.mode == "menu" else self._form)(p, group)
         elif group is None:
             self._nobody(p, view)
@@ -138,15 +138,15 @@ class GroupsPage(Page):
 
     def _nobody(self, p, view):
         app, room, mid = self.app, p.w - 24, p.w // 2
-        pictures.group(p.sheet, p.c, p.h - 74, 16, [(0.45, False), (0.7, True)], [1, 0], True)
-        p.panel(6, 24, p.w - 12, p.h - (134 if p.h > 190 else 108), a=0.7)
+        pictures.group(p.sheet, p.c, p.h - 81, 16, [(0.45, False), (0.7, True)], [1, 0], True)
+        p.panel(6, 24, p.w - 12, p.h - (141 if p.h > 197 else 115), a=0.7)
         if not app.signed_in:
             y = p.lines("Focus together. Your friends see your hours.", mid, 31, room - 6)
             y = google(p, app, y + 4)
             text = self.app.wrong
             if text:
                 p.lines(text, mid, y, room, RED)
-            elif p.h > 190:
+            elif p.h > 197:
                 p.lines("Nobody sees what you do.", mid, y, room, dim(INK, 0.8))
         elif not app.club:
             p.lines(self.app.wrong or "Asking the server..", mid, 42, room, RED if self.app.wrong else INK)
@@ -159,7 +159,7 @@ class GroupsPage(Page):
 
     def _everybody(self, p, view, group):
         mid, strip = p.w // 2, p.h - FOOT - 5
-        top = 78 if p.h > 190 else 70
+        top = 78 if p.h > 197 else 70
         room = (strip - top) // ROW
         members = self.people.cut(group.members, room)
         seeds = [zlib.crc32(m.name.encode()) for m in members]
@@ -175,14 +175,15 @@ class GroupsPage(Page):
         for i, m in enumerate(members):
             y = top + i * ROW + 11
             ink = AMBER if m.you else INK
-            wide = p.text(m.time, p.w - 12, y, 1, ink, "right")
-            p.text(m.name, 12, y, 1, ink, room=p.w - 34 - wide)
+            edge = 20 if self.people.most else 12
+            wide = p.text(m.time, p.w - edge, y, 1, ink, "right")
+            p.text(m.name, 12, y, 1, ink, room=p.w - 22 - edge - wide)
         if not members:
             y = p.lines("Send this code to a friend:", mid, top + 12, p.w - 24)
             p.text(group.invite, mid, y + 4, 2 if p.w > 150 else 1, AMBER, "center")
             p.pair(y + 28, ("copy", "COPIED" if self.copied else "COPY", f"Copy the code {group.invite}",
                             lambda: self._copy(group), True), h=17)
-        self.people.bar(p, p.w - 5, top + 4, room * ROW - 6)
+        self.people.bar(p, top + 4, room * ROW - 6)
         p.sheet.rect(0, strip, p.w, p.h - strip, p.c.dune[3][1])
         if several:
             p.sign("before", "left", 10, 9, "The group before", lambda: self._other(-1), a=0.8)

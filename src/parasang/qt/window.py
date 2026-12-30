@@ -278,7 +278,9 @@ class Window(QWidget):
 
     def _moment(self):
         moment = self.view.moment
-        return moment if self.page.name == "mini" else replace(moment, foot=BELOW * self.look.size.s)
+        if self.page.name == "mini":            # no room there to ask for a name
+            return moment if self.view.name or moment.state == "break" else replace(moment, name="")
+        return replace(moment, foot=BELOW * self.look.size.s)
 
     def set_awake(self, awake):
         if awake != self.awake:
@@ -365,7 +367,11 @@ class Window(QWidget):
 
     # ── what the pages ask for ──
     def do(self, action, arg=None):
+        if not self.updating:
+            self.said = ""
         done = self.desk.do(action, arg)
+        if action == "stop" and done and self.page.name == "timer" and not self.desk.view().party:
+            self.say(self.desk.saved)
         self.tick()
         self.changed.emit()
         return done

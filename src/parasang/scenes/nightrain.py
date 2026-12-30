@@ -117,6 +117,7 @@ class NightRainScene(Stage):
         self.name_at = lay.name_y, lay.name_k
         event, part = self._event()
         if event == "rare":
+            self.name_at = None                 # no name in this picture
             return self._giant_cat(c, lay, part)
         if m.state == "done":
             return self._first_light(c, lay, min(1.0, part * 1.3) if event == "goal" else 1.0)

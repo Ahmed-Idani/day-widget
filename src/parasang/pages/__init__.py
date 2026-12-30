@@ -5,7 +5,7 @@ clicked. src/parasang/qt/ puts a real button on each Spot, so keyboard and scree
 does nothing else. So everything here is tested without a screen.
 
     timer.py    the time and START, over the living scene; and the small window
-    mytime.py   today, the week, the story
+    mytime.py   the week, and everything that was done
     groups.py   the groups
     settings.py the settings and the account
 

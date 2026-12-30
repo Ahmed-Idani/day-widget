@@ -125,7 +125,7 @@ class Line(QLineEdit):
 
     def _enter(self):
         if self.field:
-            self.card.run(lambda f=self.field, text=self.text(): f.run(text), keep=False)
+            self.card.run(lambda f=self.field, text=self.text(): (f.enter or f.run)(text), keep=False)
 
     def _typed(self, text):
         if self.field and self.field.typed:
@@ -149,7 +149,9 @@ class Card(QWidget):
         self.win, self.s = win, 1
         self.back, self.front = Picture(), Picture()        # the scene, and the page on it
         self.paper, self.hots = None, {}
-        self._grab = None
+        self._name_at = None
+        self._grab = self._slide = None
+        self._turned = 0                # of the wheel, that is no whole row yet
         self.line = Line(self)
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
 
@@ -157,6 +159,8 @@ class Card(QWidget):
     def next_frame(self):
         """The scene moved on: paint what changed, and nothing else."""
         self._update(self.back.record(self.win.scene.draw))
+        if self.win.scene.name_at != self._name_at:     # the pencil goes where the name goes
+            self.redraw()
 
     def _update(self, region):
         if region is None:
@@ -171,6 +175,7 @@ class Card(QWidget):
         if page.live:
             self._update(self.back.record(win.scene.draw))
             c = win.scene._light()
+            self._name_at = win.scene.name_at
         else:
             c = page.colours()
             self._update(self.back.record(lambda cr: self._ground(cr, c)))
@@ -287,8 +292,11 @@ class Card(QWidget):
             super().keyPressEvent(e)
 
     def wheelEvent(self, e):
-        steps = e.angleDelta().y()
-        if steps and self.win.page.scroll(-1 if steps > 0 else 1):
+        # Two rows for a click of the wheel. A touchpad sends many small turns: they add up.
+        self._turned -= e.angleDelta().y()
+        rows = int(self._turned / 60)
+        self._turned -= rows * 60
+        if rows and self.win.page.scroll(rows):
             self.win.refresh()
 
     def enterEvent(self, _e):
@@ -303,12 +311,23 @@ class Card(QWidget):
         if e.button() != Qt.MouseButton.LeftButton:
             return
         self.setFocus()
+        at, slider = e.position() / self.s, self.paper.slider
+        if slider and QRect(*slider.box).contains(at.toPoint()):
+            self._slide = slider
+            self.commit()
+            if slider.grab(at.y(), True):
+                self.win.refresh()
+            return
         handle = self.window().windowHandle()
         # In the small window the system's move would swallow the double click.
         if self.win.page.name == "mini" or handle is None or not handle.startSystemMove():
             self._grab = e.globalPosition().toPoint() - self.window().pos()
 
     def mouseMoveEvent(self, e):
+        if self._slide:
+            if self._slide.grab(e.position().y() / self.s, False):
+                self.win.refresh()
+            return
         if self._grab is None:
             return
         to = e.globalPosition().toPoint() - self._grab
@@ -316,7 +335,7 @@ class Card(QWidget):
             self.window().move(to)
 
     def mouseReleaseEvent(self, _e):
-        self._grab = None
+        self._grab = self._slide = None
 
     def mouseDoubleClickEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton and self.win.page.name == "mini":

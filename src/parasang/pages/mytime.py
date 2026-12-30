@@ -1,19 +1,19 @@
-"""My time: a day, its week as seven towers, and what the time went into. No UI toolkit.
+"""My time: the week as seven towers, and below it everything that was done, day after day.
+No UI toolkit.
 
-A tower chooses its day, a name shows its entries, an entry can be corrected. The story has a
-page of its own behind one line.
+The list goes back to the first day; the tower and the big number belong to the day at its top.
+A tower jumps to its day, a click on a row corrects it.
 """
 import datetime as dt
 
 from parasang.timer import tracking
 from parasang.pages.page import FOOT, Listing, Page
-from parasang.pages.paper import AMBER, DARK, INK, RED, dim
-from parasang.timer.progress import names_of, short
+from parasang.pages.paper import AMBER, INK, RED, dim
+from parasang.timer.progress import diary, long, short
 from parasang.scenes import pages as pictures
-from parasang.scenes import theme_of
 from parasang.scenes.hours import colours, mix, step_of
 
-DUSK, NIGHT = step_of(18.5), step_of(22)
+DUSK = step_of(18.5)
 ROW = 15
 
 
@@ -23,20 +23,19 @@ class TimePage(Page):
     def __init__(self, app):
         super().__init__(app)
         self.day = None             # the chosen one, None is today
-        self.names, self.entries = Listing(), Listing()
-        self.inside = None          # a name whose entries are shown
+        self.list, self.rows = Listing(), []        # (day, seconds, None) or (day, None, entry)
+        self.sliding = False        # only the place in the list is new, not what is in it
         self.entry = None           # the id of the entry that is corrected
         self.typing = None          # "title" or "times"
         self.wrong = ""
         self.typed = {}
-        self.place = None           # the place of the story that is shown, 1 to 20
 
     @property
     def editing(self):
         return self.typing is not None
 
     def colours(self):
-        return colours(NIGHT if self.place else DUSK)
+        return colours(DUSK)
 
     # ── what the user does ──
     def key(self, name):
@@ -45,18 +44,12 @@ class TimePage(Page):
                 self.typing = None
             elif self.entry:
                 self.entry = None
-            elif self.inside is not None:
-                self.inside = None
-            elif self.place:
-                self.place = None
             else:
                 return super().key(name)
             return True
         if name in ("left", "right"):
             step = -1 if name == "left" else 1
-            if self.place:
-                self._go_to(self.place + step)
-            elif self.inside is None:
+            if not self.entry:
                 self._pick(self._today() - dt.timedelta(days=self._ago() - step))
             return True
         if name in ("up", "down"):
@@ -64,9 +57,15 @@ class TimePage(Page):
         return False
 
     def scroll(self, steps):
-        if self.place or self.entry:
+        if self.entry or not self.list.move(steps):
             return False
-        return (self.names if self.inside is None else self.entries).move(steps)
+        self._moved()
+        return True
+
+    def _moved(self):
+        """The list was moved: its first row says which day it is."""
+        self.sliding, day = True, self.rows[self.list.first][0]
+        self.day = None if day == self._today() else day
 
     def leave(self):
         self.typing = None
@@ -75,19 +74,14 @@ class TimePage(Page):
         return self.store.clock()
 
     def _ago(self):
-        return min(6, max(0, (self._today() - (self.day or self._today())).days))
+        """How many days ago, 0 to 6; older ones have no tower."""
+        return max(0, (self._today() - (self.day or self._today())).days)
 
     def _pick(self, day):
         today = self._today()
         day = min(today, max(today - dt.timedelta(days=6), day))
         self.day = None if day == today else day
-        self.inside, self.names.first = None, 0
-
-    def _open(self, name):
-        self.inside, self.entries.first = name, 0
-
-    def _go_to(self, place):
-        self.place = min(self.desk.story.place, max(1, place))
+        self.list.first = next((i for i, row in enumerate(self.rows) if row[0] == day), 0)
 
     def _correct(self, entry):
         self.entry, self.wrong = entry.id, ""
@@ -102,95 +96,82 @@ class TimePage(Page):
             self.store, self.log, self.entry, self.typed["title"], self.typed["times"]))
         if not self.wrong:
             self.entry = None
-            if not any(e.title.casefold() == self.inside.casefold() for e in self._day_entries()):
-                self.inside = None
 
     def _delete(self):
         self.app.saving(lambda: self.log.delete(self.entry) and "")
         self.entry = None
-        if not self._entries():
-            self.inside = None
 
     # ── what is shown ──
-    def _day_entries(self):
-        tz, day = tracking.tz_of(self.store), self.day or self._today()
-        return [e for e in reversed(self.log.entries) if e.start.astimezone(tz).date() == day]
+    def _read(self):
+        """Look at everything again, except while the list is only being moved."""
+        if not self.sliding:
+            self.rows = [row for day, secs, entries in diary(self.store, self.log)
+                         for row in ((day, secs, None), *((day, None, e) for e in entries))]
+        self.sliding = False
 
-    def _entries(self):
-        return [e for e in self._day_entries() if e.title.casefold() == self.inside.casefold()]
+    def _day_name(self, day):
+        ago = (self._today() - day).days
+        if ago in (0, 1):
+            return ("Today", "Yesterday")[ago]
+        return f"{day:%a} {day.day} {day:%b}" + (f" {day.year}" if day.year != self._today().year else "")
 
     def paint(self, p):
-        if self.day and not 0 < (self._today() - self.day).days <= 6:
-            self._pick(self._today())           # the week went on
+        if self.day and self.day >= self._today():
+            self.day = None                     # the clock was set back
         if self.entry and self.log.find(self.entry) is None:
             self.entry = self.typing = None     # deleted on another computer
-        if self.place:
-            self._story(p)
-        elif self.entry:
+        if self.entry:
             self._form(p)
         else:
             self._week(p)
 
     def _week(self, p):
+        self._read()
         sums, picked = self.desk.sums, 6 - self._ago()
         strip = p.h - FOOT - 5                          # the dark strip with the signs
-        room = 3 if p.h > 190 else 2
-        foot = strip - room * ROW - ROW - 22
+        room = 5 if p.h > 197 else 4
+        foot = strip - room * ROW - 22
         most = max([d.secs for d in sums.days] + [sums.goal, 1])
-        towers = pictures.week(p.sheet, p.c, foot, 50, [(d.secs / most, d.reached) for d in sums.days],
-                               sums.goal / most, picked)
-        p.text(short(sums.days[picked].secs), p.w // 2, 11, 3, INK, "center")
+        towers = pictures.week(p.sheet, p.c, foot, 42 if room == 5 else 34,
+                               [(d.secs / most, d.reached) for d in sums.days], sums.goal / most, picked)
+        whole = next((secs for day, secs, e in self.rows if e is None and day == (self.day or self._today())), 0)
+        p.text(long(whole), p.w // 2, 9 if room == 5 else 6, 3, INK, "center")
         for i, (box, d) in enumerate(zip(towers, sums.days)):
             x = box[0] + box[2] // 2
             p.text(d.label, x, foot + 10, 1, AMBER if i == picked else mix(p.c.dune[2][0], INK, 0.55), "center")
             p.spot(f"day {i}", box, f"{d.day:%A}, {short(d.secs)}" + (", goal reached" if d.reached else ""),
                    lambda day=d.day: self._pick(day))
         shades = (mix(p.c.dune[1][0], AMBER, 0.12), mix(p.c.dune[2][0], p.c.dune[1][1], 0.4), p.c.dune[3][0],
-                  p.c.dune[3][1])
-        y = foot + 22
-        listing = self.names if self.inside is None else self.entries
-        if self.inside is None:
-            rows = [(name, short(secs), lambda n=name: self._open(n), f"{name}, {short(secs)}")
-                    for name, secs in names_of(self.store, self.log, self.day or self._today())]
-        else:
-            tz = tracking.tz_of(self.store)
-            rows = [(tracking.span_text(e, tz), short(e.secs) if e.secs >= 60 else f"{e.secs}S",
-                     lambda e=e: self._correct(e), "Correct it") for e in self._entries()]
-            if self.log.running and self.log.running["title"].casefold() == self.inside.casefold() \
-                    and not self.day:
-                rows.insert(0, ("now", short(self.log.running_secs()), lambda: self.app.go("timer"), "Runs now"))
-        shown = listing.cut(rows, room)
+                  mix(p.c.dune[3][0], p.c.dune[3][1], 0.5), p.c.dune[3][1])
+        y, tz = foot + 22, tracking.tz_of(self.store)
+        shown = self.list.cut(self.rows, room)
+        right = p.w - (20 if self.list.most else 14)
         for i in range(room):
             pictures.layer(p.sheet, p.c, y + i * ROW, shades[i], 40 + i)
-        for i, (left, right, run, says) in enumerate(shown):
-            at = y + i * ROW + 5
-            wide = p.text(right, p.w - 14, at, 1, INK, "right")
-            p.text(left, 14, at, 1, INK, room=p.w - 34 - wide)
-            p.spot(f"row {listing.first + i}", (8, at - 4, p.w - 16, ROW - 1), says, run)
-        if not rows:
-            p.text("Nothing yet" if not self.day else "A day off", p.w // 2, y + 5, 1, INK, "center")
-        listing.bar(p, p.w - 6, y + 3, room * ROW - 5)
-        self._last_row(p, y + room * ROW, shades[-1])
+        for i, (day, secs, e) in enumerate(shown):
+            at, key = y + i * ROW + 5, f"row {self.list.first + i}"
+            if e is None:
+                empty = "Nothing yet" if day == self._today() else "A day off"
+                wide = p.text(long(secs) if secs else empty, right, at, 1, AMBER if secs else dim(INK, 0.7), "right")
+                p.text(self._day_name(day), 12, at, 1, AMBER, room=right - 18 - wide)
+                continue
+            runs = self.log.running is not None and e.id == self.log.running["id"]
+            start = e.start.astimezone(tz)
+            wide = p.text(long(e.secs), right, at, 1, INK, "right")
+            p.text("now" if runs else f"{start.hour}:{start:%M}", 41, at, 1, dim(INK, 0.75), "right")
+            room_for = right - 54 - wide
+            end = 48 + p.text(e.title, 48, at, 1, INK, room=room_for)
+            if not runs and end + 13 < right - wide:
+                p.picture("pen", end + 3, at - 1, AMBER, 0.6)
+            p.spot(key, (8, at - 4, right - 8, ROW - 1), "Runs now" if runs else f"{e.title}. Correct it",
+                   (lambda: self.app.go("timer")) if runs else lambda e=e: self._correct(e))
+        self.list.bar(p, y + 3, room * ROW - 5, self._moved)
         p.sheet.rect(0, strip, p.w, p.h - strip, p.c.dune[3][1])
         self.tabs(p)
 
-    def _last_row(self, p, y, colour):
-        """The way back from the entries of a name, or the way to the story."""
-        pictures.layer(p.sheet, p.c, y, mix(colour, DARK, 0.35), 47)
-        if self.inside is not None:
-            p.sign("back", "back", 13, y + 3, "Back to the day", lambda: self.key("escape"), a=0.8, room=4)
-            p.text(self.inside, 28, y + 5, 1, AMBER, room=p.w - 42)
-            return
-        story = self.desk.story
-        if theme_of(self.store.settings["theme"]).places and story.hours > 0:
-            p.text(story.name, 14, y + 5, 1, AMBER, room=p.w - 40)
-            p.picture("right", p.w - 18, y + 5, AMBER)
-            p.spot("story", (8, y + 1, p.w - 16, ROW - 1), f"The story: {story.name}",
-                   lambda: self._go_to(story.place))
-
     def _form(self, p):
         """One entry: its name, its times, and the way to throw it away."""
-        pictures.quiet(p.sheet, p.c, p.h - 46)
+        pictures.quiet(p.sheet, p.c, p.h - 53)
         y = 24
         for what, label, says in (("title", "Name", "Name"), ("times", "Time", "From and to, like 9:00-10:30")):
             p.text(label, p.w // 2, y, 1, dim(INK, 0.75), "center")
@@ -208,23 +189,4 @@ class TimePage(Page):
         if self.wrong:
             p.lines(self.wrong, p.w // 2, y + 28, p.w - 24, RED)
         p.sign("back", "back", 12, 9, "Back", lambda: self.key("escape"), a=0.8)
-        self.tabs(p)
-
-    def _story(self, p):
-        story, all_places = self.desk.story, theme_of(self.store.settings["theme"])
-        self.place = min(self.place, story.place)
-        hours, name, line = all_places.places[self.place - 1]
-        ground = p.h - 80
-        pictures.landmark(p.sheet, p.c, all_places.sights, self.place, ground)
-        p.sign("back", "back", 12, 9, "Back", lambda: self.key("escape"), a=0.8)
-        p.text(name, p.w // 2, 30, 2 if len(name) * 12 < p.w - 20 else 1, INK, "center")
-        y = ground + 14
-        p.lines(line, p.w // 2, y, p.w - 24)
-        here = self.place == story.place
-        gone = int(story.hours) if here else hours
-        p.text(f"{gone} parasang{'s' * (gone != 1)}", p.w // 2, 50, 1, AMBER, "center")
-        if self.place > 1:
-            p.sign("earlier", "left", 12, ground - 18, "The place before", lambda: self._go_to(self.place - 1), a=0.8, room=8)
-        if not here:
-            p.sign("later", "right", p.w - 16, ground - 18, "The next place", lambda: self._go_to(self.place + 1), a=0.8, room=8)
         self.tabs(p)

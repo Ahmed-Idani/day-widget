@@ -1,9 +1,10 @@
 """The first page: one time, one button. And the small window. No UI toolkit."""
 from parasang.art import pixel
 from parasang.pages.page import Page
-from parasang.pages.paper import AMBER, INK, TEAL, fit_text, odd
+from parasang.pages.paper import AMBER, DARK, INK, TEAL, fit_text, odd
 
-BELOW = 70                          # art pixels under the road, for the buttons
+HINT = "What will you do?"
+BELOW = 77                          # art pixels under the road, for the buttons
 
 
 class TimerPage(Page):
@@ -48,12 +49,13 @@ class TimerPage(Page):
 
     def paint(self, p):
         v = self.app.view
-        if self.typing == "name" and not v.name or self.typing == "length" and not v.lengths:
+        if self.typing == "name" and not v.naming or self.typing == "length" and not v.lengths:
             self.typing = None
         if v.party:
+            p.text("Today's goal reached", p.w // 2, 10 + p.rim, 1, AMBER, "center", p.w - 12)
             p.spot("main", (0, 0, p.w, p.h), "Your goal is reached. Go on", lambda: self.do("party"))
             return
-        y = p.h - 60
+        y = p.h - 67
         if v.lengths:
             self._lengths(p, v, y)
         elif v.main == "start":
@@ -68,32 +70,47 @@ class TimerPage(Page):
         resting = v.main in ("start", "")
         self.tabs(p, faint=not resting)
         a = 0.45 if p.awake else 0.16
+        if self.typing == "name" and v.naming and not v.note:
+            self._typing_name(p, v)
+            return
         p.sign("mini", "small", p.w - 16 - p.rim, 7 + p.rim, "Small window", lambda: self.app.mini(True), a=a, room=5)
         if v.note or self.app.said:
             self._note(p, v.note)
         elif self.app.newer:
             p.sign("update", "down", 8 + p.rim, 7 + p.rim, f"Version {self.app.newer} is there. Click to update",
                    self.app.install_update, colour=TEAL, a=0.9, room=5)
-        if v.name and not v.note:
+        if v.naming and not v.note and not self.app.said and self.app.name_at():
             self._name(p, v)
 
     # ── the parts ──
     def _name(self, p, v):
-        y, k = self.app.name_at() or (6, 2)
-        box = (12, y - 3, p.w - 24, 7 * k + 6)
-        if self.typing == "name":
-            p.entry("name", box, "" if v.unnamed else v.name, "What are you doing?", "Name",
-                    lambda text: self.do("rename", text) if text.strip() else self._stop_typing(),
-                    self._stop_typing, keep=True)
-            return
-        if odd(v.name):
-            p.text(v.name, p.w // 2, y, k, INK, "center", p.w - 40)
-            wide = p.w - 40
+        """The scene wrote the name, or before START an invitation. Here: a pencil beside it, that
+        says it can be changed."""
+        y, k = self.app.name_at()
+        if odd(v.moment.name):
+            wide = p.w - 66
+            p.text(v.name, p.w // 2, y, k, INK, "center", wide)
+            x = (p.w + wide) // 2
         else:
-            text, k = fit_text(v.name, p.w - 16, k)
+            text, k = fit_text(v.moment.name, p.w - 66, k)
             wide = pixel.text_size(text, k)[0]
-        p.spot("name", (max(4, (p.w - wide) // 2 - 4), y - 3, min(p.w - 26, wide + 8), 7 * k + 6),
-               "Give it a name" if v.unnamed else "Change the name", lambda: self._type("name"))
+            x = (p.w + wide) // 2
+        p.picture("pen", x + 4, y + 7 * k // 2 - 4, AMBER, 1.0 if p.awake else 0.7)
+        left = x - wide - 4
+        p.spot("name", (left, y - 3, x + 15 - left, 7 * k + 6),
+               "Give it a name" if v.unnamed or not v.name else "Change the name", lambda: self._type("name"))
+
+    def _typing_name(self, p, v):
+        """A real line to type in, over the whole width, with a button that finishes it."""
+        at, k = self.app.name_at() or (6, 1)
+        x, y = 5 + p.rim, max(5 + p.rim, at + 7 * k // 2 - 8)       # where the name was
+        w = p.w - 2 * x - 21
+        p.panel(x - 2, y - 2, p.w - 2 * x + 4, 21, 1.0)
+        p.entry("name", (x, y, w, 17), "" if v.unnamed else v.name, HINT, "Name",
+                lambda text: self.do("rename", text), self._stop_typing, align="left", keep=True,
+                enter=None if v.name else lambda text: self.do("start", text))
+        p.plate("named", "", x + w + 3, y, 18, 15, "Done", self._stop_typing)
+        p.picture("ok", x + w + 7, y + 3, DARK)
 
     def _names(self, p, names, y):
         """What is done most, each a click. As many as can be read."""
@@ -116,13 +133,13 @@ class TimerPage(Page):
             x += w + 6 + gap
 
     def _lengths(self, p, v, y):
-        """25, 50, 90, an own number, or count up."""
+        """Count up, or down from 25, 50, 90 or an own number."""
         n, gap = len(v.lengths) + 1, 4
         w = (p.w - 16 - gap * (n - 1)) // n
         x = (p.w - w * n - gap * (n - 1)) // 2
         own = v.minutes if all(one.minutes != v.minutes for one in v.lengths) else 0
-        slots = [*v.lengths[:3], None, v.lengths[3]]
-        for one in slots:
+        first = x
+        for one in (*v.lengths, None):
             if one is None and self.typing == "length":
                 p.entry("length", (x, y, w, 21), str(own or ""), "", "Minutes",
                         lambda text: self.do("length", text) if text.strip() else self._stop_typing(),
@@ -138,26 +155,19 @@ class TimerPage(Page):
                     ink = (0.16, 0.06, 0.03) if one.on else INK
                     p.picture("up", x + (w - 7) // 2, y + 6, ink)
             x += w + gap
-        p.text("MINUTES", (p.w - w) // 2 - 4, y + 30 - p.rim, 1, p.ink, "center", shadow=not p.bright)
-        p.text("COUNT UP", x - gap, y + 30 - p.rim, 1, p.ink, "right", shadow=not p.bright)
+        p.text("COUNT UP", first, y + 30 - p.rim, 1, p.ink, shadow=not p.bright)
+        p.text("COUNT DOWN", x - gap, y + 30 - p.rim, 1, p.ink, "right", shadow=not p.bright)
 
     def _note(self, p, note):
         """One thing said, over the sky: never a window, and nothing waits for it."""
         text = self.app.said or note.text
-        title = "" if self.app.said else note.title
         buttons = () if self.app.said else note.buttons
         room = p.w - 26
-        step = 9 if title else 11
-        h = 9 + p.height(text, room, step) + (12 if title else 0) + (17 if buttons else 0)
+        h = 9 + p.height(text, room, 11) + (17 if buttons else 0)
         p.panel(6, 3, p.w - 12, h)
-        y = 9
-        if title:
-            p.text(title, p.w // 2, y, 1, AMBER, "center", room)
-            y += 12
-        y = p.lines(text, p.w // 2, y, room, step=step)
-        if note and note.what == "place" and not self.app.said:
-            p.spot("note ok", (6, 4, p.w - 12, h), f"{title}. {text} Click to put it away",
-                   lambda: self._answer("ok", "place"))
+        y = p.lines(text, p.w // 2, 9, room, step=11)
+        if self.app.said and not self.app.updating:
+            p.spot("said", (6, 3, p.w - 12, h), "Put it away", lambda: self.app.say(""))
         if buttons:
             what = None if note.what == "away" else note.what
             p.pair(y + 1, *((f"note {action}", word, word.capitalize(),

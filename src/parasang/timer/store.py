@@ -9,7 +9,7 @@ The file format is a single JSON document:
       "pos": [x, y],
       "settings": {"theme": "desert", "tz": "", "anim": true, "size": "m", "pixel": 3,
                    "updates": true, "tray": true, "away": true, "sounds": false,
-                   "mini": false, "minutes": 25},
+                   "mini": false, "minutes": 0},
       "last_update_check": "2026-12-19T09:00:00+00:00",
       "goals": [["2026-12-29", 120, 90]],
       "rare": 1,

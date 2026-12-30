@@ -105,7 +105,7 @@ class ShiftScene(Stage):
         m, c = self.moment, self._light()
         floor = self.road(sheet.h, sheet.s)
         resting = m.state == "break"
-        name, k = fit_text(m.name, sheet.w - 16, 2)
+        name, k = fit_text(m.name, sheet.w - 66, 2)
         under = 6 + 7 * k if name else 4
         ink = mix(TEAL, (1, 1, 1), 0.7) if resting else c.ink
         if name and pixel.UNKNOWN not in name:

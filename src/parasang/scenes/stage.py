@@ -83,7 +83,8 @@ class Layout:
 
     first = 6                           # the highest row for the name
     head = 0                            # what stands above the digits: masts, tree tops
-    side, name_room = 10, 16            # cells that the time and the name leave free
+    side, name_room = 10, 66            # cells that the time and the name leave free; beside the
+                                        # name are a pencil and the signs in the corners
     least = 0.75                        # how much smaller the time may get for the people's sake
     under_name = 69                     # from the top of the name to the digits, if there is room
 
@@ -91,7 +92,7 @@ class Layout:
         self.w, self.h, self.s = w, h, s
         foot = round(h * 0.24) if m.foot is None else round(m.foot / s)
         self.road = max(1, h - min(foot, h * 2 // 3))   # where the travellers walk
-        self.name, self.name_k = fit_text(m.name, w - self.name_room, 2)
+        self.name, self.name_k = fit_text(m.name, w - min(self.name_room, w * 9 // 20), 2)
         self.name_h = 7 * self.name_k if self.name else 0
         time = m.time if m.state != "done" else "00:00"
         top = self.first + self.name_h + 8 + self.head
@@ -168,7 +169,7 @@ class Stage:
     place_number = None                 # 1..20, a name from the story → number, else None
     rim = 0                             # a border around the card, in art pixels: signs keep away
     done_at = NIGHT                     # the goal is a picture of the night
-    name_at = None                      # (y, size) of the name in art pixels, once drawn
+    name_at = None                      # (y, size) of the name in art pixels, None if there is none
     solid = False                       # True: by day the line in the digits is not lit until
     #                                     the time runs, if c.dark does not say otherwise
     whole = False                       # True: the whole digits shine, not only the line in them

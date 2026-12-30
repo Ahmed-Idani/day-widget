@@ -49,6 +49,8 @@ def test_a_pause_survives_a_restart(pc):
 
 def test_the_break_and_what_is_left_of_it(pc):
     timer = tray.Timer(pc.desk)
+    pc.do("length", 25)
+    pc.wait(1)
     timer.start("write")
     pc.wait(25 * 60)
     assert timer.now() == Now(BREAK, "", 5 * 60)

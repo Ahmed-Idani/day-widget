@@ -136,6 +136,7 @@ def test_what_happens_in_the_window_shows_in_the_bar(make):
 
 def test_the_break_shows_too(make):
     win, icon = make()
+    win.store.set("minutes", 25)
     win.do("start", "write")
     win.log.running["secs"] = 25 * 60.0
     win.tick()

@@ -98,10 +98,22 @@ def progress(store, log):
                     tuple(Share(name, int(secs), secs / whole) for name, secs in an.per_name(parts)))
 
 
-def names_of(store, log, day):
-    """[(name, seconds)] of one day, the longest first."""
-    parts = an.between(an.pieces(once(log.everything()), tz_of(store)), day, day)
-    return [(name, int(secs)) for name, secs in an.per_name(parts)]
+def long(secs):
+    """As short(), but less than a minute is not "0m"."""
+    return f"{int(secs)}s" if 0 < secs < 60 else short(secs)
+
+
+def diary(store, log):
+    """Everything that was done: [(day, seconds, entries)], the newest first. The last seven days
+    are always there. Seconds are counted once, and cut at midnight; an entry is where it began."""
+    tz, today, everything = tz_of(store), store.clock(), log.everything()
+    secs, entries = defaultdict(float), defaultdict(list)
+    for part in an.pieces(once(everything), tz):
+        secs[part.day] += part.secs
+    for e in sorted(everything, key=lambda e: e.start, reverse=True):
+        entries[e.start.astimezone(tz).date()].append(e)
+    days = {today - dt.timedelta(days=i) for i in range(7)} | set(secs) | set(entries)
+    return [(day, int(secs[day]), entries[day]) for day in sorted(days, reverse=True)]
 
 
 def covered(spans):

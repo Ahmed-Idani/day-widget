@@ -47,7 +47,7 @@ class SettingsPage(Page):
             self.app.change(key, back)
 
     def paint(self, p):
-        pictures.quiet(p.sheet, p.c, p.h - 40)
+        pictures.quiet(p.sheet, p.c, p.h - 47)
         if self.where in ("name", "sync") and not self.app.signed_in:
             self.where = "account"
         {None: self._rows, "account": self._account, "name": self._name, "sync": self._sync,

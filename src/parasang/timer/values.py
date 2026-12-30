@@ -7,7 +7,7 @@ import uuid
 # Settings: few, with sensible defaults. "" time zone = follow the system.
 DEFAULT_SETTINGS = {"theme": "desert", "tz": "", "anim": True, "size": "m", "pixel": 3,
                     "updates": True, "tray": True, "away": True, "sounds": False,
-                    "mini": False, "minutes": 25}
+                    "mini": False, "minutes": 0}
 MAX_MINUTES = 600        # of one focus session
 SIZES = ("s", "m", "l")
 PIXELS = (2, 3, 4)

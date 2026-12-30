@@ -24,7 +24,6 @@ def usual(pc):
         pc.did("Thesis", ago, thesis, 9)
         if reading:
             pc.did("Reading", ago, reading, 14)
-    pc.store.note_seen("place", 99)
     pc.store.note_seen("goal", "2026-12-28")
 
 
@@ -35,7 +34,7 @@ def today(pc):
     pc.did("Email", 0, 15, 13)
 
 
-def running(pc, name="Thesis", secs=47, minutes=25):
+def running(pc, name="Thesis", secs=1447, minutes=0):
     pc.do("length", minutes)
     pc.do("start", name)
     pc.wait(secs)
@@ -56,11 +55,6 @@ def goal(pc):
     pc.store.note_seen("goal", "2026-12-28")
 
 
-def arrived(pc):
-    pc.did("Thesis", 1, 90)
-    pc.store.note_seen("place", 1)
-
-
 def old(pc):
     pc.store.data["days"]["2026-12-28"] = [{"id": "a", "title": "x", "prio": 1, "done": False}]
     del pc.store.data["seen"]
@@ -73,9 +67,8 @@ PICTURES = {
     "running": ("timer", 18.4, lambda pc: (usual(pc), running(pc)), {}),
     "paused": ("timer", 18.4, lambda pc: (usual(pc), running(pc, secs=500), pc.do("main")), {}),
     "break": ("timer", 21.5, lambda pc: (usual(pc), running(pc, secs=25 * 60 + 22)), {}),
-    "lengths": ("timer", 10, lambda pc: (usual(pc), pc.store.set("minutes", 50)), {"PARASANG_EVENT": "choose"}),
+    "lengths": ("timer", 10, lambda pc: (usual(pc), pc.store.set("minutes", 0)), {"PARASANG_EVENT": "choose"}),
     "away": ("timer", 15, away, {}),
-    "place": ("timer", 18.8, arrived, {}),
     "goal": ("timer", 20, goal, {}),
     "moved": ("timer", 12, old, {}),
     "arabic": ("timer", 18.4, lambda pc: (usual(pc), running(pc, "كتابة الرسالة")), {}),
@@ -112,8 +105,8 @@ def make(name, folder):
 
 CLUB = [("Mira", 1210, 0), ("me", 890, 0), ("Jonas", 640, 0), ("Lea", 215, 0)]
 # The pages behind the pages: a click after the other, with a pretend server.
-DEEPER = {"day": ("time", "day 5"), "entries": ("time", "row 0"), "entry": ("time", "row 0", "row 0"),
-          "story": ("time", "story"), "people": ("groups",), "more": ("groups", "menu"),
+DEEPER = {"day": ("time", "day 5"), "entry": ("time", "row 1"),
+          "naming": ("name",), "people": ("groups",), "more": ("groups", "menu"),
           "join": ("groups", "menu", "join"), "account": ("settings", "account"),
           "sync": ("settings", "account", "sync")}
 

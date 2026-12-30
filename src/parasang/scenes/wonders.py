@@ -65,7 +65,7 @@ def colours(step):
 class Layout(stage.Layout):
     """Where things are on the page, in art pixels. The road is the foot of the picture."""
 
-    name_room = 48
+    name_room = 72
     under_name = 33
     least = 0.9
 
@@ -141,6 +141,7 @@ class WondersScene(Stage):
         self.name_at = lay.name_y, lay.name_k
         event, part = self._event()
         if event == "rare":
+            self.name_at = None                 # no name in this picture
             return self._leaves_the_picture(c, lay, part)
         if m.state == "done":
             return self._golden_sun(c, lay, min(1.0, part * 1.4) if event == "goal" else 1.0)

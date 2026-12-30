@@ -26,12 +26,56 @@ SRC = os.path.join(ROOT, "src")
 def test_the_first_page_has_one_big_button(make):
     pc = make()
     assert pc.win.windowTitle() == NAME == "Parasang"
-    assert set(pc.spots) == {"main", "choose", "timer", "time", "groups", "settings", "mini"}
+    assert set(pc.spots) == {"main", "choose", "name", "timer", "time", "groups", "settings", "mini"}
     assert not pc.line.isVisible() and not QApplication.focusWidget().inherits("QAbstractButton")
+
+
+def test_a_name_and_enter_start_it(make):
+    pc = make()
+    pc.click("name")
+    assert pc.line.placeholderText() == "What will you do?" and pc.line.text() == ""
+    assert not pc.line.alignment() & Qt.AlignmentFlag.AlignHCenter      # Qt shows no hint in a centred line
+    pc.type("Thesis")
+    assert pc.log.running["title"] == "Thesis" and not pc.line.isVisible()
+    pc.click("name")
+    pc.type("Reading")                              # while it runs, Enter only changes the name
+    assert pc.log.running["title"] == "Reading" and pc.win.view.moment.state == "running"
+
+
+def test_stop_says_that_the_time_is_saved(make):
+    pc = make()
+    pc.click("name")
+    pc.type("Thesis")
+    pc.wait(125)
+    pc.click("stop")
+    assert pc.win.said == "Saved: Thesis, 2 min" and "name" not in pc.spots
+    pc.click("said")
+    assert pc.win.said == "" and "name" in pc.spots
+    pc.click("start Thesis")
+    pc.wait(10)
+    pc.click("stop")
+    pc.click("main")                                # it is never in the way
+    assert pc.win.said == "" and pc.log.running
+
+
+def test_a_name_is_set_with_the_button_beside_it(make):
+    pc = make()
+    pc.click("name")
+    pc.type("Thesis", enter=False)
+    pc.click("named")
+    assert not pc.log.running and pc.win.view.name == "Thesis" and not pc.line.isVisible()
+    pc.click("name")
+    pc.type("Reading", enter=False)
+    pc.click("main")                                # START takes what is being typed
+    assert pc.log.running["title"] == "Reading"
+    pc.click("name")
+    pc.click("named")                               # nothing changed
+    assert pc.log.running["title"] == "Reading" and "named" not in pc.spots
 
 
 def test_a_whole_session_with_the_mouse(make):
     pc = make()
+    pc.store.set("minutes", 25)
     pc.click("main")
     assert pc.log.running and pc.win.view.moment.state == "running"
     pc.click("name")
@@ -199,17 +243,6 @@ def test_the_goal(make):
     assert "choose" in pc.spots
 
 
-def test_a_new_place(make):
-    pc = make()
-    pc.did("a", 1, 70)
-    pc.win.tracked()
-    assert "note ok" in pc.spots
-    pc.click("note ok")
-    assert "note ok" not in pc.spots
-    pc.restart()
-    assert "note ok" not in pc.spots
-
-
 def test_old_tasks_are_told_once_and_exported(make, tmp_path):
     days = {"2026-12-28": [{"id": "a", "title": "Écrire", "prio": 1, "done": False}]}
     (tmp_path / "data.json").write_text(json.dumps({"days": days, "settings": {}}))
@@ -305,6 +338,7 @@ def test_frames_only_while_something_can_be_seen(make):
 
 def test_how_often_it_looks_at_the_clock(make):
     pc = make()
+    pc.store.set("minutes", 25)
     assert pc.win._second.interval() == window.SLOWLY
     pc.click("main")
     assert pc.win._second.interval() <= 1015
@@ -317,6 +351,7 @@ def test_how_often_it_looks_at_the_clock(make):
 
 def test_the_clock_goes_on_while_nobody_draws(make):
     pc = make()
+    pc.store.set("minutes", 25)
     pc.click("main")
     pc.win.put_away()
     pc.wait(26 * 60)
@@ -460,10 +495,10 @@ class Small:
 
 
 @pytest.mark.parametrize("room, card", [
-    ((1280, 752), (540, 636)),          # all of L
-    ((910, 480), (360, 424)),           # 1366 x 768 with 150 %
-    ((640, 376), (300, 354)),           # 1280 x 800 with 200 %
-    ((320, 200), (300, 354)),           # nothing fits: the smallest, with its top
+    ((1280, 752), (540, 657)),          # all of L
+    ((910, 480), (360, 438)),           # 1366 x 768 with 150 %
+    ((640, 376), (300, 368)),           # 1280 x 800 with 200 %
+    ((320, 200), (300, 368)),           # nothing fits: the smallest, with its top
 ])
 def test_all_of_it_is_on_a_small_screen(make, monkeypatch, room, card):
     monkeypatch.setattr(window.QGuiApplication, "screenAt", lambda _p: Small(*room))
@@ -485,8 +520,8 @@ def test_the_scaling_changes_while_it_is_open(make, monkeypatch):
     monkeypatch.setattr(window.QGuiApplication, "screenAt", lambda _p: Small(910, 480))
     QApplication.primaryScreen().availableGeometryChanged.emit(QRect(0, 0, 910, 480))
     pc.settle(700)
-    assert pc.win.card.size().toTuple() == (360, 424)
-    assert pc.win.pos().toTuple() == (200, 56)
+    assert pc.win.card.size().toTuple() == (360, 438)
+    assert pc.win.pos().toTuple() == (200, 42)
 
 
 @pytest.mark.parametrize("system, tool, bottom", [
@@ -670,3 +705,14 @@ sys.exit(app.main([]))
         p.stdout.close()
     running = json.loads((tmp_path / "time.json").read_text())["running"]
     assert running["title"] == "reading" and running["secs"] >= 1
+
+
+@pytest.mark.parametrize("theme", ["desert", "sea", "forest", "wonders", "nightrain"])
+def test_the_pencil_is_only_where_a_name_is(make, theme):
+    pc = make()
+    pc.win.set_setting("theme", theme)
+    pc.click("main")
+    assert "name" in pc.spots
+    pc.win.scene.rare()                             # some of these pictures have no name
+    pc.win.card.next_frame()
+    assert ("name" in pc.spots) == (pc.win.scene.name_at is not None)

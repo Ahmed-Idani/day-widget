@@ -5,7 +5,7 @@ import os
 import pytest
 
 from computer import Computer
-from parasang.pages.desk import DAMAGED, MOVED
+from parasang.pages.desk import ASK, DAMAGED, MOVED
 
 
 @pytest.fixture
@@ -16,10 +16,34 @@ def pc(tmp_path):
 def test_a_first_start(pc):
     v = pc.view
     assert (v.main, v.stop, v.names, v.lengths, v.note, v.name) == ("start", "", (), (), None, "")
-    assert (v.moment.time, v.moment.state, v.moment.name) == ("25:00", "idle", "")
+    assert (v.moment.time, v.moment.state, v.moment.name) == ("0:00", "idle", ASK) and v.naming
+
+
+def test_it_counts_up(pc):
+    pc.do("main")
+    assert pc.wait(3 * 3600) == ["goal"] and pc.view.moment.time == "3:00:00"      # no end, no break
+    assert pc.view.moment.state == "running"
+
+
+def test_a_name_before_the_start(pc):
+    assert pc.do("rename", "  Thesis ") and (pc.view.name, pc.view.moment.name) == ("Thesis", "Thesis")
+    assert pc.log.entries == [] and pc.view.main == "start"
+    pc.do("rename", "")
+    assert (pc.view.name, pc.view.moment.name) == ("", ASK)
+    pc.do("rename", "Reading")
+    pc.do("main")
+    assert pc.log.running["title"] == "Reading"
+    pc.wait(60)
+    pc.do("stop")
+    assert pc.desk.saved == "Saved: Reading, 1 min"
+    assert (pc.view.name, pc.view.moment.name) == ("", ASK)         # the next one is a new one
+    pc.do("rename", "Thesis")
+    pc.do("start", "Reading")                                       # a click on another name wins
+    assert pc.view.name == "Reading"
 
 
 def test_from_start_to_the_break_and_again(pc):
+    pc.do("length", 25)
     assert pc.do("main")
     v = pc.view
     assert (v.main, v.stop, v.name, v.unnamed, v.moment.state) == ("pause", "Stop", "Focus", True, "running")
@@ -29,8 +53,6 @@ def test_from_start_to_the_break_and_again(pc):
     assert (pc.view.main, pc.view.moment.state) == ("play", "paused")
     pc.do("main")
     assert "done" in pc.wait(25 * 60)
-    assert pc.view.note.what == "place" and pc.view.moment.name == ""       # it stands where the name was
-    pc.do("ok", "place")
     v = pc.view
     assert (v.moment.state, v.moment.name, v.main, v.stop) == ("break", "Break", "play", "End the break")
     pc.do("main")
@@ -52,7 +74,7 @@ def test_a_double_click_is_one_click(pc):
 
 def test_the_length(pc):
     pc.do("choose")
-    assert [(n.minutes, n.on) for n in pc.view.lengths] == [(25, True), (50, False), (90, False), (0, False)]
+    assert [(n.minutes, n.on) for n in pc.view.lengths] == [(0, True), (25, False), (50, False), (90, False)]
     assert pc.view.names == ()
     pc.do("length", 50)
     assert pc.view.moment.time == "50:00" and not pc.view.lengths
@@ -81,7 +103,7 @@ def test_away(pc):
     assert (note.what, note.buttons) == ("away", (("KEEP", "keep"), ("REMOVE", "remove")))
     assert note.text == "You were away 15 min. Keep it or remove it?"
     pc.do("remove")
-    assert pc.view.note is None and pc.view.moment.time.startswith("21:")
+    assert pc.view.note is None and pc.view.moment.time.startswith("3:")
 
 
 def test_without_the_setting_nobody_asks(pc):
@@ -106,23 +128,6 @@ def test_the_goal_once_a_day(pc):
     assert not pc.view.party and pc.view.main == "start"        # the click only ended the picture
     pc.restart()
     assert not pc.view.party and pc.wait(60) == []
-
-
-def test_a_new_place_is_told_once_and_after_the_work(pc):
-    pc.do("length", 90)
-    pc.do("main")
-    pc.wait(61 * 60)
-    assert pc.view.note is None and pc.view.moment.place == 2
-    pc.do("stop")
-    pc.do("party")
-    note = pc.view.note
-    assert note.what == "place" and note.text == pc.desk.story.line and note.title == pc.desk.story.name
-    pc.do("main")                                               # starting does not wait for it
-    assert pc.view.moment.state == "running" and pc.view.note is None
-    pc.do("stop")
-    assert pc.view.note is None
-    pc.restart()
-    assert pc.view.note is None
 
 
 def test_a_day_off(pc):

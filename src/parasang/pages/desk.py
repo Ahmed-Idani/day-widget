@@ -6,12 +6,12 @@
     desk.tick(idle)         time passes
     desk.take_news()        what has just happened: "done", "rested" or "goal", each once
 
-The rules of the time itself are in src/parasang/timer/focus.py, those of the story in src/parasang/timer/progress.py. Here is
-what a person sees of them, and when: one thing at a time, never twice, and never in the way.
+The rules of the time itself are in src/parasang/timer/focus.py, those of the goal in
+src/parasang/timer/progress.py. Here is what a person sees of them, and when: one thing at a time,
+never twice, and never in the way.
 
-    - A question or a line of the story stands over the scene. The timer never waits for it.
-    - The line of a new place comes after the work, not in the middle of it. Starting again or a
-      click takes it away for good; it can be read again on the page "My time".
+    - It counts up. Counting down is a choice behind the hourglass.
+    - A question stands over the scene. The timer never waits for it.
     - The goal is celebrated once a day: at once in the scene, and with a picture of its own as
       soon as nothing runs.
     - Two clicks in a row are one: START turns into a pause under the pointer.
@@ -19,14 +19,15 @@ what a person sees of them, and when: one thing at a time, never twice, and neve
 from dataclasses import dataclass, replace
 
 from parasang import NAME
-from parasang.timer.focus import AWAY, BREAK, NO_DISK, NO_NAME, PAUSE, READY, RETRY, RUN, Focus, digits
+from parasang.timer.focus import AWAY, BREAK, NO_DISK, NO_NAME, PAUSE, READY, RETRY, RUN, Focus, digits, spoken
 from parasang.timer.progress import progress, short, story
 from parasang.scenes import theme_of
 from parasang.scenes.stage import Moment
 from parasang.timer.stories import DESERT
+from parasang.timer.timelog import clean_title
 from parasang.timer.values import MAX_MINUTES
 
-LENGTHS = (25, 50, 90, 0)           # 0 counts up
+LENGTHS = (0, 25, 50, 90)           # 0 counts up, as usual; the others count down
 NAMES = 3                           # things to start with one click
 TWICE = 0.4                         # seconds in which a second click is the same click
 EVENING = 18
@@ -37,11 +38,13 @@ DAMAGED = "Your data could not be read. A copy is kept beside it."
 
 @dataclass(frozen=True)
 class Note:
-    """Something said over the scene. what: "problem", "away", "tasks", "damaged" or "place"."""
+    """Something said over the scene. what: "problem", "away", "tasks" or "damaged"."""
     what: str
     text: str
     buttons: tuple = ()             # ((word, action), ...)
-    title: str = ""
+
+
+ASK = "What's next?"                # stands where the name will be
 
 
 @dataclass(frozen=True)
@@ -57,8 +60,9 @@ class DeskView:
     main: str                       # the big button: "start", "pause", "play", or "" for none
     says: str                       # the same in words
     stop: str                       # what the other button ends, or ""
-    name: str                       # what is being done, if it can get another name
+    name: str                       # what is being done, or will be with START
     unnamed: bool                   # it has no name of its own yet
+    naming: bool                    # it can get a name now
     names: tuple                    # things to start with one click
     lengths: tuple                  # Length: while they are being chosen, else ()
     minutes: int                    # of the next session
@@ -70,6 +74,8 @@ class Desk:
     def __init__(self, store, log):
         self.store, self.log, self.focus = store, log, Focus(store, log)
         self.choosing = False       # the lengths are shown
+        self.saved = ""             # what the last STOP kept, in words
+        self.planned = ""           # the name of the next session, given before START
         self.problem = ""
         self.damaged = bool(store.recovered_from or log.recovered_from)
         self.news = []
@@ -165,14 +171,18 @@ class Desk:
         if not again and self._twice():
             return False
         if self.focus.view().state in (RUN, AWAY) or not \
-                self.focus.start(name, self.store.settings["minutes"] or None):
+                self.focus.start(name or self.planned, self.store.settings["minutes"] or None):
             return False
-        self.choosing, self.party_day = False, None
-        self.dismiss("place")
+        self.choosing, self.party_day, self.planned = False, None, ""
         return True
 
     def stop(self):
-        return not self._twice() and self.focus.stop()
+        """The time stays, and `saved` says so."""
+        if self._twice():
+            return False
+        f = self.focus.view()
+        self.saved = f"Saved: {f.title}, {spoken(f.worked)}" if f.state in (RUN, PAUSE, AWAY) else ""
+        return self.focus.stop()
 
     def pause(self):
         return self.focus.pause()
@@ -181,6 +191,10 @@ class Desk:
         return self.focus.resume()
 
     def rename(self, name):
+        """Before START it is the name of what comes; an empty one takes it back."""
+        if self.focus.view().state == READY:
+            self.planned = clean_title(name)
+            return True
         return self.focus.rename(name)
 
     def choose(self):
@@ -208,8 +222,6 @@ class Desk:
             self.saving(lambda: self.store.note_seen("tasks"))
         elif what == "damaged":
             self.damaged = False
-        elif what == "place" and self._new_place():
-            self.saving(lambda: self.store.note_seen("place", self.story.place))
         return True
 
     def end_party(self):
@@ -219,9 +231,6 @@ class Desk:
     # ── what is shown ──
     def party(self, state):
         return self.party_day == self.store.key and state in (READY, BREAK)
-
-    def _new_place(self):
-        return bool(self.places) and self.story.hours > 0 and self.story.place > (self.store.seen("place") or 0)
 
     def hour(self):
         """The time of the day, 18.5 is half past six in the evening."""
@@ -244,15 +253,13 @@ class Desk:
             return Note("damaged", DAMAGED, (("OK", "ok"),))
         if not self.store.seen("tasks") and self.has_tasks():
             return Note("tasks", MOVED, (("EXPORT", "export"), ("OK", "ok")))
-        if f.state in (READY, BREAK) and self._new_place():
-            return Note("place", self.story.line, (), self.story.name)
         return None
 
     def _moment(self, f, minutes):
         way = f.worked % 3600 / 3600 if f.state in (RUN, PAUSE, AWAY) and not f.minutes else f.frac
         what = dict(hour=self.hour(), place=self.story.place)
         if f.state == READY:
-            return Moment(digits(60 * minutes), "", "rest" if self._resting() else "idle", 0.5, **what)
+            return Moment(digits(60 * minutes), self.planned or ASK, "rest" if self._resting() else "idle", 0.5, **what)
         if f.state == BREAK:
             return Moment(f.clock, "Break", "break", 0, **what)
         return Moment(f.clock, f.title, "running" if f.state == RUN else "paused", way, **what)
@@ -274,7 +281,8 @@ class Desk:
             says="Start" if ready else "Pause" if f.state == RUN else
                  "Start again" if f.state == BREAK else "Go on",
             stop="" if ready or party else "End the break" if f.state == BREAK else "Stop",
-            name=f.title if active else "", unnamed=active and f.title == NO_NAME,
+            name=f.title if active else self.planned if ready and not party else "",
+            unnamed=active and f.title == NO_NAME, naming=active or ready and not party,
             names=tuple(self.focus.usual(NAMES)) if ready and not party and not self.choosing else (),
             lengths=self._lengths(minutes) if self.choosing and ready and not party else (),
             minutes=minutes, note=note)

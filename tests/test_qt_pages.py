@@ -6,7 +6,8 @@ import time
 
 import pytest
 from qt_day import QTest, Qt
-from PySide6.QtGui import QImage
+from PySide6.QtCore import QPoint, QPointF  # noqa: E402
+from PySide6.QtGui import QImage, QWheelEvent
 from PySide6.QtWidgets import QApplication
 
 from parasang.online import sync
@@ -96,16 +97,19 @@ def texts(pc):
 
 # ── my time ──
 
-def test_a_day_of_the_week(make):
+def rows(pc):
+    return [key for key in pc.spots if key.startswith("row ")]
+
+
+def test_everything_that_was_done_is_one_list(make):
     pc = make()
-    pc.did("Thesis", 1, 100)
+    pc.did("Thesis", 1, 100, hour=6)
     pc.did("Reading", 0, 25, hour=6)
     pc.win.tracked()
-    pc.store.note_seen("place", 99)
     pc.click("time")
-    assert says(pc, "Reading") and not says(pc, "Thesis")
+    assert says(pc, "Today") and says(pc, "Reading") and says(pc, "Yesterday") and says(pc, "Thesis")
     pc.click("day 5")
-    assert says(pc, "Thesis") and says(pc, "1h 40")
+    assert pc.win.page._ago() == 1 and says(pc, "1h 40") and not says(pc, "Reading")
     pc.press(Qt.Key.Key_Right)
     assert says(pc, "Reading")
     for _ in range(9):
@@ -119,8 +123,7 @@ def test_an_entry_is_corrected(make):
     pc = make(start=dt.datetime(2026, 12, 29, 20, 0, tzinfo=dt.timezone.utc))
     pc.did("Thesis", 0, 60, hour=9)
     pc.click("time")
-    pc.click("row 0")
-    pc.click("row 0")
+    pc.click("row 1")
     pc.click("title")
     pc.type("Écriture")
     pc.click("times")
@@ -136,43 +139,74 @@ def test_an_entry_is_corrected(make):
 
 def test_an_entry_is_deleted(make):
     pc = make()
-    pc.did("Thesis", 1, 60)
+    pc.did("Thesis", 1, 60, hour=6)
     pc.click("time")
     pc.click("day 5")
-    pc.click("row 0")
-    pc.click("row 0")
+    click(pc, rows(pc)[0])
     pc.click("delete")
-    assert pc.log.entries == [] and pc.win.page.inside is None and says(pc, "A day off")
+    assert pc.log.entries == [] and says(pc, "A day off") and not rows(pc)
 
 
-def test_many_names_scroll(make):
+def test_what_runs_now_is_in_the_list(make):
     pc = make()
-    for i in range(9):
-        pc.did(f"Thing {i}", 1, 10 + i, hour=6 + i)
+    pc.click("main")
+    pc.wait(90)
     pc.click("time")
-    pc.click("day 5")
-    assert says(pc, "Thing 8") and not says(pc, "Thing 0")
-    for _ in range(12):
-        pc.press(Qt.Key.Key_Down)
-    assert says(pc, "Thing 0") and not says(pc, "Thing 8")
+    assert says(pc, "now") and says(pc, "Focus")
+    pc.click("row 1")
+    assert pc.win.page.name == "timer"
 
 
-def test_the_story_can_be_read_again(make):
-    pc = make()
-    for ago in range(1, 5):
-        pc.did("Thesis", ago, 300)
-    pc.store.note_seen("place", 99)
+def many(pc, days=40):
+    for ago in range(days):
+        for i in range(3):
+            pc.did(f"Thing {ago} {i}", ago, 10 + i, hour=1 + i)
     pc.win.tracked()
+    pc.desk.end_party()
     pc.click("time")
-    assert not [t for t in texts(pc) if "parasang" in t]        # that word lives in one place
-    pc.click("story")
-    last = pc.win.page.place
-    assert last > 1 and says(pc, "20 parasangs")
-    pc.click("earlier")
-    assert pc.win.page.place == last - 1
-    pc.press(Qt.Key.Key_Right)
-    pc.press(Qt.Key.Key_Right)
-    assert pc.win.page.place == last
+
+
+def drag(pc, *ys):
+    """Press the mouse at the first of these places of the slider (0 to 1), and pull it along the others."""
+    card, (x, y, w, h) = pc.win.card, pc.win.card.paper.slider.box
+    at = [QPoint((x + w // 2) * card.s, round((y + to * (h - 1)) * card.s)) for to in ys]
+    QTest.mousePress(card, Qt.MouseButton.LeftButton, pos=at[0])
+    for to in at[1:]:
+        QTest.mouseMove(card, to)
+    QTest.mouseRelease(card, Qt.MouseButton.LeftButton, pos=at[-1])
+    pc.settle()
+
+
+def test_the_slider_goes_back_to_the_first_day(make):
+    pc = make()
+    many(pc)
+    page, where = pc.win.page, pc.win.pos()
+    drag(pc, 0.05, 0.5)
+    assert 0.3 * page.list.most < page.list.first < 0.7 * page.list.most and page._ago() > 6
+    drag(pc, 0.5, 0.8, 3)                               # further than there is
+    assert page.list.first == page.list.most and says(pc, "Thing 39 0")
+    drag(pc, 1, -2)
+    assert page.list.first == 0 and page.day is None and pc.win.pos() == where
+    drag(pc, 0.95)                                      # a click beside the handle goes there
+    assert page.list.first > 0.8 * page.list.most
+
+
+def test_the_wheel_and_a_touchpad(make):
+    pc = make()
+    many(pc)
+    page = pc.win.page
+
+    def turn(by):
+        at = QPointF(100, 300)
+        QApplication.sendEvent(pc.win.card, QWheelEvent(at, at, QPoint(), QPoint(0, by), Qt.MouseButton.NoButton,
+                                                        Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False))
+    turn(-120)
+    assert page.list.first == 2
+    for _ in range(30):                                 # many small ones add up
+        turn(-4)
+    assert page.list.first == 4
+    turn(12000)
+    assert page.list.first == 0
 
 
 # ── groups ──
@@ -474,20 +508,17 @@ def test_no_page_is_crowded(online, size, theme):
     for ago in range(4):
         pc.did("A long name for a thing", ago, 100, hour=6)
         pc.did("Reading", ago, 30, hour=4)
-    pc.store.note_seen("place", 99)
     pc.win.tracked()
     pc.desk.end_party()
     walk = {"timer": (), "choose": ("choose",), "running": ("25 minutes", "main"), "break": (),
-            "mini": ("mini",), "time": ("big", "time"), "name": ("row 0",), "entry": ("row 0",),
-            "story": ("back", "back", "story"), "groups": ("groups",), "menu": ("menu",), "join": ("join",),
+            "mini": ("mini",), "time": ("big", "time"), "entry": ("day 5", "row"),
+            "groups": ("back", "groups"), "menu": ("menu",), "join": ("join",),
             "settings": ("settings",), "account": ("account",), "sync": ("sync",), "delete": ("no", "delete")}
     pc.click("timer")
     wrong = {}
     for name, keys in walk.items():
-        if name == "story" and theme == "nightshift":
-            continue                                # it has no story
         for key in keys:
-            pc.click(key)
+            pc.click(key if key != "row" else rows(pc)[0])
         if name == "break":
             pc.wait(25 * 60 + 5)
         if crowded(pc):

@@ -676,8 +676,8 @@ def test_clean_settings_keeps_valid_values():
 
 
 @pytest.mark.parametrize("minutes", [-1, 601, True, "25", 2.5, None])
-def test_an_odd_length_is_25_minutes(minutes):
-    assert clean_settings({"minutes": minutes})["minutes"] == 25
+def test_an_odd_length_counts_up(minutes):
+    assert clean_settings({"minutes": minutes})["minutes"] == 0
 
 
 def test_the_icon_in_the_bar_is_on_in_old_and_odd_files(path):

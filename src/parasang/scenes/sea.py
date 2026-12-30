@@ -105,6 +105,7 @@ class SeaScene(Stage):
         self.name_at = lay.name_y, lay.name_k
         (tint, light), (event, part) = self._tint(), self._event()
         if event == "rare":
+            self.name_at = None                 # no name in this picture
             return self._ship_of_lights(c, lay, part)
         at = (lay.key(), step_of(c.hour), lay.sea)
         base, harbour = (at, m.state == "done", lay.beach), m.state == "done"

@@ -93,7 +93,7 @@ def digits(secs):
     return f"{hours}:{minutes:02d}:{secs % 60:02d}" if hours else f"{minutes}:{secs % 60:02d}"
 
 
-def _minutes(secs):
+def spoken(secs):
     return f"{int(secs) // 60} min" if 60 <= secs < 3600 else duration(secs)
 
 
@@ -366,7 +366,7 @@ class Focus:
         away = sum((a.end - a.start).total_seconds() for a in s.away if a.end)
         return FocusView(s.state, s.title, s.target // 60, worked, left,
                          digits(left if whole else past), min(1.0, past / whole) if whole else 0.0,
-                         f"You were away {_minutes(away)}. Keep it or remove it?" if away else "",
+                         f"You were away {spoken(away)}. Keep it or remove it?" if away else "",
                          self.problem)
 
     def until_change(self):
