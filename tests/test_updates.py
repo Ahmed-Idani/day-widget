@@ -21,14 +21,13 @@ import urllib.error
 import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, os.path.join(ROOT, "src"))
 from parasang.system import updates  # noqa: E402
 from parasang.system.updates import (check_due, download_and_verify, is_newer,  # noqa: E402
                      latest_release, parse_version, can_self_update)
 
 UTC = dt.timezone.utc
-LATEST = "https://github.com/Ahmed-Idani/day-widget/releases/latest"
-DL = "https://github.com/Ahmed-Idani/day-widget/releases/download"
+LATEST = "https://github.com/Ahmed-Idani/parasang/releases/latest"
+DL = "https://github.com/Ahmed-Idani/parasang/releases/download"
 
 
 @pytest.fixture(autouse=True)
@@ -124,7 +123,7 @@ def test_is_newer(remote, local, newer):
 
 
 def test_read_version(tmp_path):
-    f = tmp_path / "day_widget.py"
+    f = tmp_path / "version.py"
     f.write_text('import os\n__version__ = "1.2.3"\n')
     assert updates.read_version(str(f)) == "1.2.3"
     f.write_text("no version here\n")
@@ -133,13 +132,13 @@ def test_read_version(tmp_path):
 
 
 def test_this_checkout_has_a_version():
-    assert parse_version(updates.read_version(os.path.join(ROOT, "day_widget.py")))
+    assert parse_version(updates.version_in(ROOT))
 
 
 def test_user_agent_says_nothing_about_the_user():
-    assert updates.user_agent("0.3.0") == "Day-widget/0.3.0"
-    assert updates.user_agent("not a version; id=123") == "Day-widget"
-    assert re.fullmatch(r"Day-widget/\d+\.\d+\.\d+", updates.user_agent())
+    assert updates.user_agent("0.3.0") == "Parasang/0.3.0"
+    assert updates.user_agent("not a version; id=123") == "Parasang"
+    assert re.fullmatch(r"Parasang/\d+\.\d+\.\d+", updates.user_agent())
 
 
 # ───────────────────────── check_due ─────────────────────────
@@ -175,36 +174,36 @@ def test_check_due_with_a_naive_now_and_a_bad_now():
 # ───────────────────────── latest_release ─────────────────────────
 
 def test_latest_release_reads_the_redirect():
-    op = Opener({LATEST: redirect("https://github.com/Ahmed-Idani/day-widget/releases/tag/v0.4.0")})
+    op = Opener({LATEST: redirect("https://github.com/Ahmed-Idani/parasang/releases/tag/v0.4.0")})
     assert latest_release(opener=op, version="0.3.0") == "v0.4.0"
     req = op.requests[0]
     assert req.full_url == LATEST
     assert req.get_method() == "HEAD"
     sent = {k.lower(): v for k, v in req.header_items()}
-    assert sent == {"user-agent": "Day-widget/0.3.0"}       # nothing else about the user
+    assert sent == {"user-agent": "Parasang/0.3.0"}       # nothing else about the user
 
 
 def test_latest_release_relative_redirect():
-    op = Opener({LATEST: redirect("/Ahmed-Idani/day-widget/releases/tag/v1.0.0", 301)})
+    op = Opener({LATEST: redirect("/Ahmed-Idani/parasang/releases/tag/v1.0.0", 301)})
     assert latest_release(opener=op) == "v1.0.0"
 
 
 def test_latest_release_redirect_as_a_response():
-    loc = "https://github.com/Ahmed-Idani/day-widget/releases/tag/v0.5.0"
+    loc = "https://github.com/Ahmed-Idani/parasang/releases/tag/v0.5.0"
     op = Opener({LATEST: Resp(status=302, headers=headers(Location=loc))})
     assert latest_release(opener=op) == "v0.5.0"
 
 
 @pytest.mark.parametrize("answer", [
-    redirect("https://github.com/Ahmed-Idani/day-widget/releases"),        # no release yet
-    redirect("https://evil.example/Ahmed-Idani/day-widget/releases/tag/v9.0.0"),
-    redirect("http://github.com/Ahmed-Idani/day-widget/releases/tag/v9.0.0"),
+    redirect("https://github.com/Ahmed-Idani/parasang/releases"),        # no release yet
+    redirect("https://evil.example/Ahmed-Idani/parasang/releases/tag/v9.0.0"),
+    redirect("http://github.com/Ahmed-Idani/parasang/releases/tag/v9.0.0"),
     redirect("https://github.com/someone/else/releases/tag/v9.0.0"),
-    redirect("https://github.com/Ahmed-Idani/day-widget/releases/tag/v1;rm -rf"),
-    redirect("https://github.com/Ahmed-Idani/day-widget/releases/tag/v1/../../x"),
-    redirect("https://github.com/Ahmed-Idani/day-widget/releases/tag/%2e%2e%2fx"),
-    redirect("https://github.com/Ahmed-Idani/day-widget/releases/tag/"),
-    redirect("https://github.com/Ahmed-Idani/day-widget/releases/tag/" + "v" * 100),
+    redirect("https://github.com/Ahmed-Idani/parasang/releases/tag/v1;rm -rf"),
+    redirect("https://github.com/Ahmed-Idani/parasang/releases/tag/v1/../../x"),
+    redirect("https://github.com/Ahmed-Idani/parasang/releases/tag/%2e%2e%2fx"),
+    redirect("https://github.com/Ahmed-Idani/parasang/releases/tag/"),
+    redirect("https://github.com/Ahmed-Idani/parasang/releases/tag/" + "v" * 100),
     urllib.error.HTTPError(LATEST, 302, "Found", headers(), None),          # no Location
     urllib.error.HTTPError(LATEST, 500, "Oops", headers(), None),
     urllib.error.HTTPError(LATEST, 404, "Not Found", headers(), None),
@@ -230,7 +229,7 @@ def test_latest_release_passes_the_timeout():
     assert seen == [3]
 
 
-NEW_HOME = "https://github.com/Ahmed-Idani/parasang/releases"
+NEW_HOME = "https://github.com/Ahmed-Idani/another-name/releases"
 
 
 def test_latest_release_after_the_repository_was_renamed():
@@ -244,7 +243,7 @@ def test_latest_release_after_the_repository_was_renamed():
 
 @pytest.mark.parametrize("there", [
     "http://github.com/Ahmed-Idani/parasang/releases/latest", "https://github.com.evil.example/Ahmed-Idani/b/releases/latest",
-    "https://evil.example/Ahmed-Idani/parasang/releases/tag/v9.0.0", "https://github.com/else/day-widget/releases/latest", "https://github.com/Ahmed-Idani/b/c/releases/latest",
+    "https://evil.example/Ahmed-Idani/parasang/releases/tag/v9.0.0", "https://github.com/else/parasang/releases/latest", "https://github.com/Ahmed-Idani/b/c/releases/latest",
     "https://github.com.evil.example/Ahmed-Idani/b/releases/latest", "https://github.com/login", LATEST])
 def test_latest_release_goes_nowhere_else(there):
     net = Opener({LATEST: redirect(there, 301)})
@@ -254,7 +253,8 @@ def test_latest_release_goes_nowhere_else(there):
 
 def test_the_archive_may_have_another_name(tmp_path):
     """After the app or the repository was renamed: only SHA256SUMS says what the file is called."""
-    data = tar_bytes([dir_entry("parasang"), file_entry("parasang/day_widget.py", b'__version__ = "1.2.0"\n')])
+    data = tar_bytes([dir_entry("x"), file_entry("x/src/parasang/__main__.py", b""),
+                      file_entry("x/src/parasang/__init__.py", b'__version__ = "1.2.0"\n')])
     sums = f"{hashlib.sha256(data).hexdigest()}  parasang-v1.2.0.tar.gz\n".encode()
     r = download_and_verify("v1.2.0", str(tmp_path), opener=Opener({
         f"{DL}/v1.2.0/SHA256SUMS": sums, f"{DL}/v1.2.0/parasang-v1.2.0.tar.gz": data}))
@@ -301,16 +301,11 @@ def dir_entry(name):
 
 def release_entries(tag, version=None):
     version = version or tag.lstrip("v")
-    top = f"day-widget-{tag}"
+    top = f"parasang-{tag}"
     return [
         dir_entry(top),
-        file_entry(f"{top}/day_widget.py", f'#!/usr/bin/env python3\n__version__ = "{version}"\n'
-                   .encode(), 0o755),
-        file_entry(f"{top}/day_core.py", b"# core\n"),
-        file_entry(f"{top}/pixel.py", b"# pixel\n"),
-        file_entry(f"{top}/themes.py", b"# themes\n"),
-        file_entry(f"{top}/nightshift.py", b"# night\n"),
-        file_entry(f"{top}/updates.py", b"# updates\n"),
+        file_entry(f"{top}/src/parasang/__main__.py", b"# starts it\n", 0o755),
+        file_entry(f"{top}/src/parasang/__init__.py", f'__version__ = "{version}"\n'.encode()),
         dir_entry(f"{top}/tests"),
         file_entry(f"{top}/tests/test_core.py", b"# test\n"),
         file_entry(f"{top}/README.md", b"# Day\n"),
@@ -318,7 +313,7 @@ def release_entries(tag, version=None):
 
 
 def routes_for(tag, archive, sums=None):
-    name = f"day-widget-{tag}.tar.gz"
+    name = f"parasang-{tag}.tar.gz"
     if sums is None:
         sums = f"{hashlib.sha256(archive).hexdigest()}  {name}\n".encode()
     return {f"{DL}/{tag}/SHA256SUMS": sums, f"{DL}/{tag}/{name}": archive}
@@ -329,15 +324,15 @@ def test_download_and_verify_ok(tmp_path):
     op = Opener(routes_for("v0.4.0", archive))
     r = download_and_verify("v0.4.0", str(tmp_path / "dl"), opener=op, version="0.3.0")
     assert r.ok, r.error
-    assert updates.read_version(os.path.join(r.value, "day_widget.py")) == "0.4.0"
+    assert updates.version_in(r.value) == "0.4.0"
     assert os.path.isfile(os.path.join(r.value, "tests", "test_core.py"))
-    assert all(req.get_header("User-agent") == "Day-widget/0.3.0" for req in op.requests)
+    assert all(req.get_header("User-agent") == "Parasang/0.3.0" for req in op.requests)
     assert all(req.full_url.startswith(DL + "/v0.4.0/") for req in op.requests)
 
 
 def test_download_accepts_binary_mode_sums(tmp_path):
     archive = tar_bytes(release_entries("v0.4.0"))
-    sums = f"{'0' * 64}  other.tar.gz\n{hashlib.sha256(archive).hexdigest()} *day-widget-v0.4.0.tar.gz\n"
+    sums = f"{'0' * 64}  other.tar.gz\n{hashlib.sha256(archive).hexdigest()} *parasang-v0.4.0.tar.gz\n"
     op = Opener(routes_for("v0.4.0", archive, sums.encode()))
     assert download_and_verify("v0.4.0", str(tmp_path), opener=op).ok
 
@@ -345,7 +340,7 @@ def test_download_accepts_binary_mode_sums(tmp_path):
 def test_checksum_mismatch_is_rejected(tmp_path):
     archive = tar_bytes(release_entries("v0.4.0"))
     routes = routes_for("v0.4.0", archive)
-    routes[f"{DL}/v0.4.0/day-widget-v0.4.0.tar.gz"] = archive[:-1] + bytes([archive[-1] ^ 1])   # tampered
+    routes[f"{DL}/v0.4.0/parasang-v0.4.0.tar.gz"] = archive[:-1] + bytes([archive[-1] ^ 1])   # tampered
     r = download_and_verify("v0.4.0", str(tmp_path), opener=Opener(routes))
     assert not r.ok and "checksum" in r.error
     leftovers = [f for _d, _s, fs in os.walk(tmp_path) for f in fs]
@@ -353,8 +348,8 @@ def test_checksum_mismatch_is_rejected(tmp_path):
 
 
 @pytest.mark.parametrize("sums", [b"", b"not a checksum file\n",
-                                  b"abc  day-widget-v0.4.0.tar.gz\n",
-                                  ("0" * 64 + "  day-widget-v0.4.0.tar.gz.evil\n").encode()])
+                                  b"abc  parasang-v0.4.0.tar.gz\n",
+                                  ("0" * 64 + "  parasang-v0.4.0.tar.gz.evil\n").encode()])
 def test_missing_checksum_is_rejected(tmp_path, sums):
     archive = tar_bytes(release_entries("v0.4.0"))
     r = download_and_verify("v0.4.0", str(tmp_path), opener=Opener(routes_for("v0.4.0", archive, sums)))
@@ -366,7 +361,7 @@ def test_missing_checksum_is_rejected(tmp_path, sums):
 def test_download_network_errors_become_a_result(tmp_path, error):
     archive = tar_bytes(release_entries("v0.4.0"))
     routes = routes_for("v0.4.0", archive)
-    routes[f"{DL}/v0.4.0/day-widget-v0.4.0.tar.gz"] = error
+    routes[f"{DL}/v0.4.0/parasang-v0.4.0.tar.gz"] = error
     r = download_and_verify("v0.4.0", str(tmp_path), opener=Opener(routes))
     assert not r.ok and "download" in r.error
 
@@ -393,8 +388,8 @@ def test_version_mismatch_is_rejected(tmp_path):
 
 
 def test_archive_without_day_is_rejected(tmp_path):
-    archive = tar_bytes([dir_entry("day-widget-v0.4.0"),
-                         file_entry("day-widget-v0.4.0/README.md", b"hi")])
+    archive = tar_bytes([dir_entry("parasang-v0.4.0"),
+                         file_entry("parasang-v0.4.0/README.md", b"hi")])
     r = download_and_verify("v0.4.0", str(tmp_path), opener=Opener(routes_for("v0.4.0", archive)))
     assert not r.ok
 
@@ -421,7 +416,7 @@ def special_entry(name, kind):
     return info, None
 
 
-TOP = "day-widget-v0.4.0"
+TOP = "parasang-v0.4.0"
 EVIL = [
     ("absolute path", [file_entry("/tmp/day-evil-absolute", b"x")]),
     ("dot dot", [file_entry(f"{TOP}/../../evil.py", b"x")]),
@@ -471,7 +466,7 @@ def test_safe_extract_rejects_on_its_own(tmp_path):
 
 
 def test_links_that_stay_inside_are_skipped_not_followed(tmp_path):
-    archive = tar_bytes(release_entries("v0.4.0") + [link_entry(f"{TOP}/alias.py", "day_core.py"),
+    archive = tar_bytes(release_entries("v0.4.0") + [link_entry(f"{TOP}/alias.py", "README.md"),
                                                       link_entry(f"{TOP}/h.py", f"{TOP}/pixel.py",
                                                                  tarfile.LNKTYPE)])
     r = download_and_verify("v0.4.0", str(tmp_path), opener=Opener(routes_for("v0.4.0", archive)))
@@ -486,7 +481,7 @@ def test_setuid_bits_are_dropped(tmp_path):
     r = download_and_verify("v0.4.0", str(tmp_path), opener=Opener(routes_for("v0.4.0", archive)))
     assert r.ok, r.error
     assert stat.S_IMODE(os.stat(os.path.join(r.value, "tool.py")).st_mode) == 0o755
-    assert stat.S_IMODE(os.stat(os.path.join(r.value, "day_core.py")).st_mode) == 0o644
+    assert stat.S_IMODE(os.stat(os.path.join(r.value, "README.md")).st_mode) == 0o644
 
 
 def test_too_many_members_is_rejected(tmp_path, monkeypatch):
@@ -500,26 +495,26 @@ def test_real_release_archive_format(tmp_path):
     """The archive the release workflow makes (git archive --prefix) passes every check."""
     if not os.path.isdir(os.path.join(ROOT, ".git")) and not os.path.isfile(os.path.join(ROOT, ".git")):
         pytest.skip("not a git checkout")
-    version = updates.read_version(os.path.join(ROOT, "day_widget.py"))
+    version = updates.version_in(ROOT)
     tag = f"v{version}"
     out = tmp_path / "a.tar.gz"
     try:
         subprocess.run(["git", "-C", ROOT, "archive", "--format=tar.gz",
-                        f"--prefix=day-widget-{tag}/", "-o", str(out), "HEAD"],
+                        f"--prefix=parasang-{tag}/", "-o", str(out), "HEAD"],
                        check=True, capture_output=True)
     except (OSError, subprocess.CalledProcessError):
         pytest.skip("git archive is not available here")
     archive = out.read_bytes()
     r = download_and_verify(tag, str(tmp_path / "dl"), opener=Opener(routes_for(tag, archive)))
     assert r.ok, r.error
-    assert set(updates.app_files(r.value)) >= {"day_widget.py", "src/parasang/timer/store.py", "src/parasang/qt/app.py"}
+    assert set(updates.app_files(r.value)) >= {"src/parasang/__main__.py", "src/parasang/timer/store.py", "src/parasang/qt/app.py"}
 
 
 def make_tree(folder, version, extra=()):
-    os.makedirs(folder, exist_ok=True)
-    with open(os.path.join(folder, "day_widget.py"), "w") as f:
+    os.makedirs(os.path.join(folder, "src", "parasang"), exist_ok=True)
+    with open(os.path.join(folder, "src/parasang/__init__.py"), "w") as f:
         f.write(f'__version__ = "{version}"\n')
-    for name in ("day_core.py", "pixel.py", "themes.py", "nightshift.py", "updates.py") + tuple(extra):
+    for name in ("src/parasang/__main__.py", "top.py", *extra):
         with open(os.path.join(folder, name), "w") as f:
             f.write(f"# {name} {version}\n")
     return folder
@@ -542,12 +537,12 @@ def test_parse_manifest_refuses_unsafe_lines(line):
 
 def test_repo_manifest_is_valid_and_lists_the_app():
     files = updates.app_files(ROOT)
-    assert {"day_widget.py", "src/parasang/qt/app.py", "src/parasang/system/updates.py", "MANIFEST.txt"} <= set(files)
+    assert {"src/parasang/__main__.py", "src/parasang/qt/app.py", "src/parasang/system/updates.py", "MANIFEST.txt"} <= set(files)
     assert not any(f.startswith("tests/") or f.endswith(".md") for f in files)
 
 
 @pytest.mark.parametrize("pattern, path, hit", [
-    ("*.py", "day_widget.py", True),
+    ("*.py", "top.py", True),
     ("*.py", "day/a.py", False),                   # '*' stays in one folder
     ("day/**/*.py", "day/a.py", True),             # '**' can be no folder at all
     ("day/**/*.py", "day/qt/window.py", True),
@@ -564,10 +559,10 @@ def test_manifest_patterns(pattern, path, hit):
     assert bool(updates._pattern_re(pattern).fullmatch(path)) is hit
 
 
-def make_release(folder, version, manifest="*.py\nday/**/*.py\nrequirements.txt\n",
-                 reqs="PySide6==6.8.1\n", modules=("day/__init__.py", "day/scenes/desert.py",
-                                                    "day/qt/window.py")):
-    """A release laid out the Qt way: a day/ package, requirements.txt and a manifest."""
+def make_release(folder, version, manifest="*.py\nsrc/**/*.py\nrequirements.txt\n",
+                 reqs="PySide6==6.8.1\n", modules=("src/parasang/scenes/sea.py",
+                                                    "src/parasang/qt/window.py")):
+    """A release: the package, requirements.txt and a manifest."""
     make_tree(folder, version)
     for rel in modules:
         os.makedirs(os.path.join(folder, os.path.dirname(rel)), exist_ok=True)
@@ -579,7 +574,7 @@ def make_release(folder, version, manifest="*.py\nday/**/*.py\nrequirements.txt\
     if manifest is not None:
         with open(os.path.join(folder, "MANIFEST.txt"), "w") as f:
             f.write(manifest)
-    for junk in ("README.md", "tests/test_core.py", "day/notes.txt", ".hidden.py", "assets/x.svg"):
+    for junk in ("README.md", "tests/test_core.py", "src/parasang/notes.txt", ".hidden.py", "assets/x.svg"):
         os.makedirs(os.path.join(folder, os.path.dirname(junk)), exist_ok=True)
         with open(os.path.join(folder, junk), "w") as f:
             f.write("not an app file\n")
@@ -590,17 +585,16 @@ def tree(folder):
     return sorted(updates._tree(folder))
 
 
-QT_APP = ["MANIFEST.txt", "day/__init__.py", "day/qt/window.py", "day/scenes/desert.py",
-          "day_core.py", "day_widget.py", "nightshift.py", "pixel.py", "requirements.txt",
-          "themes.py", "updates.py"]
+APP = ["MANIFEST.txt", "requirements.txt", "src/parasang/__init__.py", "src/parasang/__main__.py",
+       "src/parasang/qt/window.py", "src/parasang/scenes/sea.py", "top.py"]
 
 
 def test_app_files_are_what_the_manifest_lists(tmp_path):
     src = make_release(str(tmp_path / "a"), "0.4.0")
     os.symlink("/etc/passwd", os.path.join(src, "linked.py"))
-    assert updates.app_files(src) == QT_APP                     # no links, nothing hidden
-    old = make_release(str(tmp_path / "b"), "0.3.0", manifest=None)
-    assert updates.app_files(old) == [f for f in QT_APP if "/" not in f and f.endswith(".py")]
+    assert updates.app_files(src) == APP                     # no links, nothing hidden
+    with pytest.raises(ValueError, match="missing"):
+        updates.app_files(make_release(str(tmp_path / "b"), "0.4.0", manifest=None))
 
 
 @pytest.mark.parametrize("manifest", ["*.py\n../../outside.py\n", "/etc/passwd\n", "*.py\n" * 300])
@@ -641,7 +635,7 @@ def test_updates_imports_only_the_standard_library():
 def home(tmp_path, monkeypatch):
     """The folder of an installed version 1.0.0."""
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
-    base = tmp_path / "share" / "day-widget"
+    base = tmp_path / "share" / "parasang"
     make_release(str(base / "app"), "1.0.0")
     return base
 
@@ -675,7 +669,7 @@ def test_cannot_self_update_a_read_only_install(home, which):
         os.chmod(folder, 0o755)
 
 
-@pytest.mark.parametrize("bad", [None, "", 5, "/nonexistent/day-widget/app"])
+@pytest.mark.parametrize("bad", [None, "", 5, "/nonexistent/parasang/app"])
 def test_can_self_update_never_raises(bad):
     assert can_self_update(bad) is False
 
@@ -692,7 +686,7 @@ class Updater(updates.Updater):
     """The installed 1.0.0, with a pretend GitHub on which `tag` is the latest release."""
 
     def __init__(self, home, tag="v1.1.0", routes=None):
-        self.net = Opener({LATEST: redirect(f"/Ahmed-Idani/day-widget/releases/tag/{tag}"),
+        self.net = Opener({LATEST: redirect(f"/Ahmed-Idani/parasang/releases/tag/{tag}"),
                            **(routes or {})})
         super().__init__(str(home / "app"), self.net)
 
@@ -742,16 +736,16 @@ def test_check_survives_a_damaged_memory(home, text):
     assert Updater(home).check() == "1.1.0"
 
 
-HELPER = """__version__ = "1.1.0"
-import sys, time
+HELPER = """import sys, time
 assert sys.argv[1:] == ["--install", "--from-app"]
 print("Downloading 50%", flush=True)
 """
 
 
 def release_with(helper):
-    name = "day-widget-v1.1.0"
-    data = tar_bytes([dir_entry(name), file_entry(f"{name}/day_widget.py", helper.encode())])
+    name = "parasang-v1.1.0"
+    data = tar_bytes([dir_entry(name), file_entry(f"{name}/src/parasang/__main__.py", helper.encode()),
+                      file_entry(f"{name}/src/parasang/__init__.py", b'__version__ = "1.1.0"\n')])
     return routes_for("v1.1.0", data)
 
 

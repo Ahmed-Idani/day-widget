@@ -1,7 +1,6 @@
 """When the Qt window syncs, and that it never disturbs the user. Skipped without PySide6."""
 import datetime as dt
 import os
-import sys
 import time
 
 import pytest
@@ -12,11 +11,9 @@ from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
-sys.path.insert(0, os.path.dirname(__file__))
 from parasang.online import sync  # noqa: E402
 from parasang.qt import syncing  # noqa: E402
-from parasang.qt.window import DayWindow  # noqa: E402
+from parasang.qt.window import Window  # noqa: E402
 from parasang.timer.store import Store  # noqa: E402
 from sync_world import PretendServer, Session  # noqa: E402
 
@@ -58,7 +55,7 @@ def make(tmp_path, monkeypatch, server):
     made.clear()
 
     def make(name, on=True):
-        win = DayWindow(Store(str(tmp_path / name / "data.json")))
+        win = Window(Store(str(tmp_path / name / "data.json")))
         win.account = Account(server, "ann")
         win.show()
         made.append(win)
@@ -201,7 +198,7 @@ def test_closing_notes_the_last_change(make, tmp_path):
 
 def test_a_picture_never_syncs(tmp_path, server):
     store = Store(str(tmp_path / "data.json"))
-    win = DayWindow(store, preview=True)
+    win = Window(store, preview=True)
     win.account = Account(server, "ann")
     win.syncing.sync.on = True
     win.syncing.watch()

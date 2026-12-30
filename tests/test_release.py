@@ -15,8 +15,8 @@ def _read(name):
 
 
 def _version():
-    m = re.search(r'^__version__ = "([^"]+)"$', _read("day_widget.py"), re.M)
-    assert m, "day_widget.py has no __version__ line"
+    m = re.search(r'^__version__ = "([^"]+)"$', _read("src/parasang/__init__.py"), re.M)
+    assert m, "src/parasang/__init__.py has no __version__ line"
     return m.group(1)
 
 
@@ -44,7 +44,7 @@ def test_installer_installs_the_latest_release():
 
 def test_installer_keeps_its_overrides():
     sh = _read("install.sh")
-    for name in ("DAY_WIDGET_VERSION", "DAY_WIDGET_BRANCH", "DAY_WIDGET_LOCAL"):
+    for name in ("PARASANG_VERSION", "PARASANG_BRANCH", "PARASANG_LOCAL"):
         assert name in sh, name
 
 

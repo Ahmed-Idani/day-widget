@@ -9,7 +9,6 @@ import wave
 import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, os.path.join(ROOT, "src"))
 GOOGLE = ["64cbfc1f786e", "38949b075b40", "1c8c1b947274"]
 from parasang.system import updates  # noqa: E402
 from parasang.system import sound  # noqa: E402

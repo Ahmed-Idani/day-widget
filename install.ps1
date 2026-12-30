@@ -1,10 +1,10 @@
 # Installs Parasang on Windows 10 and 11, or updates it. No administrator needed.
 #
-#   irm https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/Ahmed-Idani/parasang/main/install.ps1 | iex
 #
 # To remove it: Settings > Apps > Parasang.
 #
-# It installs the latest release. For another one, first: $env:DAY_WIDGET_VERSION = 'v1.0.0'
+# It installs the latest release. For another one, first: $env:PARASANG_VERSION = 'v1.0.0'
 #
 # This script gets Python (the signed one from python.org, in a folder of its own, nothing else on
 # this computer sees it) and the release, and checks both. The release then installs itself:
@@ -14,11 +14,11 @@
 & {
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue'      # the progress bar makes downloads very slow
-  $repo = 'https://github.com/Ahmed-Idani/day-widget'
-  $main = 'day_widget.py'                       # MAIN in src/parasang/system/updates.py
+  $repo = 'https://github.com/Ahmed-Idani/parasang'
+  $main = 'src\parasang\__main__.py'          # MAIN in src/parasang/system/updates.py
   $version = '3.14.11'
   $sum = '52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964'
-  $root = "$env:LOCALAPPDATA\day-widget"
+  $root = "$env:LOCALAPPDATA\parasang"
   $python = "$root\python-$version"
   $work = "$root\download-$PID"
 
@@ -57,10 +57,10 @@
       Move-Item -LiteralPath "$work\python" -Destination $python
     }
 
-    if ($env:DAY_WIDGET_LOCAL) {                # a folder with the files of a release, for tests
-      $source = $env:DAY_WIDGET_LOCAL
+    if ($env:PARASANG_LOCAL) {                # a folder with the files of a release, for tests
+      $source = $env:PARASANG_LOCAL
     } else {
-      $from = if ($env:DAY_WIDGET_VERSION) { "$repo/releases/download/$env:DAY_WIDGET_VERSION" } else { "$repo/releases/latest/download" }
+      $from = if ($env:PARASANG_VERSION) { "$repo/releases/download/$env:PARASANG_VERSION" } else { "$repo/releases/latest/download" }
       Get-Checked "$from/SHA256SUMS" "$work\SHA256SUMS" $null
       $line = Get-Content -LiteralPath "$work\SHA256SUMS" |
         Where-Object { $_ -match '^[0-9a-f]{64}  [A-Za-z0-9._-]+\.tar\.gz$' } | Select-Object -First 1
@@ -74,7 +74,7 @@
     }
     if (-not (Test-Path -LiteralPath "$source\$main")) { throw 'The download looks wrong. Nothing was changed.' }
 
-    $rest = if ($env:DAY_WIDGET_NO_START) { '--no-start' } else { @() }
+    $rest = if ($env:PARASANG_NO_START) { '--no-start' } else { @() }
     & "$python\python.exe" "$source\$main" --install $rest
     if ($LASTEXITCODE -eq 0) {
       Say 'It is on your desktop, behind your windows: press Windows+D to see it.'

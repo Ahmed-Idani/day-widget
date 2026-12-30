@@ -1,6 +1,5 @@
 """The app on Qt's offscreen screen, with a computer whose clocks a test moves (tests/computer.py)."""
 import os
-import sys
 
 import pytest
 
@@ -10,10 +9,8 @@ from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path[:0] = [os.path.join(ROOT, "src"), os.path.join(ROOT, "tests")]
 from computer import START, Computer  # noqa: E402
-from parasang.qt.window import DayWindow  # noqa: E402
+from parasang.qt.window import Window  # noqa: E402
 
 
 class Day(Computer):
@@ -27,7 +24,7 @@ class Day(Computer):
         if self.win:
             self.close()
         super().open()
-        self.win = DayWindow(self.store, log=self.log, **self.more)
+        self.win = Window(self.store, log=self.log, **self.more)
         self.win._second.timeout.disconnect()       # the tests say when time passes
         self.win.idle.source, self.win.idle.clock = (lambda: self.mono - self.touched), (lambda: self.mono)
         self.desk = self.win.desk

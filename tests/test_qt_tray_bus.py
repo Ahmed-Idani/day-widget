@@ -45,11 +45,11 @@ class Desktop:
         (folder / "bus.conf").write_text(BUS.format(folder=folder))
         self.env = {k: v for k, v in os.environ.items()
                     if k not in ("WAYLAND_DISPLAY", "DISPLAY", "DBUS_SESSION_BUS_ADDRESS")
-                    and not k.startswith("DAY_WIDGET")}
+                    and not k.startswith("PARASANG")}
         user = f"day-bus-{os.getpid()}"
         self.env.update(HOME=str(folder), XDG_RUNTIME_DIR=str(folder), USER=user, USERNAME=user,
                         QT_QPA_PLATFORM="xcb", NO_AT_BRIDGE="1", PYTHONPATH=os.path.join(ROOT, "src"),
-                        DAY_WIDGET_DATA=str(folder / "data.json"))
+                        PARASANG_DATA=str(folder / "data.json"))
         out = subprocess.PIPE
         bus = self.run("dbus-daemon", f"--config-file={folder}/bus.conf", "--nofork",
                        "--print-address", stdout=out)
@@ -255,7 +255,7 @@ from PySide6.QtCore import QTimer
 from parasang.timer import idle
 from parasang.qt import app, window
 idle.ASK_EVERY = 0.1
-show = window.DayWindow.show
+show = window.Window.show
 def go(self):
     show(self)
     self.do("start", "read")
@@ -269,7 +269,7 @@ def go(self):
     self.test = QTimer(self)
     self.test.timeout.connect(look)
     self.test.start(300)
-window.DayWindow.show = go
+window.Window.show = go
 sys.exit(app.main([]))
 """)
     with open(desktop.folder / "said.txt", "w") as f:

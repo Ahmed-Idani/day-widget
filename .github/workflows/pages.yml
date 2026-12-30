@@ -1,6 +1,6 @@
 name: Install page
 
-# Publishes site/ to https://ahmed-idani.github.io/day-widget/
+# Publishes site/ to https://ahmed-idani.github.io/parasang/
 # One-time setup in the repo: Settings → Pages → Source: "GitHub Actions".
 on:
   push:

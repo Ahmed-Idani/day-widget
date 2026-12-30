@@ -4,7 +4,7 @@ Parasang (called Day before) runs on your desktop, installs with one command and
 
 ## Supported versions
 
-Only the [latest release](https://github.com/Ahmed-Idani/day-widget/releases/latest) gets security fixes. From 1.0.0 on Parasang asks GitHub once a day (unless you turned **Updates** off), shows that there is a new version, and installs it when you click. Day, up to 0.4.1, never asks and gets no more fixes: run the install command once.
+Only the [latest release](https://github.com/Ahmed-Idani/parasang/releases/latest) gets security fixes. From 1.0.0 on Parasang asks GitHub once a day (unless you turned **Updates** off), shows that there is a new version, and installs it when you click. Day, up to 0.4.1, never asks and gets no more fixes: run the install command once.
 
 ## Reporting a problem
 
@@ -16,7 +16,7 @@ Please include:
 
 - what an attacker could do, and what they need first (for example "someone who can write to my home folder");
 - the steps to show it, or a small proof of concept;
-- your version (`day-widget --version`) and your system (`lsb_release -ds`).
+- your version (`parasang --version`) and your system (`lsb_release -ds`).
 
 ## What happens next
 

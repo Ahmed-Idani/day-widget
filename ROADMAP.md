@@ -8,7 +8,7 @@
 |---|---|---|
 | **1.0** | The focus timer on Linux and Windows: six themes, a week in towers, groups, sync, updates by itself | being tested |
 | **next** | Android: start on the phone, stop on the computer | planned |
-| **later** | macOS ([#3](https://github.com/Ahmed-Idani/day-widget/issues/3)) | looking for somebody with a Mac |
+| **later** | macOS ([#3](https://github.com/Ahmed-Idani/parasang/issues/3)) | looking for somebody with a Mac |
 
 There are no dates here on purpose. A step is done when it works on a clean machine, not when the month is over.
 
@@ -27,4 +27,4 @@ There are no dates here on purpose. A step is done when it works on a clean mach
 - **Other desktops.** We test on GNOME. Tell us what KDE, Cinnamon or Sway do to it.
 - **Languages.** Everything is in English so far. If you want to change that, open an issue first: the pixel font needs new letters.
 
-Something missing? [Open an issue](https://github.com/Ahmed-Idani/day-widget/issues/new/choose) before you build it. It would be sad to say no to finished work.
+Something missing? [Open an issue](https://github.com/Ahmed-Idani/parasang/issues/new/choose) before you build it. It would be sad to say no to finished work.

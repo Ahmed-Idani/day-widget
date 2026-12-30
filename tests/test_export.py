@@ -3,14 +3,11 @@ import csv
 import datetime as dt
 import io
 import os
-import sys
 
 import pytest
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, os.path.join(ROOT, "src"))
-from parasang.timer.export import cell, csv_text, separator, tasks_text, write  # noqa: E402
-from parasang.timer.timelog import Entry  # noqa: E402
+from parasang.timer.export import cell, csv_text, separator, tasks_text, write
+from parasang.timer.timelog import Entry
 
 UTC = dt.timezone.utc
 

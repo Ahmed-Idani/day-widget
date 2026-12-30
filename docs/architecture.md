@@ -7,7 +7,7 @@ How Parasang is built, and the rules that keep it easy to change. For contributo
 One UI toolkit, **Qt** (through PySide6), on every system. Everything that isn't drawing a window is plain Python with no toolkit at all, so it can be tested in milliseconds and never has to be written twice.
 
 ```
-day_widget.py          the entry
+src/parasang/__main__.py          the entry
 src/parasang/
   qt/                  the window: the only code that imports PySide6
   pages/               what each page shows and what a click does
@@ -24,8 +24,8 @@ src/parasang/
 
 | Module | Responsibility (one each) | May import |
 |---|---|---|
-| `day_widget.py` | Entry point only: finds the libraries installed for this version, starts `parasang.qt.app`, and tells `src/parasang/system/install.py` once it has run for a minute. Launchers of older versions call it by this name. | `updates`, `day`, `PySide6` for one timer |
-| `src/parasang/__init__.py` | `NAME`, the name people see. The version is in `day_widget.py`. | nothing |
+| `src/parasang/__main__.py` | Entry point only: finds the libraries installed for this version, starts `parasang.qt.app`, and tells `src/parasang/system/install.py` once it has run for a minute. Launchers of older versions call it by this name. | `updates`, `day`, `PySide6` for one timer |
+| `src/parasang/__init__.py` | `NAME`, the name people see. The version is in `src/parasang/__main__.py`. | nothing |
 | `src/parasang/timer/store.py` | `Store`: settings, window position, atomic saving, and the days and tasks of older versions. | stdlib |
 | `src/parasang/art/look.py` | `Look`: what the settings say about how it looks: the theme, the sizes S, M and L of the card and the small window, animations. | `scenes` |
 | `src/parasang/art/pixel.py` | The 5×7 pixel font and stepped shapes. | `repaint` |
@@ -52,13 +52,13 @@ src/parasang/
 | `src/parasang/online/sync.py` | `Sync`: the same tasks and time entries on all of a user's computers. Turns the lists into items and back, merges, keeps its own state in `sync.json`. The rules are at the top of the file. Off until the user turns it on. | `core`, `timelog`, `tracking`, `account` |
 | `src/parasang/system/updates.py` | `Updater` for the UI: is there a new release, and install it. Downloads and verifies the release, then hands over to that release's `src/parasang/system/install.py`. Also says where things are in a release (`MAIN`, `VERSION_FILE`, `MANIFEST`). | stdlib |
 | `src/parasang/system/install.py` | Puts a release in place, step by step, and cleans up afterwards. The only code that does it: `install.sh` and `Updater` both run it from the new release. | `updates`, `platform` |
-| `start.sh` | Becomes `~/.local/bin/day-widget`. Starts the app; goes back to the version before if a fresh update does not start. | |
+| `start.sh` | Becomes `~/.local/bin/parasang`. Starts the app; goes back to the version before if a fresh update does not start. | |
 | `src/parasang/system/tray.py` | The icon in the bar: its state, its menu, what a click does, which picture, and what happens when the bar goes away. `Timer` in it is the only place where the icon meets the time tracker. | `timelog` |
 | `src/parasang/system/platform.py` | Per-OS facts: where data lives, whether the bar with the icons is dark, how start-at-login works, whether self-update is possible. | stdlib |
 | `src/parasang/system/onlyone.py` | One program at a time on a data file, whichever version. | stdlib |
 | `src/parasang/system/windows.py` | What only Windows needs. A copy of it is `start.pyw`, which starts the app, goes back after a broken update and uninstalls. Also the Start menu, the login and the list of installed apps. | stdlib |
 | `install.ps1` | The install command for Windows: gets Python from python.org and a release, checks both, and lets the release install itself. | |
-| `src/parasang/qt/` | The UI: `app.py` (start, single instance, snapshots), `window.py` (`DayWindow`: the ticking, the pages, staying on the desktop, and what a page may ask for), `card.py` (paints scene and page, puts a real button on each place to click, and one line to type in), `painter.py` (QPainter as a `Canvas`), `net.py` (what takes a while, on a thread), `syncing.py` (when to sync), `tray.py` (the icon in the bar), `idle.py` (GNOME's idle time). | everything above, PySide6 |
+| `src/parasang/qt/` | The UI: `app.py` (start, single instance, snapshots), `window.py` (`Window`: the ticking, the pages, staying on the desktop, and what a page may ask for), `card.py` (paints scene and page, puts a real button on each place to click, and one line to type in), `painter.py` (QPainter as a `Canvas`), `net.py` (what takes a while, on a thread), `syncing.py` (when to sync), `tray.py` (the icon in the bar), `idle.py` (GNOME's idle time). | everything above, PySide6 |
 
 ## Interfaces
 
@@ -80,7 +80,7 @@ They pick the size of their art pixels themselves (about 180 across) and keep th
 
 **Old tasks.** The versions before 1.0 were a list of tasks. The tasks stay in `data.json` and nothing in the UI changes them: never call `Store.tasks`, `ensure_today()` or anything else that rolls them over. Only sync, if somebody turned it on, still does, because the other computers may run an older version. A test opens an old file, uses everything and compares.
 
-**The clock.** `DayWindow.tick()` runs once a second while the time runs, twice a minute while it stands still, and just when a session ends while nobody sees the window. It asks `Desk.tick(idle)` and draws again only if the view is another one.
+**The clock.** `Window.tick()` runs once a second while the time runs, twice a minute while it stands still, and just when a session ends while nobody sees the window. It asks `Desk.tick(idle)` and draws again only if the view is another one.
 
 **`Focus`** (`src/parasang/timer/focus.py`): `start(title, minutes)`, `pause()`, `resume()`, `stop()`, `take_break()`, `again()`, `rename(title)`, `keep_away()`, `remove_away()` do one thing each and return whether they did it. The UI calls `tick(idle)` every second with the seconds nobody touched the computer; it tells `"done"` or `"rested"` once, and saves once a minute. `view()` is a plain object to draw. A pause ends the entry and going on starts another, so `start + secs` is always an entry's end, for older versions and other computers, too. Nothing raises on a full disk: `view().problem` says so and the time goes on in memory. The rules for being away are at the top of the file.
 
@@ -94,13 +94,13 @@ They pick the size of their art pixels themselves (about 180 across) and keep th
 
 **`Page`** (`src/parasang/pages/page.py`): `paint(paper)` draws the whole page anew and fills `paper.spots` (key, box, words for a screen reader, what a click does), `key(name)` takes a key, `scroll(steps)` the wheel, `leave()` ends it. A page sees the window only as `app`: the methods and values in `src/parasang/qt/window.py` that have no underscore. `Card` puts a transparent button on every spot and keeps it as long as the key stays, so the keyboard's place is not lost, and nothing is ever deleted while it is clicked. There is one line to type in (`paper.entry`); with `keep=True` another click takes what was typed, too.
 
-**The icon in the bar.** `DayWindow.changed` is emitted when the timer, a setting or the window's visibility changed, and with the beat once a minute; `src/parasang/qt/tray.py` then asks `src/parasang/system/tray.py` what to show and changes only what differs. It has no timer of its own, and brings the menu up to date when it opens. Another timer engine replaces `tray.Timer` (`now`, `recent`, `start`, `pause`, `resume`, `stop`) and nothing else. **A hidden window always has a way back:** only the menu hides it (`put_away()`); removing the icon shows it, starting it again shows it, and when the bar is gone for five seconds it shows itself, unless the screen is locked, when GNOME takes its extensions away for a while. The pictures are `assets/logo/tray-STATE-INK-SIZE.png`; another logo only replaces the files.
+**The icon in the bar.** `Window.changed` is emitted when the timer, a setting or the window's visibility changed, and with the beat once a minute; `src/parasang/qt/tray.py` then asks `src/parasang/system/tray.py` what to show and changes only what differs. It has no timer of its own, and brings the menu up to date when it opens. Another timer engine replaces `tray.Timer` (`now`, `recent`, `start`, `pause`, `resume`, `stop`) and nothing else. **A hidden window always has a way back:** only the menu hides it (`put_away()`); removing the icon shows it, starting it again shows it, and when the bar is gone for five seconds it shows itself, unless the screen is locked, when GNOME takes its extensions away for a while. The pictures are `assets/logo/tray-STATE-INK-SIZE.png`; another logo only replaces the files.
 
 **View models** say what to show, a page only where: `DeskView` (`desk.py`), `GroupsView` (`teams.py`), `choices()`, `Progress` and `story()` (`progress.py`). They are tested without a screen.
 
 **`Store`**: the only way to read or change user data. The UI never touches `store.data`. Besides `Store` itself only `src/parasang/online/sync.py` writes the lists, after a merge. Anything that reads today's list goes through `Store.tasks` / `ensure_today()` so carry-over runs first.
 
-**`Updater`** (`src/parasang/system/updates.py`): `check(on)` returns the version that can be installed or None, and asks GitHub at most once a day; `install(progress)` returns `""` when all is ready (the program is then asked to close within seconds and the new version opens) or a sentence to show. Both block and never raise, so call them on a thread. Between versions there is one more contract, because an older version runs the newer one's installer: `python3 <release>/day_widget.py --install --from-app`, lines for people on stdout, `restarting` as the last one when it is time to close, otherwise an exit code that is not 0. Never change it.
+**`Updater`** (`src/parasang/system/updates.py`): `check(on)` returns the version that can be installed or None, and asks GitHub at most once a day; `install(progress)` returns `""` when all is ready (the program is then asked to close within seconds and the new version opens) or a sentence to show. Both block and never raise, so call them on a thread. Between versions there is one more contract, because an older version runs the newer one's installer: `python3 <release>/src/parasang/__main__.py --install --from-app`, lines for people on stdout, `restarting` as the last one when it is time to close, otherwise an exit code that is not 0. Never change it.
 
 ## SOLID, applied to a widget
 
@@ -116,9 +116,9 @@ They pick the size of their art pixels themselves (about 180 across) and keep th
 |---|---|---|---|
 | Python | the system's `python3` | python.org's embeddable Python, in Parasang's folder | not started (#3) |
 | Libraries | the pinned wheels, unpacked into `libs/` | the same | |
-| Parasang's folder | `~/.local/share/day-widget/` | `%LOCALAPPDATA%\day-widget\` | |
-| Data | in the same folder | `%APPDATA%\day-widget\` | |
-| Starting | `~/.local/bin/day-widget` (`start.sh`) | `start.pyw` (`windows.py`) | |
+| Parasang's folder | `~/.local/share/parasang/` | `%LOCALAPPDATA%\parasang\` | |
+| Data | in the same folder | `%APPDATA%\parasang\` | |
+| Starting | `~/.local/bin/parasang` (`start.sh`) | `start.pyw` (`windows.py`) | |
 | Start at login | autostart `.desktop` file | `Run` in the user's registry | |
 | Closing it from outside | SIGTERM | `close` on its named pipe | |
 | Install | `install.sh` | `install.ps1` | |
@@ -128,7 +128,7 @@ They pick the size of their art pixels themselves (about 180 across) and keep th
 Parasang's folder holds these side by side:
 
 ```
-day-widget/
+parasang/
 ├── app/            the app's files, exactly what MANIFEST.txt lists
 │   └── trial       only after an update: how often it was started without lasting a minute
 ├── libs/NAME/      PySide6 and shiboken6; NAME comes from requirements.txt

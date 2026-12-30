@@ -3,7 +3,7 @@
 You need Python 3.10 or newer and git. That is all.
 
 ```bash
-git clone https://github.com/Ahmed-Idani/day-widget.git && cd day-widget
+git clone https://github.com/Ahmed-Idani/parasang.git && cd parasang
 python3 dev.py setup       # once, takes a minute
 python3 dev.py run         # the app, on made-up data
 ```

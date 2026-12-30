@@ -477,7 +477,7 @@ def erase(account, who):
 class Record:
     """An item, and what the server has of it: `at`, its time there, and `has`, a print of the body."""
     __slots__ = ("kind", "item", "at", "has", "_print", "_fits")
-    NEWER = "newer"                 # written by a newer Day: leave it alone
+    NEWER = "newer"                 # written by a newer Parasang: leave it alone
 
     def __init__(self, kind, item, at=0, has=""):
         self.kind, self.at, self.has = kind, at, has

@@ -1,16 +1,12 @@
 """Counting time (src/parasang/timer/analytics.py) and the TIME page (src/parasang/timer/tracking.py). No screen."""
 import datetime as dt
-import os
-import sys
 
 import pytest
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, os.path.join(ROOT, "src"))
-from parasang.timer import analytics as an  # noqa: E402
-from parasang.timer import tracking as tr  # noqa: E402
-from parasang.timer.timelog import Entry, TimeLog  # noqa: E402
-from parasang.timer.store import Store  # noqa: E402
+from parasang.timer import analytics as an
+from parasang.timer import tracking as tr
+from parasang.timer.timelog import Entry, TimeLog
+from parasang.timer.store import Store
 
 UTC = dt.timezone.utc
 TODAY = dt.date(2026, 12, 29)                      # a Tuesday

@@ -9,7 +9,6 @@ import sys
 import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, os.path.join(ROOT, "src"))
 from parasang.timer import focus as fo  # noqa: E402
 from parasang.timer.focus import AWAY_AFTER, AWAY_MOST, Focus, digits, rest_minutes  # noqa: E402
 from parasang.timer.timelog import MIN_ENTRY, TimeLog  # noqa: E402

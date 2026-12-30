@@ -1,5 +1,5 @@
 #!/bin/sh
-# Starts Parasang: this is ~/.local/bin/day-widget, written by src/parasang/system/install.py.
+# Starts Parasang: this is ~/.local/bin/parasang, written by src/parasang/system/install.py.
 #
 # An update is on trial (app/trial) until it has run for a minute. A new version
 # that crashes, or that never got that far in three starts, is swapped for the
@@ -10,13 +10,7 @@ app="$root/app"
 previous="$root/app.previous"
 [ -x "$python" ] || python=python3
 
-# The file that starts the version in a folder. Versions may keep it in other places.
-main_in() {
-  for name in @MAIN@ @OLD_MAIN@; do
-    if [ -f "$1/$name" ]; then echo "$1/$name"; return 0; fi
-  done
-  return 1
-}
+main=@MAIN@
 
 tell() {
   echo "$1" >&2
@@ -24,7 +18,7 @@ tell() {
 }
 
 go_back() {
-  main_in "$previous" >/dev/null || return 1
+  [ -f "$previous/$main" ] || return 1
   if [ -e "$app" ]; then
     rm -rf "$root/app.failed"
     mv "$app" "$root/app.failed" || return 1
@@ -41,7 +35,7 @@ screen_is_gone() {
   esac
 }
 
-if ! main_in "$app" >/dev/null && ! go_back; then
+if [ ! -f "$app/$main" ] && ! go_back; then
   tell "Parasang is not completely installed. Run the install command again."
   exit 1
 fi
@@ -52,13 +46,13 @@ alone() {
   ! command -v flock >/dev/null || flock -n 9
 }
 
-if [ -f "$app/trial" ] && main_in "$previous" >/dev/null && { [ $# -eq 0 ] || [ "$1" = --new ]; } && alone; then
+if [ -f "$app/trial" ] && [ -f "$previous/$main" ] && [ $# -eq 0 ] && alone; then
   starts="$(cat "$app/trial")"
   case "$starts" in [0-9]) ;; *) starts=0 ;; esac
   if [ "$starts" -lt 3 ]; then
     echo $((starts + 1)) > "$app/trial"
     code=0
-    "$python" "$(main_in "$app")" "$@" 2> "$app/errors.txt" 9>&- || code=$?
+    "$python" "$app/$main" "$@" 2> "$app/errors.txt" 9>&- || code=$?
     case "$code" in
       0 | 75)               # closed, or another one is open: says nothing about this version
         [ ! -f "$app/trial" ] || echo "$starts" > "$app/trial"
@@ -72,4 +66,4 @@ if [ -f "$app/trial" ] && main_in "$previous" >/dev/null && { [ $# -eq 0 ] || [ 
   if go_back; then tell "The new Parasang did not start, so the old one is back. Nothing is lost."; fi
 fi
 
-exec "$python" "$(main_in "$app")" "$@" 9>&-
+exec "$python" "$app/$main" "$@" 9>&-

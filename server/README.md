@@ -50,7 +50,7 @@ The tests need a real Postgres. They start one with Docker by themselves; or set
 ```bash
 cosign verify ghcr.io/ahmed-idani/day-server:COMMIT \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity https://github.com/Ahmed-Idani/day-widget/.github/workflows/image.yml@refs/heads/main
+  --certificate-identity https://github.com/Ahmed-Idani/parasang/.github/workflows/image.yml@refs/heads/main
 ```
 
 ## Running it

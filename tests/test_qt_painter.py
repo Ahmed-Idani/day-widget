@@ -17,7 +17,6 @@ cairo = pytest.importorskip("cairo")
 QtGui = pytest.importorskip("PySide6.QtGui")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 from parasang.art import pixel  # noqa: E402
 from parasang.qt.painter import PainterCanvas  # noqa: E402
 from parasang.art.repaint import DRAW_CALLS  # noqa: E402

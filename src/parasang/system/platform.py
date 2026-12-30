@@ -12,11 +12,11 @@ from parasang.system import windows
 
 
 def data_path(env=None, system=None, home=None):
-    """Where the tasks are kept: DAY_WIDGET_DATA if set, else the usual place per OS.
+    """Where the tasks are kept: PARASANG_DATA if set, else the usual place per OS.
 
-        Linux:   ~/.local/share/day-widget/data.json
-        Windows: %APPDATA%\\day-widget\\data.json
-        macOS:   ~/Library/Application Support/day-widget/data.json
+        Linux:   ~/.local/share/parasang/data.json
+        Windows: %APPDATA%\\parasang\\data.json
+        macOS:   ~/Library/Application Support/parasang/data.json
 
     Linux keeps the path every install has used so far, whatever XDG_DATA_HOME
     says, so nobody's tasks seem to vanish. env, system (sys.platform) and home
@@ -25,14 +25,14 @@ def data_path(env=None, system=None, home=None):
     env = os.environ if env is None else env
     system = sys.platform if system is None else system
     home = os.path.expanduser("~") if home is None else home
-    if env.get("DAY_WIDGET_DATA"):
-        return env["DAY_WIDGET_DATA"]
+    if env.get("PARASANG_DATA"):
+        return env["PARASANG_DATA"]
     if system == "win32":
         roaming = env.get("APPDATA") or ntpath.join(home, "AppData", "Roaming")
-        return ntpath.join(roaming, "day-widget", "data.json")
+        return ntpath.join(roaming, "parasang", "data.json")
     if system == "darwin":
-        return posixpath.join(home, "Library", "Application Support", "day-widget", "data.json")
-    return posixpath.join(home, ".local", "share", "day-widget", "data.json")
+        return posixpath.join(home, "Library", "Application Support", "parasang", "data.json")
+    return posixpath.join(home, ".local", "share", "parasang", "data.json")
 
 
 def bar_is_light(system=None, env=None, light=None):
@@ -57,7 +57,7 @@ def bar_is_light(system=None, env=None, light=None):
 
 
 # ── start at login ──
-APP_ID = "io.github.ahmed_idani.DayWidget"
+APP_ID = "io.github.ahmed_idani.Parasang"
 ENTRY = """[Desktop Entry]
 Type=Application
 Name={name}
@@ -81,12 +81,12 @@ class Login:
         home = os.path.expanduser("~") if home is None else home
         config = env.get("XDG_CONFIG_HOME") or os.path.join(home, ".config")
         self.path = os.path.join(config, "autostart", f"{APP_ID}.desktop")
-        self.launcher = os.path.join(home, ".local", "bin", "day-widget")
+        self.launcher = os.path.join(home, ".local", "bin", "parasang")
         self.windows = system == "win32"
         if self.windows:
-            self.root = os.path.join(env.get("LOCALAPPDATA") or os.path.join(home, "AppData", "Local"), "day-widget")
+            self.root = os.path.join(env.get("LOCALAPPDATA") or os.path.join(home, "AppData", "Local"), "parasang")
             self.launcher = windows.places(self.root)["start"]
-        self.there = (self.windows or system.startswith("linux")) and not env.get("DAY_WIDGET_DATA") \
+        self.there = (self.windows or system.startswith("linux")) and not env.get("PARASANG_DATA") \
             and os.path.isfile(self.launcher)
 
     def _lines(self):

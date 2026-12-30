@@ -11,7 +11,7 @@ What goes over the network, and nothing else:
   got another name, a redirect to that one comes first.
 - download_and_verify(): the release's SHA256SUMS and source archive.
 - src/parasang/system/install.py: PySide6 from PyPI, only when the release wants another version.
-The only header added is a generic User-Agent ("Day-widget/<version>").
+The only header added is a generic User-Agent ("Parasang/<version>").
 No ids, no data, nothing about the user.
 
 Nothing here runs on import, and nothing the UI calls raises.
@@ -40,7 +40,7 @@ try:
 except ImportError:                 # Windows has msvcrt instead
     fcntl = None
 
-REPO = "Ahmed-Idani/day-widget"
+REPO = "Ahmed-Idani/parasang"
 GITHUB = "https://github.com"
 LATEST_URL = f"{GITHUB}/{REPO}/releases/latest"
 DOWNLOAD_URL = f"{GITHUB}/{REPO}/releases/download"
@@ -62,9 +62,8 @@ MAX_MEMBERS = 5000
 
 # Where things are in a release and in app/. All other code asks here.
 HERE = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))  # the top of this release
-MAIN = "day_widget.py"              # what is started, also by an older version that updates
-VERSION_FILE = MAIN                 # the file with the __version__ line
-OLD_MAIN = "day_widget.py"          # both of these up to 0.4.1
+MAIN = "src/parasang/__main__.py"           # what is started, also by an older version that updates
+VERSION_FILE = "src/parasang/__init__.py"   # the file with the __version__ line
 MANIFEST = "MANIFEST.txt"           # in each release: the files to install
 REQUIREMENTS = "requirements.txt"   # an app file: the libraries this release runs on
 
@@ -96,7 +95,7 @@ def is_newer(remote, local):
 
 
 def read_version(path):
-    """The __version__ written in a day_widget.py, read as text (never imported), or None."""
+    """The __version__ written in a file, read as text (never imported), or None."""
     try:
         with open(path, encoding="utf-8") as f:
             m = VERSION_LINE_RE.search(f.read(1024 * 1024))
@@ -107,23 +106,19 @@ def read_version(path):
 
 def main_file(folder):
     """The file that starts the version in a release or app folder, or None."""
-    for name in (MAIN, OLD_MAIN):
-        path = os.path.join(folder, *name.split("/"))
-        if os.path.isfile(path):
-            return path
-    return None
+    path = os.path.join(folder, *MAIN.split("/"))
+    return path if os.path.isfile(path) else None
 
 
 def version_in(folder):
-    """The version in a release or app folder, old or new, or None."""
-    return read_version(os.path.join(folder, *VERSION_FILE.split("/"))) \
-        or read_version(os.path.join(folder, OLD_MAIN))
+    """The version in a release or app folder, or None."""
+    return read_version(os.path.join(folder, *VERSION_FILE.split("/")))
 
 
 def user_agent(version=None):
-    """'Day-widget/0.3.0': the app's name and version, nothing else."""
+    """'Parasang/0.3.0': the app's name and version, nothing else."""
     version = version or version_in(HERE)
-    return f"Day-widget/{version}" if parse_version(version) else "Day-widget"
+    return f"Parasang/{version}" if parse_version(version) else "Parasang"
 
 
 # ── when to check ──────────────────────────────────────────────────────
@@ -250,7 +245,7 @@ class _Buffer:
 def _archive(sums_text, tag):
     """(name, sha256) of the archive in a release's SHA256SUMS, or None.
 
-    day-widget-v0.3.0.tar.gz until now; only the ending counts, so another name for the
+    parasang-v0.3.0.tar.gz until now; only the ending counts, so another name for the
     repository or the app changes nothing here.
     """
     for line in sums_text.splitlines():
@@ -332,8 +327,8 @@ def safe_extract(archive_path, dest):
 def download_and_verify(tag, dest_dir, timeout=30, version=None, opener=None):
     """Download a release into dest_dir, check it, extract it.
 
-    Result.value is the extracted app folder (it holds day_widget.py with
-    __version__ equal to the tag). Fails without raising when the tag is not a
+    Result.value is the extracted app folder (its __version__ is
+    equal to the tag). Fails without raising when the tag is not a
     version, the download fails, the sha256 does not match SHA256SUMS, the
     archive is unsafe, or the version inside is not the tag.
     """
@@ -343,7 +338,7 @@ def download_and_verify(tag, dest_dir, timeout=30, version=None, opener=None):
     base = f"{DOWNLOAD_URL}/{tag}"
     try:
         os.makedirs(dest_dir, exist_ok=True)
-        work = tempfile.mkdtemp(prefix="day-update-", dir=dest_dir)
+        work = tempfile.mkdtemp(prefix="parasang-", dir=dest_dir)
     except OSError as e:
         return _fail(f"Could not make a folder for the download ({e.strerror or e}).")
     archive = os.path.join(work, "archive")
@@ -379,7 +374,7 @@ def download_and_verify(tag, dest_dir, timeout=30, version=None, opener=None):
 
 # ── the installed copy ─────────────────────────────────────────────────
 #
-# The folder (~/.local/share/day-widget), as src/parasang/system/install.py lays it out:
+# The folder (~/.local/share/parasang), as src/parasang/system/install.py lays it out:
 #   app/            the files listed in MANIFEST.txt
 #   libs/NAME/      PySide6 and shiboken6; NAME comes from requirements.txt
 #   app.new/        only while updating: the release that is being tried
@@ -390,12 +385,12 @@ def download_and_verify(tag, dest_dir, timeout=30, version=None, opener=None):
 #   data.json …     the data, never written here
 
 def default_app_dir():
-    """Where the app is installed: $XDG_DATA_HOME/day-widget/app, %LOCALAPPDATA% on Windows."""
+    """Where the app is installed: $XDG_DATA_HOME/parasang/app, %LOCALAPPDATA% on Windows."""
     if sys.platform == "win32":
         local = os.environ.get("LOCALAPPDATA") or os.path.expanduser(r"~\AppData\Local")
-        return os.path.join(local, "day-widget", "app")
+        return os.path.join(local, "parasang", "app")
     data_home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
-    return os.path.join(data_home, "day-widget", "app")
+    return os.path.join(data_home, "parasang", "app")
 
 
 _SEGMENT_RE = re.compile(r"[A-Za-z0-9_*?-][A-Za-z0-9._*?-]*")
@@ -456,7 +451,7 @@ def _tree(folder):
 
 
 def _patterns(folder):
-    """The manifest patterns of a release or app folder. No MANIFEST.txt: '*.py' (Day <= 0.3)."""
+    """The manifest patterns of a release or app folder."""
     path = os.path.join(folder, MANIFEST)
     if os.path.islink(path):
         raise ValueError(f"{MANIFEST} is a link")
@@ -464,7 +459,7 @@ def _patterns(folder):
         with open(path, encoding="utf-8") as f:
             text = f.read(256 * 1024)
     except FileNotFoundError:
-        return ["*.py"]
+        raise ValueError(f"{MANIFEST} is missing") from None
     except UnicodeDecodeError:
         raise ValueError(f"{MANIFEST} is not text") from None
     return parse_manifest(text)

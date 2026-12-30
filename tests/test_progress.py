@@ -3,13 +3,10 @@ import datetime as dt
 import os
 import random
 import re
-import sys
 
 import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, os.path.join(ROOT, "src"))
-sys.path.insert(0, os.path.join(ROOT, "tests"))
 from parasang.timer.focus import Focus  # noqa: E402
 from parasang.timer.progress import (covered, days_where_made, once, progress,  # noqa: E402
                           rare_shown, story)

@@ -6,7 +6,6 @@ import json
 import os
 import re
 import socket
-import sys
 import threading
 import time
 import urllib.parse
@@ -16,7 +15,6 @@ import pytest
 pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 from server import db  # noqa: E402
 from server.app import create_app  # noqa: E402
 from server.tests import pg  # noqa: E402

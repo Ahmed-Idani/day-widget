@@ -22,27 +22,27 @@ Parasang is a focus timer that lives on your desktop, in pixel art. This guide c
 **Linux** (Ubuntu 22.04 or newer, Debian 12 or newer, Fedora; GNOME and other desktops). Open a terminal and run:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/parasang/main/install.sh | bash
 ```
 
-It installs the latest release into your home folder, adds **Parasang** to your apps and to startup, and opens it. It downloads about 90 MB, and needs 450 MB of free space while it works and 250 MB after. If a system library is missing it asks for your password once, to install it. Prefer clicking? Use the [install page](https://ahmed-idani.github.io/day-widget/).
+It installs the latest release into your home folder, adds **Parasang** to your apps and to startup, and opens it. It downloads about 90 MB, and needs 450 MB of free space while it works and 250 MB after. If a system library is missing it asks for your password once, to install it. Prefer clicking? Use the [install page](https://ahmed-idani.github.io/parasang/).
 
 **Windows** 10 or 11 (64-bit). Open **PowerShell** from the Start menu and run:
 
 ```powershell
-irm https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/Ahmed-Idani/parasang/main/install.ps1 | iex
 ```
 
 It needs no administrator. It gets Python from python.org into a folder of its own, so a Python you already have is left alone, and adds **Parasang** to the Start menu and to startup.
 
-**macOS** is looking for somebody with a Mac ([#3](https://github.com/Ahmed-Idani/day-widget/issues/3)).
+**macOS** is looking for somebody with a Mac ([#3](https://github.com/Ahmed-Idani/parasang/issues/3)).
 
 ## If you had Day
 
 Parasang is the next version of Day. Run the install command above once: it finds your Day and updates it.
 
-- **Your history stays**, with your settings and the place of the window. A copy from before the update is in `~/.local/share/day-widget/backup/`.
-- **One app.** **Day (new)** is gone from your menu, and `day-widget --new` opens Parasang.
+- **Your history stays**, with your settings and the place of the window. A copy from before the update is in `~/.local/share/parasang/backup/`.
+- **One app.** **Day (new)** is gone from your menu, and `parasang --new` opens Parasang.
 - **At login** it opens if Day did. If you had switched that off or removed it, it stays so.
 - **If Parasang does not start** on your computer, Day comes back by itself.
 - **The old system packages** (GTK for Python) stay, because other programs may use them.
@@ -161,7 +161,7 @@ Running it from a copy of the source code (a `git clone`)? Update with `git pull
 - **If you turn on sync,** Parasang sends your time entries, and the tasks and estimates of older versions, with their names. They are stored so that whoever runs the server can read them, and only your own account gets them back. **erase the synced copy** deletes them at once; the server's nightly backups forget them within 14 days. Signing in alone never turns sync on.
 - **Without an account, the only network traffic** is the daily update check with GitHub while **Updates** is on, and the download when you click update: the new version from GitHub, and sometimes PySide6, the library it is drawn with, from PyPI. Nothing about you is sent: no id, no names, no usage data.
 - **Only you can read these files.** Other users of the computer can't.
-- **Your data is two files** in `~/.local/share/day-widget` on Linux and `%APPDATA%\day-widget` on Windows: `time.json` has your time, `data.json` your settings and old tasks. It's plain JSON. What sync remembers is in `sync.json`.
+- **Your data is two files** in `~/.local/share/parasang` on Linux and `%APPDATA%\parasang` on Windows: `time.json` has your time, `data.json` your settings and old tasks. It's plain JSON. What sync remembers is in `sync.json`.
 - **A file that can't be read is never overwritten.** If `data.json` is ever damaged, a copy is kept next to it (`data.json.broken-…`), and Parasang starts fresh.
 
 ## Uninstall
@@ -171,10 +171,10 @@ Running it from a copy of the source code (a `git clone`)? Update with `git pull
 **Linux:**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash -s -- --uninstall
+curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/parasang/main/install.sh | bash -s -- --uninstall
 ```
 
-It asks whether your history should go too. If you say no, it stays in `~/.local/share/day-widget`, and is there again when you install Parasang later. `--purge` instead of `--uninstall` deletes everything without asking.
+It asks whether your history should go too. If you say no, it stays in `~/.local/share/parasang`, and is there again when you install Parasang later. `--purge` instead of `--uninstall` deletes everything without asking.
 
 ## Troubleshooting
 
@@ -190,6 +190,6 @@ It asks whether your history should go too. If you say no, it stays in `~/.local
 
 **The update failed.** The last line says why. Nothing changed: the version you had goes on. Try again later, or run the install command again.
 
-**"The new Parasang did not start, so the old one is back."** Please [tell us](https://github.com/Ahmed-Idani/day-widget/issues/new/choose), with the file `~/.local/share/day-widget/app.failed/errors.txt`, on Windows `%LOCALAPPDATA%\day-widget\app.failed\errors.txt`.
+**"The new Parasang did not start, so the old one is back."** Please [tell us](https://github.com/Ahmed-Idani/parasang/issues/new/choose), with the file `~/.local/share/parasang/app.failed/errors.txt`, on Windows `%LOCALAPPDATA%\parasang\app.failed\errors.txt`.
 
-**Something else?** [Open an issue](https://github.com/Ahmed-Idani/day-widget/issues/new/choose) with what happened, what you expected, and your system (on Linux `lsb_release -ds` and `echo $XDG_SESSION_TYPE`, on Windows `winver`).
+**Something else?** [Open an issue](https://github.com/Ahmed-Idani/parasang/issues/new/choose) with what happened, what you expected, and your system (on Linux `lsb_release -ds` and `echo $XDG_SESSION_TYPE`, on Windows `winver`).

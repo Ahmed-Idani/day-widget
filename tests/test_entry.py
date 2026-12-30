@@ -1,23 +1,22 @@
-"""day_widget.py as launchers call it. No screen, no network."""
+"""src/parasang/__main__.py as launchers call it. No screen, no network."""
 import os
 import subprocess
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, os.path.join(ROOT, "src"))
 from parasang.system import updates  # noqa: E402
 
 BARE = {"PATH": "/usr/bin:/bin", "QT_QPA_PLATFORM": "offscreen"}
 
 
 def run(folder, *args, home, **env):
-    return subprocess.run([sys.executable, "-S", os.path.join(folder, "day_widget.py"), *args],
-                          env={**BARE, "HOME": str(home), "DAY_WIDGET_DATA": str(home / "d.json"), **env},
+    return subprocess.run([sys.executable, "-S", os.path.join(folder, "src/parasang/__main__.py"), *args],
+                          env={**BARE, "HOME": str(home), "PARASANG_DATA": str(home / "d.json"), **env},
                           capture_output=True, text=True, timeout=60)
 
 
 def test_version_and_help_need_no_libraries(tmp_path):
-    version = updates.read_version(os.path.join(ROOT, "day_widget.py"))
+    version = updates.version_in(ROOT)
     assert run(ROOT, "--version", home=tmp_path).stdout == version + "\n"
     assert "usage" in run(ROOT, "--help", home=tmp_path).stdout
 
@@ -32,9 +31,9 @@ def copy_to(app):
 
 
 def test_without_libraries_it_says_how_to_repair_it(tmp_path):
-    installed = copy_to(tmp_path / ".local" / "share" / "day-widget" / "app")
+    installed = copy_to(tmp_path / ".local" / "share" / "parasang" / "app")
     for folder, repair in ((installed, "install.sh"), (ROOT, "pip install")):
-        for args in ((), ("--new",), ("--snapshot", "x.png")):
+        for args in ((), ("--snapshot", "x.png")):
             out = run(folder, *args, home=tmp_path, PATH=str(tmp_path))     # no notify-send either
             assert out.returncode == 1 and out.stderr.count("\n") == 1, out.stderr
             assert repair in out.stderr
@@ -52,7 +51,7 @@ def test_it_uses_the_libraries_of_its_own_requirements(tmp_path):
         os.makedirs(os.path.join(folder, "PySide6"))
         for name in ("__init__.py", "QtCore.py"):
             open(os.path.join(folder, "PySide6", name), "w").close()
-    out = run(str(app), "--new", home=tmp_path)
+    out = run(str(app), home=tmp_path)
     assert out.stdout == os.path.join(libs, "PySide6", "__init__.py") + " []\n"
     assert out.returncode == 75                 # it decided to end; start.sh must not go back
 

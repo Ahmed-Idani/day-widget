@@ -506,7 +506,7 @@ def test_window_kind_per_system(system, tool, bottom):
 def run(args, tmp_path, timeout=60, **env):
     return subprocess.run([sys.executable, "-m", "parasang.qt.app", *args], cwd=SRC,
                           timeout=timeout, capture_output=True,
-                          env=dict(os.environ, DAY_WIDGET_DATA=str(tmp_path / "d.json"),
+                          env=dict(os.environ, PARASANG_DATA=str(tmp_path / "d.json"),
                                    QT_QPA_PLATFORM="offscreen", **env))
 
 
@@ -521,9 +521,9 @@ def png_size(path):
 @pytest.mark.parametrize("event", [None, "goal", "rare"])
 def test_snapshot(tmp_path, theme, event):
     out = tmp_path / "x.png"
-    env = {"DAY_WIDGET_THEME": theme, "DAY_WIDGET_NOW": "2026-12-19T21:00"}
+    env = {"PARASANG_THEME": theme, "PARASANG_NOW": "2026-12-19T21:00"}
     if event:
-        env["DAY_WIDGET_EVENT"] = event
+        env["PARASANG_EVENT"] = event
     assert run(["--snapshot", str(out)], tmp_path, **env).returncode == 0
     assert png_size(out)[0] == SIZES["m"].card[0] + 80
     assert not (tmp_path / "d.json").exists()           # a picture saves nothing
@@ -544,7 +544,7 @@ def test_broken_data_file_still_opens(tmp_path):
 
 
 def test_starting_it_again_does_not_open_a_second_one(tmp_path):
-    env = dict(os.environ, DAY_WIDGET_DATA=str(tmp_path / "d.json"), QT_QPA_PLATFORM="offscreen",
+    env = dict(os.environ, PARASANG_DATA=str(tmp_path / "d.json"), QT_QPA_PLATFORM="offscreen",
                USER=f"day-test-{os.getpid()}", USERNAME=f"day-test-{os.getpid()}")
     first = subprocess.Popen([sys.executable, "-m", "parasang.qt.app"], cwd=SRC, env=env,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -614,14 +614,14 @@ import sys
 sys.path.insert(0, {os.path.join(ROOT, 'src')!r})
 from PySide6.QtCore import QTimer
 from parasang.qt import app, window
-show = window.DayWindow.show
+show = window.Window.show
 def show_then_close(self):
     show(self)
     QTimer.singleShot(500, self.close)
-window.DayWindow.show = show_then_close
+window.Window.show = show_then_close
 sys.exit(app.main([]))
 """, encoding="utf-8")
-    env = dict(os.environ, DAY_WIDGET_DATA=str(tmp_path / "d.json"), QT_QPA_PLATFORM="offscreen",
+    env = dict(os.environ, PARASANG_DATA=str(tmp_path / "d.json"), QT_QPA_PLATFORM="offscreen",
                USER=f"day-close-{os.getpid()}", USERNAME=f"day-close-{os.getpid()}")
     try:
         done = subprocess.run([sys.executable, str(driver)], env=env, timeout=20,
@@ -638,20 +638,20 @@ def test_asked_to_close_it_saves_the_running_time_and_goes(tmp_path, how):
     # SIGTERM comes from the installer or a logout (src/parasang/system/onlyone.py), the word from Windows' installer.
     data = tmp_path / "data.json"
     user = f"day-term-{os.getpid()}"
-    env = dict(os.environ, DAY_WIDGET_DATA=str(data), QT_QPA_PLATFORM="offscreen",
+    env = dict(os.environ, PARASANG_DATA=str(data), QT_QPA_PLATFORM="offscreen",
                USER=user, USERNAME=user)
     env.pop("WAYLAND_DISPLAY", None)
-    driver = tmp_path / "day_widget.py"
+    driver = tmp_path / "src/parasang/__main__.py"
     driver.write_text(f"""
 import sys
 sys.path.insert(0, {os.path.join(ROOT, 'src')!r})
 from parasang.qt import app, window
-show = window.DayWindow.show
+show = window.Window.show
 def show_and_track(self):
     show(self)
     self.log.start("reading")
     print("up", flush=True)
-window.DayWindow.show = show_and_track
+window.Window.show = show_and_track
 sys.exit(app.main([]))
 """, encoding="utf-8")
     p = subprocess.Popen([sys.executable, str(driver)], env=env, stdout=subprocess.PIPE, text=True)
@@ -662,7 +662,7 @@ sys.exit(app.main([]))
         if how == "SIGTERM":
             p.terminate()
         else:
-            tell(f"day-widget-{user}", b"close")
+            tell(f"parasang-{user}", b"close")
         assert p.wait(5) == 0
     finally:
         p.kill()

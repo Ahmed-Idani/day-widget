@@ -31,7 +31,7 @@ TYPE = "text/html; charset=utf-8"
 
 KIND = {"question": "Question", "idea": "Idea", "bug": "Bug"}
 STATE = {"open": "Open", "answered": "Answered", "done": "Done"}
-GUIDE = "https://github.com/Ahmed-Idani/day-widget/blob/main/docs/guide.md"
+GUIDE = "https://github.com/Ahmed-Idani/parasang/blob/main/docs/guide.md"
 
 
 class Html(str):
@@ -319,7 +319,7 @@ def page_number(text):
 ANSWERS = put("""<section class="answers" aria-labelledby="answers"><h2 id="answers">Quick answers</h2>
 <details><summary>How do I get {app}?</summary><p>{app} is a small widget for your desktop: today's tasks, a timer, and your
 week. It is free and open source. It runs on Linux (Ubuntu 22.04 and 24.04, and other GNOME desktops). The
-<a href="https://ahmed-idani.github.io/day-widget/">install page</a> has the one command you need. Windows and macOS are on
+<a href="https://ahmed-idani.github.io/parasang/">install page</a> has the one command you need. Windows and macOS are on
 the way.</p></details>
 <details><summary>I can't see it</summary><p>It is behind your windows on purpose. Press Super+D, or open {app} from your
 apps to bring it forward.</p></details>
@@ -331,7 +331,7 @@ page and click START. Forgot to stop? Click the entry and correct its times.</p>
 here. You sign in with Google. {app} gets neither your email nor your name.</p></details>
 <details><summary>What do my groups see?</summary><p>Your nickname and how many minutes you worked. Never your
 tasks.</p></details>
-<details><summary>Where are my tasks?</summary><p>On your computer, in ~/.local/share/day-widget/data.json. They leave it only
+<details><summary>Where are my tasks?</summary><p>On your computer, in ~/.local/share/parasang/data.json. They leave it only
 if you turn on sync. Then a copy is on the server of {app}, and whoever runs it can read that copy.</p></details>
 <details><summary>How do I delete my account?</summary><p>In {app}: open the settings and choose "delete account". Here: open
 "Account". Both delete everything at once. The nightly backups forget it within 14 days.</p></details>

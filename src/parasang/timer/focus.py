@@ -20,10 +20,10 @@ How the time is kept
     computer, like the running timer. If it gets lost, no minute is lost with it.
 
 Nobody there
-    Day knows only for how long nobody touched mouse or keyboard, never what was typed.
+    Parasang knows only for how long nobody touched mouse or keyboard, never what was typed.
     - Idle for AWAY_AFTER: the timer goes on, since reading a book looks the same. Then the
       question: "You were away 40 min. Keep it or remove it?" No answer keeps it.
-    - The computer slept, or Day was closed or died, for more than MAX_GAP: the entry ends at the
+    - The computer slept, or Parasang was closed or died, for more than MAX_GAP: the entry ends at the
       last sign of life and the session waits (state "away"). The same question; no answer leaves
       it out. Shorter gaps count, as they always did.
     - After AWAY_MOST the session is over, a paused one too. Nobody wants last night's timer.
@@ -71,7 +71,7 @@ class _Session:
     since: dt.datetime             # when this state began
     rest: int = 0                  # seconds of the break
     away: list = field(default_factory=list)
-    more: dict = field(default_factory=dict)        # fields of a newer Day
+    more: dict = field(default_factory=dict)        # fields of a newer Parasang
 
 
 @dataclass(frozen=True)
@@ -241,7 +241,7 @@ class Focus:
             log.beat()
         run = log.running
         if run and not (s and s.state == RUN and run["id"] in s.ids):
-            # Started by a Day that knows no sessions, or on another page: it counts up.
+            # Started by a Parasang that knows no sessions, or on another page: it counts up.
             s = self._s = _Session(RUN, run["title"], 0, [run["id"]], run["start"])
             self._seen = log.running_secs()
         elif run and run["title"] != s.title:

@@ -1,0 +1,4 @@
+# Settings for the tools only: people install Parasang with install.sh or install.ps1, not with pip.
+[tool.pytest.ini_options]
+testpaths = ["tests", "server/tests"]
+pythonpath = ["src", "tests", "."]

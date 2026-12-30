@@ -124,7 +124,7 @@ def keep_on_desktop(win):
     """Windows: make the desktop the window's owner, so "show desktop" might leave it visible.
 
     An EXPERIMENT for testing on a real Windows machine, switched on with
-    DAY_WIDGET_DESKTOP=owner. Kept only if it turns out to work.
+    PARASANG_DESKTOP=owner. Kept only if it turns out to work.
     """
     import ctypes
     from ctypes import wintypes
@@ -140,7 +140,7 @@ def keep_on_desktop(win):
     return bool(desktop)
 
 
-class DayWindow(QWidget):
+class Window(QWidget):
     """preview: rendering a picture (--snapshot), not running for real. log, updater: for tests."""
     changed = Signal()                  # the timer, a setting, or whether it is on the desktop
 
@@ -655,7 +655,7 @@ class DayWindow(QWidget):
         self._run_frames()
         if self.preview:
             return
-        if sys.platform == "win32" and os.environ.get("DAY_WIDGET_DESKTOP") == "owner" \
+        if sys.platform == "win32" and os.environ.get("PARASANG_DESKTOP") == "owner" \
                 and not self._owned:
             self._owned = keep_on_desktop(self)
         if self._sink:

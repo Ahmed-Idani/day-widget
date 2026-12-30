@@ -1,18 +1,15 @@
 """Night Rain: what only this theme has. The rest is in test_stage.py."""
-import os
-import sys
 from dataclasses import replace
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
-from parasang.art import pixel  # noqa: E402
-from parasang.scenes import city, digits, nightrain  # noqa: E402
-from parasang.scenes.cells import Sheet, box, cut, join  # noqa: E402
-from parasang.scenes.hours import STEPS, step_of  # noqa: E402
-from parasang.scenes.nightrain import NightRainScene, colours  # noqa: E402
-from parasang.scenes.stage import GOAL_S, RARE_S  # noqa: E402
-from test_stage import NOW, SIZES, card, drawing, layout  # noqa: E402
+from parasang.art import pixel
+from parasang.scenes import city, digits, nightrain
+from parasang.scenes.cells import Sheet, box, cut, join
+from parasang.scenes.hours import STEPS, step_of
+from parasang.scenes.nightrain import NightRainScene, colours
+from parasang.scenes.stage import GOAL_S, RARE_S
+from test_stage import NOW, SIZES, card, drawing, layout
 
 INSIDE = ("running", "break", "rest")
 

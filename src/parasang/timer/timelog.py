@@ -4,7 +4,7 @@ An entry stands on its own: it has a name and a time, and may belong to a task.
 Tasks are what you plan, entries are what you did, so an entry outlives its task.
 
 One entry runs at a time. It is started and paused by hand; it ends by itself
-only when it has to (its task is done or gone, the computer slept, Day died).
+only when it has to (its task is done or gone, the computer slept, Parasang died).
 
 Everything is in time.json, next to data.json:
 
@@ -28,9 +28,9 @@ title: the entry's own name. It follows the task's name while there is one.
 secs:  time worked. start + secs is when the entry ended.
 beat:  the last sign of life of a running entry. The UI calls beat() every
        BEAT_EVERY seconds. If a beat is more than MAX_GAP late, the computer
-       slept or Day was not running, and the entry ends at the last beat.
+       slept or Parasang was not running, and the entry ends at the last beat.
        That needs no suspend or lock hooks, so it works the same on every OS.
-estimates: minutes planned per task. Day no longer asks for them; what is in the
+estimates: minutes planned per task. Parasang no longer asks for them; what is in the
        file stays there, and is synced.
 gone:  deleted entries, and estimates (~), that the other computers don't know
        about yet. Only there once sync was turned on (see src/parasang/online/sync.py).
@@ -221,7 +221,7 @@ class TimeLog:
             self._more[eid] = more
 
     def _resume(self):
-        """Day started with a timer running: a quick restart goes on, anything else ends it."""
+        """Parasang started with a timer running: a quick restart goes on, anything else ends it."""
         gap = (self.now() - self.running["beat"]).total_seconds()
         if abs(gap) <= MAX_GAP:                 # below 0: the clock was put right by a little
             self.running["secs"] += max(0, int(gap))

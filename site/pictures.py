@@ -33,7 +33,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         for name, theme in THEMES.items():
             view, hour, before, _ = make.PICTURES["running"]
-            make.PICTURES["theme"] = (view, hour, before, {"DAY_WIDGET_THEME": theme})
+            make.PICTURES["theme"] = (view, hour, before, {"PARASANG_THEME": theme})
             make.make("theme", tmp)
             top = 40 if name == "wonders" else 26       # below the name of what is running
             save(art(os.path.join(tmp, "theme.png")).crop((0, top, 180, top + 128)), f"theme-{name}.png")

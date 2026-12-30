@@ -1,4 +1,4 @@
-"""Two Days must never use one data file at a time (src/parasang/system/onlyone.py). No display."""
+"""Two Parasangs must never use one data file at a time (src/parasang/system/onlyone.py). No display."""
 import os
 import subprocess
 import sys
@@ -7,7 +7,6 @@ import time
 import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, os.path.join(ROOT, "src"))
 from parasang.system import onlyone  # noqa: E402
 
 pytest.importorskip("fcntl")
@@ -28,6 +27,7 @@ def holder(tmp_path):
 
     def start(name):
         script = tmp_path / name
+        script.parent.mkdir(parents=True, exist_ok=True)
         script.write_text(HOLDER.format(root=os.path.join(ROOT, "src"), data=str(tmp_path / "data.json")))
         p = subprocess.Popen([sys.executable, str(script)], stdout=subprocess.PIPE, text=True)
         started.append(p)
@@ -48,20 +48,20 @@ def let_go():
 
 
 def test_the_last_one_opened_wins(tmp_path, holder):
-    first = holder("day_widget.py")
+    first = holder("src/parasang/__main__.py")
     assert onlyone.take(str(tmp_path / "data.json"))
     assert first.wait(5) == -15                 # it was asked to close, and is gone
     assert (tmp_path / "data.json.lock").read_text() == str(os.getpid())
 
 
-def test_a_program_that_is_not_day_is_never_closed(tmp_path, holder):
+def test_a_program_that_is_not_ours_is_never_closed(tmp_path, holder):
     other = holder("editor.py")
     assert not onlyone.take(str(tmp_path / "data.json"), wait=0.3)
     assert other.poll() is None
 
 
 def test_a_crash_leaves_no_lock_behind(tmp_path, holder):
-    p = holder("day_widget.py")
+    p = holder("src/parasang/__main__.py")
     p.kill()
     p.wait()
     began = time.monotonic()
@@ -70,7 +70,7 @@ def test_a_crash_leaves_no_lock_behind(tmp_path, holder):
 
 
 def test_other_data_files_are_left_alone(tmp_path, holder):
-    p = holder("day_widget.py")
+    p = holder("src/parasang/__main__.py")
     assert onlyone.take(str(tmp_path / "other.json"))
     assert p.poll() is None
 

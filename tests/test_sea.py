@@ -1,15 +1,12 @@
 """The sea scene: what only this theme has. The rest is in test_stage.py."""
-import os
-import sys
 from dataclasses import replace
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
-from parasang.scenes.hours import STEPS, step_of  # noqa: E402
-from parasang.scenes.sea import SeaScene, colours  # noqa: E402
-from parasang.scenes.stage import GOAL_S  # noqa: E402
-from test_stage import NOW, card, drawing, layout, time_contrast  # noqa: E402
+from parasang.scenes.hours import STEPS, step_of
+from parasang.scenes.sea import SeaScene, colours
+from parasang.scenes.stage import GOAL_S
+from test_stage import NOW, card, drawing, layout, time_contrast
 
 DAY = replace(NOW, hour=12)
 

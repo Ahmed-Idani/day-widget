@@ -24,7 +24,7 @@ def path_beside(data_path):
 
 
 class Syncing(QObject):
-    """win: the DayWindow (store, log, account, net, page)."""
+    """win: the Window (store, log, account, net, page)."""
 
     def __init__(self, win):
         super().__init__(win)
@@ -106,7 +106,7 @@ class Syncing(QObject):
             self.go()
 
     def close(self):
-        """Day closes: remember when the last changes were made."""
+        """Parasang closes: remember when the last changes were made."""
         self.soon.stop()
         self.regular.stop()
         if self.sync.on and not self.win.preview:

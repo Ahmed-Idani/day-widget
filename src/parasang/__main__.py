@@ -1,25 +1,24 @@
 #!/usr/bin/env python3
-"""Parasang: a focus timer on the desktop. It was called Day before.
+"""Starts Parasang: `python -m parasang`, or this file by its path, as the launcher does.
 
 Entry point only: it finds the libraries that were installed for this version
-and starts src/parasang/qt/app.py. It keeps the old name: launchers and login
-entries of every version since 0.2.0 run this file, and the updater reads the
-version from it.
+and starts src/parasang/qt/app.py.
 """
 import os
 import subprocess
 import sys
 import threading
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
+if not __package__:                 # started by its path: Python looks beside this file, not above it
+    sys.path[0] = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-__version__ = "1.0.0"
+from parasang import __version__  # noqa: E402
 
-USAGE = """usage: day_widget.py [--version]
-       day_widget.py --snapshot OUT.png [PAGE]      a picture of the program, without a window
+USAGE = """usage: parasang [--version]
+       parasang --snapshot OUT.png [PAGE]      a picture of the program, without a window
 
-Env: DAY_WIDGET_DATA=path/to/data.json  another file for the data
-     DAY_WIDGET_THEME, DAY_WIDGET_SIZE=s|m|l, DAY_WIDGET_TODAY=YYYY-MM-DD: snapshots only"""
+Env: PARASANG_DATA=path/to/data.json  another file for the data
+     PARASANG_THEME, PARASANG_SIZE=s|m|l, PARASANG_NOW=2026-12-30T18:30: snapshots only"""
 
 ON_TRIAL = 60                       # seconds a new version has to run until it stays
 ANSWERED = 75                       # start.sh: it ended, but not because it is broken
@@ -49,11 +48,9 @@ def main(args):
     if args[:1] == ["--version"]:
         print(__version__)
         return 0
-    if args[:1] == ["--install"]:   # run by install.sh and by an older version
+    if args[:1] == ["--install"]:   # run by the installers and by an older version that updates
         from parasang.system import install
         return install.main(args[1:])
-    if args[:1] == ["--new"]:       # opened the preview in 0.4
-        args = args[1:]
     from parasang.system import updates
     sys.path.insert(1, updates.library_folder(updates.HERE))        # a clone uses its own .venv
     try:

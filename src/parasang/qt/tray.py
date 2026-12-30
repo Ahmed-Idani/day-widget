@@ -1,4 +1,4 @@
-"""Day's icon in the bar: the top bar on Linux, the taskbar's corner on Windows.
+"""Parasang's icon in the bar: the top bar on Linux, the taskbar's corner on Windows.
 
 What it shows and what is in the menu comes from src/parasang/system/tray.py. It is up to date
 when the timer or the window changes, when the menu opens, and with the
@@ -7,7 +7,7 @@ window's beat once a minute while something runs; it has no timer of its own.
 On Linux the icon goes over D-Bus: a program of the desktop (a GNOME extension,
 KDE's panel) calls itself WATCHER and shows it. Under XWayland Qt looks for that
 program only when the icon is made, and else makes one of the kind of 1999. So
-Day waits for it, which matters at login. After that Qt follows a restart.
+Parasang waits for it, which matters at login. After that Qt follows a restart.
 """
 import sys
 import time
@@ -92,7 +92,7 @@ class SettingChanged(QAbstractNativeEventFilter):
 
 
 class Tray(QObject):
-    """win: the DayWindow. It says with win.changed when to look again."""
+    """win: the Window. It says with win.changed when to look again."""
 
     def __init__(self, win, system=None):
         super().__init__(win)

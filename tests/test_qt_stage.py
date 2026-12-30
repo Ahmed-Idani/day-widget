@@ -1,7 +1,6 @@
 """The scenes of the timer page in Qt: the same pixels as cairo, and repainting only what changed leaves
 the same picture as painting everything. Skipped without PySide6 (or pycairo)."""
 import os
-import sys
 from dataclasses import replace
 
 import pytest
@@ -12,7 +11,6 @@ pytest.importorskip("PySide6.QtWidgets")
 from PySide6.QtGui import QImage, QPainter, QRegion  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 from parasang.qt.painter import Picture  # noqa: E402
 from parasang.scenes.stage import STATES, Moment  # noqa: E402
 from scene_pictures import THEMES, Bitmap, Host  # noqa: E402

@@ -1,4 +1,5 @@
-"""Putting a release in place: `python3 day_widget.py --install`, run from the release itself.
+"""Putting a release in place: `python3 src/parasang/__main__.py --install`,
+run from the release itself.
 
 install.sh runs it after downloading a release, and so does the running program
 when somebody clicks update (updates.Updater). Standard library only.
@@ -9,7 +10,7 @@ is killed or the disk gets full. Everything is made ready beside the version in 
 1. look: Python, the C library, the free space
 2. get the libraries (PySide6, from PyPI, checksums from requirements.txt)
 3. copy the release to app.new/ and try it on a copy of the data
-4. copy the data to backup/before-VERSION/
+4. copy the data to backup/before-VERSION/; the first time, bring the history of Day (former.py)
 5. change over: close the running one, app/ becomes app.previous/, app.new/ becomes app/
 6. start it. start.sh goes back to app.previous/ if it does not start; settle()
    ends the trial after a minute and removes the version before.
@@ -34,6 +35,7 @@ import time
 import urllib.request
 import zipfile
 
+from parasang.system import former
 from parasang.system import updates
 from parasang.system import windows
 from parasang.system.platform import data_path
@@ -47,7 +49,7 @@ WINDOWS = sys.platform == "win32"
 PYPI = "https://pypi.org/pypi"
 GLIBC = {"x86_64": (2, 34), "aarch64": (2, 39)}     # what the pinned PySide6 is built for
 SPACE = 450                         # MB: PySide6 takes 250, its download 85
-APP_ID = "io.github.ahmed_idani.DayWidget"          # Parasang was called Day: the ids stay
+APP_ID = "io.github.ahmed_idani.Parasang"
 LOGIN_KEYS = ("Name", "GenericName", "Comment", "Icon", "Keywords")
 UNCHANGED = "Nothing was changed."
 
@@ -209,8 +211,9 @@ def copy_release(source, new):
 def data_files():
     """The data, without account.json: a key to sign in is not worth a second copy."""
     folder = os.path.dirname(data_path())
-    return [f for f in sorted({data_path(), *glob.glob(os.path.join(glob.escape(folder), "*.json"))})
-            if os.path.isfile(f) and os.path.basename(f) != "account.json"]
+    ours = sorted({data_path(), *glob.glob(os.path.join(glob.escape(folder), "*.json"))})
+    return [f for f in former.history() or ours             # Day's, until they were brought along
+            if f.endswith(".json") and os.path.isfile(f) and os.path.basename(f) != "account.json"]
 
 
 def try_it(app, libraries):
@@ -222,8 +225,8 @@ def try_it(app, libraries):
     with tempfile.TemporaryDirectory(prefix="parasang-") as tmp:
         for path in data_files():
             shutil.copy(path, tmp)
-        env = {k: v for k, v in os.environ.items() if not k.startswith("DAY_WIDGET_")}
-        env["DAY_WIDGET_DATA"] = os.path.join(tmp, os.path.basename(data_path()))
+        env = {k: v for k, v in os.environ.items() if not k.startswith("PARASANG_")}
+        env["PARASANG_DATA"] = os.path.join(tmp, os.path.basename(data_path()))
         picture = os.path.join(tmp, "picture.png")
         tries = [[sys.executable, updates.main_file(app), "--snapshot", picture]]
         if has_screen():
@@ -269,10 +272,9 @@ def places():
     home = os.path.expanduser("~")
     data = os.environ.get("XDG_DATA_HOME") or os.path.join(home, ".local", "share")
     config = os.environ.get("XDG_CONFIG_HOME") or os.path.join(home, ".config")
-    return {"start": os.path.join(home, ".local", "bin", "day-widget"),
+    return {"start": os.path.join(home, ".local", "bin", "parasang"),
             "icon": os.path.join(data, "icons", "hicolor", "scalable", "apps", f"{APP_ID}.svg"),
             "menu": os.path.join(data, "applications", f"{APP_ID}.desktop"),
-            "menu of the preview": os.path.join(data, "applications", f"{APP_ID}.New.desktop"),
             "login": os.path.join(config, "autostart", f"{APP_ID}.desktop")}
 
 
@@ -299,12 +301,12 @@ def desktop_entry(start):
 Type=Application
 Name=Parasang
 GenericName=Focus timer
-Comment=A focus timer in pixel art. It was called Day before.
+Comment=A focus timer in pixel art
 Exec={start}
 Icon={APP_ID}
 Terminal=false
 Categories=Utility;
-Keywords=day;focus;timer;pomodoro;widget;
+Keywords=focus;timer;pomodoro;widget;
 StartupNotify=false
 """
 
@@ -327,8 +329,7 @@ def write_places(root, source, first_time):
         script = f.read()
     write(where["start"], script.replace("@ROOT@", shlex.quote(root))
           .replace("@PYTHON@", shlex.quote(sys.executable))
-          .replace("@MAIN@", shlex.quote(updates.MAIN))
-          .replace("@OLD_MAIN@", shlex.quote(updates.OLD_MAIN)), 0o755)
+          .replace("@MAIN@", shlex.quote(updates.MAIN)), 0o755)
     with open(os.path.join(source, *ICON.split("/")), encoding="utf-8") as f:
         write(where["icon"], f.read())
     entry = desktop_entry(where["start"])
@@ -340,8 +341,6 @@ def write_places(root, source, first_time):
         old = None
     if old is not None or first_time:       # not there after an update: the user removed it
         write(where["login"], login_entry(old, entry))
-    if os.path.lexists(where["menu of the preview"]):
-        os.remove(where["menu of the preview"])
     for command in (["update-desktop-database", "-q", os.path.dirname(where["menu"])],
                     ["gtk-update-icon-cache", "-q", "-t", where["icon"].rsplit("/scalable/", 1)[0]]):
         if shutil.which(command[0]):
@@ -360,8 +359,9 @@ def write_windows_places(root, source, first_time):
 
 
 def running(root):
-    """Process ids of the installed Parasang, or Day, whichever version."""
-    mains = {os.fsencode(os.path.join(root, "app", name)) for name in (updates.MAIN, updates.OLD_MAIN)}
+    """Process ids of the installed Parasang, and of Day."""
+    mains = {os.fsencode(os.path.join(root, "app", updates.MAIN)),
+             os.fsencode(os.path.join(former.program(), "app", "day_widget.py"))}
     found = []
     for pid in filter(str.isdigit, os.listdir("/proc")):
         try:
@@ -397,11 +397,8 @@ def close_running(root):
 
 
 def complete(app):
-    """Whether a version can be started. The installers up to 0.4.1 deleted app/ first and
-    copied MANIFEST.txt last, so a copy that was cut short has none (0.2.0 never had one)."""
-    version = updates.parse_version(updates.version_in(app))
-    return version is not None and (version < (0, 3, 0)
-                                    or os.path.isfile(os.path.join(app, updates.MANIFEST)))
+    """Whether there is a version that can be started."""
+    return updates.main_file(app) is not None and updates.version_in(app) is not None
 
 
 def change_over(root):
@@ -453,7 +450,7 @@ def clean(root, previous=False):
     names = ["app.new", "app.new.old", "app.old", "app.previous.old", "app.failed.old"]
     keep = [libraries_of(root, a) for a in (app, app + ".previous") if os.path.isdir(a)]
     if previous:
-        names += ["app.previous", "update", "venv"]     # venv: the preview in 0.4
+        names += ["app.previous", "update"]
         keep = [libraries_of(root, app)]
     for name in names:
         remove(os.path.join(root, name))
@@ -477,7 +474,6 @@ def install(source, say, progress, from_app=False, launch=True):
         if os.path.realpath(data_path()).startswith(os.path.realpath(app) + os.sep):
             raise Stop(f"Your data is inside the app's folder ({app}). Move it first. {UNCHANGED}")
         with updates.only_one(root):
-            old = updates.version_in(app)
             first_time = not (os.path.lexists(app) or os.path.lexists(app + ".previous"))
             clean(root)
             look(root, source)
@@ -497,8 +493,9 @@ def install(source, say, progress, from_app=False, launch=True):
                 os.dup2(1, 2)
                 time.sleep(1)                                   # the caller returns from install()
             try:
-                write_places(root, source, first_time)
                 close_running(root)
+                from_day = first_time and former.bring()        # it is closed: nothing changes any more
+                write_places(root, source, first_time)
                 change_over(root)
             except OSError:
                 if launch and complete(app):
@@ -514,8 +511,10 @@ def install(source, say, progress, from_app=False, launch=True):
     except Stop:
         shutil.rmtree(new, ignore_errors=True)
         raise
-    if (updates.parse_version(old) or (1,)) < (1,):
-        say("Day is called Parasang now. Your history is still here.")
+    if not WINDOWS:
+        former.remove()
+    if from_day:
+        say(f"Day is called Parasang now. Your history came along; Day's own files are still in {former.folder()}")
     if not launch:
         return
     start()

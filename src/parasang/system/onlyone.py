@@ -1,14 +1,11 @@
-"""One Day at a time on a data file, whichever interface it has. Standard library only.
+"""One Parasang at a time on a data file. Standard library only.
 
-The GTK and the Qt interface each know their own running copy (D-Bus name,
-local socket) but not each other's. Both keep tasks in memory and write the
-whole file, so two of them on one data.json would undo each other's changes.
-
-So whoever shows the widget holds a lock on data.json.lock. The kernel frees it
-when that program ends, even in a crash. Starting the other interface asks the
-one that runs to close (SIGTERM) and waits for the lock: the last one opened
-wins, and there is never a moment with two. Every change is saved when it is
-made, so closing loses nothing.
+It keeps the data in memory and writes the whole file, so two of them on one
+data.json would undo each other's changes. So whoever shows the window holds a
+lock on data.json.lock. The kernel frees it when that program ends, even in a
+crash. A second one asks the first to close (SIGTERM) and waits for the lock:
+the last one opened wins. Every change is saved when it is made, so closing
+loses nothing.
 """
 import os
 import signal
@@ -23,12 +20,12 @@ except ImportError:                 # Windows: windows.lock() does it
     fcntl = None
 
 BUSY = f"Another {NAME} is using your data and did not close. Close it and start again."
-PROGRAMS = (b"day_widget.py", b"parasang.qt.app", b"parasang/qt/app.py", b"day.qt.app", b"day/qt/app.py")
+PROGRAMS = (b"parasang/__main__.py", b"-m\0parasang")
 _held = {}                          # path of a lock -> its open file, until this program ends
 
 
 def ask_to_close(pid):
-    """Ask the Day with this process id to close. False if it is not a Day."""
+    """Ask the Parasang with this process id to close. False if it is not one."""
     if fcntl is None:
         return windows.ask_to_close()
     try:
@@ -51,9 +48,9 @@ def _owner(fd):
 
 
 def take(data_path, wait=8.0):
-    """Become the one Day that uses this data file. False if another one stays.
+    """Become the one Parasang that uses this data file. False if another one stays.
 
-    A place where locks don't work (some network folders) does not stop Day.
+    A place where locks don't work (some network folders) does not stop it.
     """
     path = os.path.abspath(data_path) + ".lock"
     if path in _held:

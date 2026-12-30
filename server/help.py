@@ -28,7 +28,7 @@ SAID = {
     "reported": f"Thank you. The maker of {NAME} will look at it.", "out": "You are signed out.",
     "gone": "Your account and everything in it are deleted.",
     "failed": "Signing in did not work. Please try again."}
-GET = ("https://ahmed-idani.github.io/day-widget/", f"Get {NAME}")
+GET = ("https://ahmed-idani.github.io/parasang/", f"Get {NAME}")
 
 
 def inside(target):

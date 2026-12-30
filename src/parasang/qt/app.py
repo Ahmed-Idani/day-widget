@@ -8,7 +8,6 @@ import os
 import signal
 import socket
 import sys
-import time
 
 from PySide6.QtCore import QPoint, QSocketNotifier, QTimer
 from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter, QRegion
@@ -20,22 +19,22 @@ from parasang import NAME
 from parasang.system import onlyone
 from parasang.system.platform import data_path
 from parasang.qt.tray import Tray
-from parasang.qt.window import PAGES, DayWindow
+from parasang.qt.window import PAGES, Window
 from parasang.scenes import THEMES
 from parasang.timer.timelog import TimeLog, path_beside
 
 VIEWS = ("timer", "mini", *(name for name in PAGES if name != "timer"))
 USAGE = f"""usage: python -m parasang.qt.app [--snapshot OUT.png [{'|'.join(VIEWS)}]]
 
-Env: DAY_WIDGET_DATA=path/to/data.json
+Env: PARASANG_DATA=path/to/data.json
 for pictures only, over the saved settings:
-     DAY_WIDGET_THEME={'|'.join(THEMES)}  DAY_WIDGET_SIZE=s|m|l
-     DAY_WIDGET_EVENT=goal|rare|choose  DAY_WIDGET_NOW=2026-12-30T18:30"""
+     PARASANG_THEME={'|'.join(THEMES)}  PARASANG_SIZE=s|m|l
+     PARASANG_EVENT=goal|rare|choose  PARASANG_NOW=2026-12-30T18:30"""
 
 
 def _server_name():
     user = os.environ.get("USERNAME") or os.environ.get("USER") or "user"
-    return f"day-widget-{user}"
+    return f"parasang-{user}"
 
 
 def photo(win):
@@ -58,27 +57,26 @@ def snapshot(path, view="timer"):
 
     Nothing is saved. Returns 0, or 2 for a view there is not.
     """
-    view = {"today": "timer"}.get(view, view)           # its name in older versions
     if view not in VIEWS:
         print(f"there is {', '.join(VIEWS)}, not {view!r}", file=sys.stderr)
         return 2
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     now = clock = None
-    if os.environ.get("DAY_WIDGET_NOW"):
-        at = dt.datetime.fromisoformat(os.environ["DAY_WIDGET_NOW"]).astimezone()
+    if os.environ.get("PARASANG_NOW"):
+        at = dt.datetime.fromisoformat(os.environ["PARASANG_NOW"]).astimezone()
         now, clock = (lambda: at), at.date
     app = QApplication.instance() or QApplication(sys.argv[:1])
     store = Store(data_path(), clock=clock)
     log = TimeLog(path_beside(store.path), **({"now": now} if now else {}))
     store.save = log.save = lambda *_a, **_k: None
-    for key, env in (("theme", "DAY_WIDGET_THEME"), ("size", "DAY_WIDGET_SIZE")):
+    for key, env in (("theme", "PARASANG_THEME"), ("size", "PARASANG_SIZE")):
         if os.environ.get(env):
             store.settings[key] = os.environ[env]
     store.settings["mini"] = view == "mini"
-    win = DayWindow(store, preview=True, log=log)
+    win = Window(store, preview=True, log=log)
     win.show()
     win.go("timer" if view == "mini" else view)
-    event = os.environ.get("DAY_WIDGET_EVENT")
+    event = os.environ.get("PARASANG_EVENT")
     if event == "choose":
         win.do("choose")
         win.refresh()
@@ -94,27 +92,8 @@ def snapshot(path, view="timer"):
     return 0
 
 
-def older_day_closed():
-    """Close a GTK Day from before src/parasang/system/onlyone.py (0.3.0): it holds no lock, only a D-Bus name.
-
-    False if it is still there after a while.
-    """
-    if not sys.platform.startswith("linux") or os.environ.get("DAY_WIDGET_DATA"):
-        return True                 # another data file: no business of ours
-    from PySide6.QtDBus import QDBusConnection
-    bus = QDBusConnection.sessionBus().interface()
-    name, asked = "io.github.ahmed_idani.DayWidget", False
-    for _ in range(60):
-        if bus is None or not bus.isServiceRegistered(name).value():
-            return True
-        if not asked:
-            asked = onlyone.ask_to_close(bus.servicePid(name).value())
-        time.sleep(0.05)
-    return False
-
-
 def close_on_sigterm(win):
-    """Asked to close by the other interface, the installer or a logout: save, then go.
+    """Asked to close by another copy, the installer or a logout: save, then go.
 
     Python handles a signal only when Python code runs, which may take a minute
     in an idle Qt program, so the signal also wakes Qt up through a socket.
@@ -184,7 +163,7 @@ def main(args):
     app = QApplication(sys.argv[:1])
     app.setApplicationName(NAME)
 
-    # One Day at a time: starting it again brings the running one forward.
+    # One at a time: starting it again brings the running one forward.
     name = _server_name()
     probe = QLocalSocket()
     probe.connectToServer(name)
@@ -198,10 +177,10 @@ def main(args):
     server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
     server.listen(name)
 
-    if not onlyone.take(data_path()) or not older_day_closed():
+    if not onlyone.take(data_path()):
         print(onlyone.BUSY, file=sys.stderr)
         return 1
-    win = DayWindow(Store(data_path()))
+    win = Window(Store(data_path()))
     win.on_sigterm = close_on_sigterm(win)
 
     answer_knocks(server, win)

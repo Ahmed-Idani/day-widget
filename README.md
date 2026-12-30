@@ -13,13 +13,13 @@ If you miss a day, the caravan rests by the fire and waits for you.
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/parasang/main/install.sh | bash
 ```
 
 That was Linux: Ubuntu 22.04, Debian 12, or anything newer. On Windows 10 or 11, open PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/Ahmed-Idani/parasang/main/install.ps1 | iex
 ```
 
 Either way it downloads about 90 MB into a folder of yours and checks every file. Windows needs no administrator. Linux asks for your password only if your system lacks a library.
@@ -50,7 +50,7 @@ Nothing here is a picture file. The code draws every pixel, so [a new theme](CON
 
 ## Your data is yours
 
-It lies on your computer, as JSON you can read: in `~/.local/share/day-widget`, or `%APPDATA%\day-widget` on Windows. There are no ads and no tracking, and you don't need an account.
+It lies on your computer, as JSON you can read: in `~/.local/share/parasang`, or `%APPDATA%\parasang` on Windows. There are no ads and no tracking, and you don't need an account.
 
 Parasang goes online for three things, and you can say no to each:
 
@@ -67,11 +67,11 @@ Parasang used to be Day, a to-do list with a timer. The timer was the better hal
 ## Work on it
 
 ```bash
-git clone https://github.com/Ahmed-Idani/day-widget.git && cd day-widget
+git clone https://github.com/Ahmed-Idani/parasang.git && cd parasang
 python3 dev.py setup
 python3 dev.py run
 ```
 
 That starts it on made-up data, next to the one you use. [CONTRIBUTING.md](CONTRIBUTING.md) shows you around, [ROADMAP.md](ROADMAP.md) says where we are going, and [CONTRIBUTORS.txt](CONTRIBUTORS.txt) is waiting for your name.
 
-[MIT license](LICENSE). Stuck, or have an idea? [Open an issue](https://github.com/Ahmed-Idani/day-widget/issues/new/choose).
+[MIT license](LICENSE). Stuck, or have an idea? [Open an issue](https://github.com/Ahmed-Idani/parasang/issues/new/choose).

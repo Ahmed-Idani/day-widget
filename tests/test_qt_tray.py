@@ -19,11 +19,10 @@ from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, os.path.join(ROOT, "src"))
 from parasang.system import platform  # noqa: E402
 from parasang.system import tray as rules  # noqa: E402
 from parasang.qt import tray  # noqa: E402
-from parasang.qt.window import DayWindow  # noqa: E402
+from parasang.qt.window import Window  # noqa: E402
 from parasang.timer.store import Store  # noqa: E402
 
 Reason = QSystemTrayIcon.ActivationReason
@@ -85,7 +84,7 @@ def make(tmp_path, monkeypatch):
         (tmp_path / "time.json").write_text(json.dumps({"entries": [
             {"id": name, "title": name, "start": (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=9 - i)).isoformat(), "secs": 600}
             for i, name in enumerate(entries, 1)]}))
-        win = DayWindow(Store(str(tmp_path / "data.json")))
+        win = Window(Store(str(tmp_path / "data.json")))
         win.show()
         windows.append(win)
         return win, tray.Tray(win, system=system)
@@ -292,7 +291,7 @@ sys.path.insert(0, {os.path.join(ROOT, 'src')!r})
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QMenu
 from parasang.qt import app, window
-show = window.DayWindow.show
+show = window.Window.show
 def go(self):
     show(self)
     self.test_menu = QMenu()
@@ -301,12 +300,12 @@ def go(self):
     QTimer.singleShot(400, lambda: self.test_menu.popup(self.pos()))
     QTimer.singleShot(600, self.test_menu.close)
     QTimer.singleShot(1500, lambda: (print("alive", flush=True), self.close(), sys.exit(0)))
-window.DayWindow.show = go
+window.Window.show = go
 sys.exit(app.main([]))
 """, encoding="utf-8")
     user = f"day-menu-{os.getpid()}"
     done = subprocess.run([sys.executable, str(driver)], timeout=30, capture_output=True, text=True,
-                          env=dict(os.environ, DAY_WIDGET_DATA=str(tmp_path / "d.json"), USER=user,
+                          env=dict(os.environ, PARASANG_DATA=str(tmp_path / "d.json"), USER=user,
                                    USERNAME=user, QT_QPA_PLATFORM="offscreen"))
     assert "alive" in done.stdout, done.stderr
 

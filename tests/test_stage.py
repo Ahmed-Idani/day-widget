@@ -10,7 +10,6 @@ from dataclasses import replace
 import pytest
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
-sys.path.insert(0, os.path.join(ROOT, "src"))
 from parasang.art.repaint import Recording, changed  # noqa: E402
 from parasang.art import pixel  # noqa: E402
 from parasang.scenes import digits  # noqa: E402

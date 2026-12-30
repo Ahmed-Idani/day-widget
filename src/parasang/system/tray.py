@@ -14,8 +14,8 @@ from parasang.timer.timelog import duration
 IDLE, RUNNING, PAUSED, BREAK = "idle", "running", "paused", "break"     # also in the file names
 RECENT = 3                          # things to start with one click
 LONGEST = 40                        # letters of a name in the menu
-FRONT_FOR = 1.0                     # a click on the bar has already taken the focus from Day
-GONE_AFTER = 5                      # seconds without a bar before Day comes back: panels restart
+FRONT_FOR = 1.0                     # a click on the bar has already taken the focus from Parasang
+GONE_AFTER = 5                      # seconds without a bar before Parasang comes back: panels restart
 LOCKED_AGAIN = 60                   # seconds until the next look while the screen is locked
 ICONS = asset("logo")
 SIZES = (16, 20, 22, 24, 28, 32, 40, 44, 48)    # 16, 22 and 24 px bars at 100 to 200 %
@@ -122,12 +122,12 @@ def label(text, system):
 
 
 def click(visible, front_ago):
-    """What a click on the icon does. front_ago: seconds since Day was in front, 0 if it is."""
+    """What a click on the icon does. front_ago: seconds since Parasang was in front, 0 if it is."""
     return "hide" if visible and front_ago < FRONT_FOR else "show"
 
 
 def without_bar(visible, locked):
-    """The bar is gone, and with it the menu: "show" Day, look again "later", or ""."""
+    """The bar is gone, and with it the menu: "show" Parasang, look again "later", or ""."""
     if visible:
         return ""
     return "later" if locked else "show"    # GNOME takes the icons away while the screen is locked

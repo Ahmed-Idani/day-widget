@@ -1,12 +1,10 @@
 """What the icon in the bar shows and what its menu holds (src/parasang/system/tray.py). No screen needed."""
 import os
 import re
-import sys
 
 import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path[:0] = [os.path.join(ROOT, "src"), os.path.join(ROOT, "tests")]
 from parasang.system import updates  # noqa: E402
 from computer import Computer  # noqa: E402
 from parasang.system import tray  # noqa: E402

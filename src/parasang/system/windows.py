@@ -8,9 +8,9 @@
 src/parasang/system/install.py uses this as a module and puts a copy beside the app as start.pyw, so both still
 work when the app itself is broken. So: standard library only, and nothing from the package.
 
-The folder is %LOCALAPPDATA%\\day-widget (what is in it: src/parasang/system/updates.py). It has a Python of its own,
+The folder is %LOCALAPPDATA%\\parasang (what is in it: src/parasang/system/updates.py). It has a Python of its own,
 the signed one from python.org. There is no .exe of ours, because Windows blocks unknown ones
-where Smart App Control is on. The data is in %APPDATA%\\day-widget and stays when the app goes.
+where Smart App Control is on. The data is in %APPDATA%\\parasang and stays when the app goes.
 """
 import ctypes
 import os
@@ -44,7 +44,7 @@ def windowless_python():
 def data_file():
     """As in src/parasang/system/platform.py."""
     roaming = os.environ.get("APPDATA") or os.path.expanduser(r"~\AppData\Roaming")
-    return os.environ.get("DAY_WIDGET_DATA") or os.path.join(roaming, "day-widget", "data.json")
+    return os.environ.get("PARASANG_DATA") or os.path.join(roaming, "parasang", "data.json")
 
 
 def places(root):
@@ -151,7 +151,7 @@ def write_places(root, version, first_time):
                             ("DisplayIcon", where["icon"]), ("Publisher", "Ahmed Idani"),
                             ("InstallLocation", root), ("UninstallString", remove),
                             ("QuietUninstallString", remove + " --quiet"),
-                            ("URLInfoAbout", "https://github.com/Ahmed-Idani/day-widget")):
+                            ("URLInfoAbout", "https://github.com/Ahmed-Idani/parasang")):
             winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
         for name, value in (("NoModify", 1), ("NoRepair", 1), ("EstimatedSize", 260 * 1024)):
             winreg.SetValueEx(key, name, 0, winreg.REG_DWORD, value)
@@ -196,7 +196,7 @@ def running():
 def ask_to_close():
     """Tell the running app to save and close (src/parasang/qt/app.py listens). False if nobody hears it."""
     try:
-        with open(rf"\\.\pipe\day-widget-{os.environ.get('USERNAME') or 'user'}", "r+b", buffering=0) as pipe:
+        with open(rf"\\.\pipe\parasang-{os.environ.get('USERNAME') or 'user'}", "r+b", buffering=0) as pipe:
             pipe.write(b"close")
         return True
     except OSError:
@@ -346,7 +346,7 @@ def uninstall(root=HERE, args=()):
         if os.path.isdir(path) and not name.startswith("python-"):
             _remove(path)
     data = os.path.dirname(data_file())
-    if purge and os.path.basename(data) == "day-widget":
+    if purge and os.path.basename(data) == "parasang":
         _remove(data)
     else:
         try:

@@ -8,7 +8,6 @@ import sys
 import pytest
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
-sys.path.insert(0, os.path.join(ROOT, "src"))
 from parasang.system import windows  # noqa: E402
 
 only_windows = pytest.mark.skipif(sys.platform != "win32", reason="needs Windows")
@@ -34,7 +33,7 @@ def test_it_imports_only_the_standard_library():
 
 def test_it_finds_the_data_where_the_app_keeps_it(monkeypatch):
     from parasang.system.platform import data_path
-    monkeypatch.delenv("DAY_WIDGET_DATA", raising=False)
+    monkeypatch.delenv("PARASANG_DATA", raising=False)
     monkeypatch.setenv("APPDATA", r"C:\Users\Zoé Ben Ali\AppData\Roaming")
     same = data_path(system="win32", home=r"C:\Users\Zoé Ben Ali")
     assert windows.data_file().replace("/", "\\") == same
@@ -44,13 +43,13 @@ def test_it_finds_the_data_where_the_app_keeps_it(monkeypatch):
 
 @pytest.fixture
 def root(tmp_path, monkeypatch):
-    monkeypatch.setattr(windows, "MAIN", "day_widget.py")
+    monkeypatch.setattr(windows, "MAIN", "src/parasang/__main__.py")
     if sys.platform != "win32":
         import fcntl
         monkeypatch.setattr(windows, "lock", lambda fd: fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB))
     for name in ("app", "app.previous"):
-        (tmp_path / name).mkdir()
-        (tmp_path / name / "day_widget.py").write_text(name)
+        (tmp_path / name / "src" / "parasang").mkdir(parents=True)
+        (tmp_path / name / "src/parasang/__main__.py").write_text(name)
     (tmp_path / "app" / "trial").write_text("0\n")
     monkeypatch.said = []
     monkeypatch.opened = []
@@ -63,13 +62,13 @@ def ends(monkeypatch, code, errors=b"", settled=False):
     def run(command, stderr, **_):
         stderr.write(errors)
         if settled:
-            os.remove(os.path.join(os.path.dirname(command[1]), "trial"))
+            os.remove(command[1].replace(windows.MAIN, "trial"))
         return subprocess.CompletedProcess(command, code)
     monkeypatch.setattr(subprocess, "run", run)
 
 
 def which(root):
-    return (root / "app" / "day_widget.py").read_text()
+    return (root / "app" / "src/parasang/__main__.py").read_text()
 
 
 @pytest.mark.parametrize("code, errors", [(1, b"Traceback ..."), (0xC0000005, b"")])
@@ -77,7 +76,7 @@ def test_a_new_version_that_crashes_goes_and_the_old_one_opens(root, monkeypatch
     ends(monkeypatch, code, errors)
     assert windows.start(str(root)) == 0
     assert which(root) == "app.previous" and (root / "app.failed" / "errors.txt").read_bytes() == errors
-    assert monkeypatch.opened == [str(root / "app" / "day_widget.py")]
+    assert monkeypatch.opened == [str(root / "app" / "src/parasang/__main__.py")]
     assert "the old one is back" in monkeypatch.said[0]
 
 
@@ -110,7 +109,7 @@ def test_clicking_the_icon_many_times_is_one_try(root, monkeypatch):
     monkeypatch.setattr(subprocess, "run", run)
     windows.start(str(root))
     assert which(root) == "app" and monkeypatch.said == []
-    assert monkeypatch.opened == [str(root / "app" / "day_widget.py")] * 5
+    assert monkeypatch.opened == [str(root / "app" / "src/parasang/__main__.py")] * 5
 
 
 def test_what_breaks_after_the_trial_is_not_the_update(root, monkeypatch):
@@ -127,7 +126,7 @@ def test_an_update_that_was_cut_short_is_repaired(root, monkeypatch):
 
 def test_nothing_left_to_start(root, monkeypatch):
     for name in ("app", "app.previous"):
-        os.remove(root / name / "day_widget.py")
+        os.remove(root / name / "src/parasang/__main__.py")
     assert windows.start(str(root)) == 1 and "install command" in monkeypatch.said[0]
 
 
@@ -167,7 +166,7 @@ def test_the_command_never_closes_the_window_and_never_weakens_windows():
 
 def test_the_command_starts_what_the_release_has():
     from parasang.system import updates
-    assert f"$main = '{updates.MAIN}'" in script()
+    assert "$main = '{}'".format(updates.MAIN.replace("/", "\\")) in script()
     assert updates.REPO in script()
 
 
@@ -190,7 +189,7 @@ def test_the_shortcut_and_the_login(tmp_path):
 
 @only_windows
 def test_only_one_has_the_data(tmp_path, monkeypatch):
-    monkeypatch.setenv("DAY_WIDGET_DATA", str(tmp_path / "data.json"))
+    monkeypatch.setenv("PARASANG_DATA", str(tmp_path / "data.json"))
     assert windows.running() == 0
     code = ("import sys, time; sys.path.insert(0, sys.argv[1]); from parasang.system import onlyone;"
             "print(onlyone.take(sys.argv[2]), flush=True); time.sleep(60)")
@@ -212,8 +211,8 @@ def test_the_switch_in_the_settings(tmp_path, monkeypatch):
     from parasang.system.platform import Login
     env = {"LOCALAPPDATA": str(tmp_path)}
     assert Login(env=env).on is None            # not installed
-    (tmp_path / "day-widget").mkdir()
-    (tmp_path / "day-widget" / "start.pyw").write_text("")
+    (tmp_path / "parasang").mkdir()
+    (tmp_path / "parasang" / "start.pyw").write_text("")
     login = Login(env=env)
     assert login.on is False
     try:
@@ -233,7 +232,7 @@ def test_uninstalling_ends_a_message_that_nobody_closed(tmp_path):
     here = os.path.dirname(sys.executable)
     if not os.path.isfile(os.path.join(here, "python314._pth")):
         pytest.skip("needs the Python that Parasang installs")
-    root = tmp_path / "day-widget"
+    root = tmp_path / "parasang"
     shutil.copytree(here, root / "python-0")
     python = str(root / "python-0" / "python.exe")
     message = subprocess.Popen([python, "-c", "import time; time.sleep(120)"])

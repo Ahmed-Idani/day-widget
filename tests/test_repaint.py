@@ -2,18 +2,15 @@
 
 tests/test_qt_repaint.py checks the same thing on real pixels.
 """
-import os
-import sys
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
-from parasang.art import pixel  # noqa: E402
-from parasang.art.repaint import DRAW_CALLS, Recording, changed  # noqa: E402
-from parasang.scenes.cells import Sheet  # noqa: E402
-from parasang.scenes.stage import put  # noqa: E402
-from scene_pictures import Host  # noqa: E402
-from parasang.scenes.nightshift import NightScene  # noqa: E402
+from parasang.art import pixel
+from parasang.art.repaint import DRAW_CALLS, Recording, changed
+from parasang.scenes.cells import Sheet
+from parasang.scenes.stage import put
+from scene_pictures import Host
+from parasang.scenes.nightshift import NightScene
 
 RED, BLUE = (1, 0, 0, 1), (0, 0, 1, 1)
 

@@ -1,7 +1,7 @@
 """The dependency rule from docs/architecture.md, checked by reading the imports.
 
 Only src/parasang/qt/ may import PySide6, and nothing below the UI may import a
-toolkit. The one exception is the entry point, day_widget.py: a timer that
+toolkit. The one exception is the entry point, src/parasang/__main__.py: a timer that
 tells whether a new version still answers. No UI, no display needed.
 """
 import ast
@@ -50,16 +50,17 @@ def test_only_the_ui_imports_a_toolkit(path):
     used = imports(path) & set(UI_TOOLKITS)
     if path.startswith("src/parasang/qt/"):
         assert used <= {"PySide6"}, path
-    elif path == "day_widget.py":
+    elif path == "src/parasang/__main__.py":
         assert used <= {"PySide6"}, path
     else:
         assert not used, f"{path} imports {sorted(used)}"
 
 
 @pytest.mark.parametrize("path", sorted(p for p in python_files()
-                                        if p.startswith("src/parasang/") and not p.startswith("src/parasang/qt/")))
+                                        if p.startswith("src/parasang/") and p != "src/parasang/__main__.py"
+                                        and not p.startswith("src/parasang/qt/")))
 def test_the_plain_layers_do_not_reach_up_into_the_ui(path):
-    up = {m for m in imported_modules(path) if m == "day_widget" or m.startswith("parasang.qt")}
+    up = {m for m in imported_modules(path) if m == "parasang.__main__" or m.startswith("parasang.qt")}
     assert not up, f"{path} imports {sorted(up)}"
 
 

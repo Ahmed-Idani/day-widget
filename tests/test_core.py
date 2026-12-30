@@ -2,12 +2,10 @@
 import datetime as dt
 import json
 import os
-import sys
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
-from parasang.timer.store import Store, nice_day, parse_task, MAX_TITLE  # noqa: E402
+from parasang.timer.store import Store, nice_day, parse_task, MAX_TITLE
 
 D = dt.date
 
@@ -858,7 +856,7 @@ def test_day_stats_empty():
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX file modes")
 def test_a_new_data_file_is_private(tmp_path):
-    path = tmp_path / "day-widget" / "data.json"
+    path = tmp_path / "parasang" / "data.json"
     old = os.umask(0o002)                          # Ubuntu's default: group may write
     try:
         Store(str(path), clock=lambda: dt.date(2026, 12, 29)).add("secret plan")
@@ -870,7 +868,7 @@ def test_a_new_data_file_is_private(tmp_path):
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX file modes")
 def test_an_old_readable_data_file_becomes_private_when_day_starts(tmp_path):
-    folder = tmp_path / "day-widget"
+    folder = tmp_path / "parasang"
     folder.mkdir()
     folder.chmod(0o775)
     path = folder / "data.json"

@@ -6,8 +6,6 @@ the same moment. And a whole one must be what the scene draws on PainterCanvas,
 which tests/test_qt_painter.py compares with cairo. Skipped without PySide6.
 """
 import datetime as dt
-import os
-import sys
 import time
 
 import pytest
@@ -16,7 +14,6 @@ from qt_day import QApplication  # first: it chooses the screen
 pytest.importorskip("PySide6.QtWidgets")
 from PySide6.QtGui import QImage, QPainter, QRegion  # noqa: E402
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 from parasang.qt.painter import PainterCanvas, Picture  # noqa: E402
 from parasang.scenes import THEMES  # noqa: E402
 

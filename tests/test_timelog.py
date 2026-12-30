@@ -2,13 +2,10 @@
 import datetime as dt
 import json
 import os
-import sys
 
 import pytest
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, os.path.join(ROOT, "src"))
-from parasang.timer.timelog import (BEAT_EVERY, TimeLog, duration, parse_times,  # noqa: E402
+from parasang.timer.timelog import (BEAT_EVERY, TimeLog, duration, parse_times,
                          path_beside)
 
 TZ = dt.timezone(dt.timedelta(hours=1))
@@ -347,7 +344,7 @@ def test_times_as_people_write_them(text, want):
 
 
 def test_the_times_sit_next_to_the_tasks():
-    assert path_beside("/x/day-widget/data.json") == os.path.join("/x/day-widget", "time.json")
+    assert path_beside("/x/parasang/data.json") == os.path.join("/x/parasang", "time.json")
     assert path_beside("/tmp/x.json") == "/tmp/x.time.json"
 
 

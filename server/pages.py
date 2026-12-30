@@ -13,7 +13,7 @@ HOME = _PAGE.replace("{title}", NAME).replace("{body}", """
 <p>{app} is a free, open source widget for your desktop: today's tasks, a time tracker, and private
 groups where friends see who did how much this week.</p>
 <p>This server runs the optional account for groups. {app} works without it.</p>
-<p><a href="https://github.com/Ahmed-Idani/day-widget">Get {app}</a> · <a href="/help">Help, ideas and bugs</a> ·
+<p><a href="https://github.com/Ahmed-Idani/parasang">Get {app}</a> · <a href="/help">Help, ideas and bugs</a> ·
 <a href="/privacy">Privacy</a></p>
 """.replace("{app}", NAME))
 
@@ -53,6 +53,6 @@ kept for 14 days, so it is gone from there about two weeks later. Your account p
 also gives you a copy of what is stored.</p>
 <h2>Who runs this</h2>
 <p>Ahmed Idani, who makes {app}. Questions everybody may read: the <a href="/help">help pages</a>. Something private: the
-address on Google's sign-in screen. The code is on <a href="https://github.com/Ahmed-Idani/day-widget">GitHub</a>.</p>
+address on Google's sign-in screen. The code is on <a href="https://github.com/Ahmed-Idani/parasang">GitHub</a>.</p>
 <p><a href="/">Back</a></p>
 """.replace("{app}", NAME))

@@ -1,14 +1,11 @@
 """Tests for the pixel-art helpers and the colours (cairo only, no display)."""
-import os
-import sys
 import unicodedata
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
-from parasang.art import pixel  # noqa: E402
-from parasang.scenes import robot_colours  # noqa: E402
-from parasang.timer.store import Store  # noqa: E402
+from parasang.art import pixel
+from parasang.scenes import robot_colours
+from parasang.timer.store import Store
 
 cairo = pytest.importorskip("cairo")
 

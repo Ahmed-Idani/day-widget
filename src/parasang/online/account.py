@@ -1,4 +1,4 @@
-"""The optional account: signing in with Google and talking to Day's server.
+"""The optional account: signing in with Google and talking to Parasang's server.
 
 Standard library only. Every call here waits for the network, so the UI runs
 them on a thread. Nothing is sent before the user signs in.
@@ -40,8 +40,8 @@ class _NoRedirects(urllib.request.HTTPRedirectHandler):
 
 
 def server_url(env=None):
-    """DAY_WIDGET_SERVER, for testing, or the real one. Never plain http, except to this computer."""
-    url = (os.environ if env is None else env).get("DAY_WIDGET_SERVER") or SERVER
+    """PARASANG_SERVER, for testing, or the real one. Never plain http, except to this computer."""
+    url = (os.environ if env is None else env).get("PARASANG_SERVER") or SERVER
     parts = urllib.parse.urlsplit(url)
     if parts.scheme == "https" or (parts.scheme, parts.hostname) == ("http", "127.0.0.1"):
         return url.rstrip("/")
@@ -113,7 +113,7 @@ class Account:
 
     def call(self, method, path, body=None):
         """One request. Returns the answer or raises AccountError."""
-        token, headers = self.token, {"User-Agent": "Day-widget"}
+        token, headers = self.token, {"User-Agent": "Parasang"}
         if token:
             headers["Authorization"] = f"Bearer {token}"
         data = None

@@ -7,15 +7,12 @@ import json
 import os
 import shutil
 import stat
-import sys
 
 import pytest
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
-sys.path.insert(0, os.path.dirname(__file__))
-from parasang.online import sync  # noqa: E402
-from parasang.online.sync import chains, erase, exchange, merge, read, shown  # noqa: E402
-from sync_world import DAY, HOUR, Computer, PretendServer, RealServer, World, meet, storm  # noqa: E402
+from parasang.online import sync
+from parasang.online.sync import chains, erase, exchange, merge, read, shown
+from sync_world import DAY, HOUR, Computer, PretendServer, RealServer, World, meet, storm
 
 
 @pytest.fixture(params=["pretend", "real"])

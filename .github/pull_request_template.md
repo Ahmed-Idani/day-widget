@@ -32,7 +32,7 @@
 
 ## Checklist
 
-- [ ] I read [AGENTS.md](https://github.com/Ahmed-Idani/day-widget/blob/main/AGENTS.md)
+- [ ] I read [AGENTS.md](https://github.com/Ahmed-Idani/parasang/blob/main/AGENTS.md)
 - [ ] An old `data.json` still loads
 - [ ] No new dependencies
 - [ ] CI is green

@@ -37,7 +37,7 @@ there once sync was turned on. A task that is missing without being in this
 list was lost, not deleted, and src/parasang/online/sync.py brings it back.
 
 Fields this version doesn't know, on top, in the settings or in a task, are kept as
-they are: a newer Day wrote them, and may read them again.
+they are: a newer Parasang wrote them, and may read them again.
 """
 import bisect
 import datetime as dt
@@ -202,7 +202,7 @@ def _clean_goals(raw):
 
 
 def _clean_seen(raw):
-    """What makes sense of "seen"; a newer Day's own notes stay."""
+    """What makes sense of "seen"; a newer Parasang's own notes stay."""
     out = dict(raw) if isinstance(raw, dict) else {}
     if not (isinstance(out.get("goal"), str) and _valid_day(out["goal"])):
         out.pop("goal", None)
@@ -244,10 +244,10 @@ class Store:
     # ── file ──
     def _make_private(self):
         """Only the user may read their tasks. Day 0.3 and older left the file readable
-        by others; the folder is only touched when it is Day's own."""
+        by others; the folder is only touched when it is Parasang's own."""
         folder = os.path.dirname(os.path.abspath(self.path))
         for path, mode in ((self.path, 0o600), (folder, 0o700)):
-            if path == folder and os.path.basename(folder) != "day-widget":
+            if path == folder and os.path.basename(folder) != "parasang":
                 continue
             try:
                 if os.stat(path).st_mode & 0o077:
@@ -412,7 +412,7 @@ class Store:
     # ── update checks ──
     @property
     def last_update_check(self):
-        """When Day last asked GitHub for a new release (ISO string), or None."""
+        """When Parasang last asked GitHub for a new release (ISO string), or None."""
         return self.data.get("last_update_check")
 
     def note_update_check(self, when):

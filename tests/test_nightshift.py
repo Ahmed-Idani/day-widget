@@ -1,12 +1,9 @@
 """Tests for the Night Shift robot (no GTK, no display)."""
-import os
-import sys
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
-from parasang.scenes import nightshift as ns  # noqa: E402
-from parasang.art.look import look_of  # noqa: E402
+from parasang.scenes import nightshift as ns
+from parasang.art.look import look_of
 
 
 class Host:
