@@ -11,8 +11,8 @@ import sys
 import time
 
 import pytest
+import qt_day  # noqa: F401  chooses the screen
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6.QtWidgets")
 from PySide6.QtGui import QImage, QPainter, QRegion  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
@@ -64,7 +64,8 @@ def assert_same_as_whole(win):
     win.card.update()
     QApplication.processEvents()
     whole = contents(win)
-    assert partly.size() == win.size()
+    k = partly.width() / win.width()                # the screen may be scaled
+    assert k in (1, win.devicePixelRatioF())
     if partly != whole:
         off = [(x, y) for y in range(whole.height()) for x in range(whole.width())
                if partly.pixel(x, y) != whole.pixel(x, y)]

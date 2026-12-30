@@ -189,11 +189,12 @@ def test_googles_button_is_googles(online):
     pc = online(Server(token=None))
     hot, image = pc.win.card.hots["google"], pc.win.card.paper.images[0]
     assert hot.accessibleName() == "Sign in with Google" and image.box[2:] == (180, 40)
-    shown = pc.win.card.grab().toImage()
-    real = QImage(asset("google", "google-1x.png"))
-    x, y, w, h = image.box
-    assert shown.copy(x, y, w, h).convertToFormat(QImage.Format.Format_RGB32).pixelColor(18, 20) == \
-        real.convertToFormat(QImage.Format.Format_RGB32).pixelColor(18, 20)
+    shown, real = pc.win.card.grab().toImage(), QImage(asset("google", "google-1x.png"))
+    k = shown.width() / pc.win.card.width()         # the screen may be scaled
+    x, y = image.box[:2]
+    for at in ((18, 20), (5, 20), (90, 6)):
+        a, b = shown.pixelColor(round((x + at[0]) * k), round((y + at[1]) * k)), real.pixelColor(*at)
+        assert max(abs(a.red() - b.red()), abs(a.green() - b.green()), abs(a.blue() - b.blue())) < 12
 
 
 def test_signing_in_shows_everybody(online):
