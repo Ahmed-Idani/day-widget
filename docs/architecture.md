@@ -1,52 +1,39 @@
 # Architecture
 
-How Day is built, and the rules that keep it easy to change. For contributors and AI agents. If you only want to use Day, read the [user guide](guide.md) instead.
+How Parasang is built, and the rules that keep it easy to change. For contributors and AI agents. If you only want to use it, read the [user guide](guide.md) instead.
 
 ## The big picture
 
-Day is a small desktop widget written in Python. One UI toolkit, **Qt** (through PySide6), runs it on Linux, Windows and macOS. Everything that isn't drawing a window is plain Python with no toolkit at all, so it can be tested in milliseconds and never has to be written twice.
+One UI toolkit, **Qt** (through PySide6), on every system. Everything that isn't drawing a window is plain Python with no toolkit at all, so it can be tested in milliseconds and never has to be written twice.
 
 ```
-            ┌─────────────────────────── src/parasang/qt/ ───────────────────────────┐
-            │  app · window · today · timer · groups · settings · widgets … │   the only code that imports PySide6
-            └───────────────┬───────────────────────────────┬────────────────┘
-                            │ uses                          │ draws scenes through
-            ┌───────────────▼──────────────┐   ┌────────────▼─────────────┐
-            │ viewmodels  updates  platform │   │ scenes/ (desert, night-  │
-            │ (what to show, updating,      │   │ shift) → canvas protocol │
-            │  per-OS paths)                │   │ pixel (font, shapes)     │
-            └───────────────┬──────────────┘   └────────────┬─────────────┘
-                            │                               │
-            ┌───────────────▼───────────────────────────────▼──────────────┐
-            │  core (Store: days, tasks, carry-over, streak, settings)      │
-            │  look + themes (colours, sizes)                               │
-            └───────────────────────────────────────────────────────────────┘
-                                  standard library only
+day_widget.py          the entry
+src/parasang/
+  qt/                  the window: the only code that imports PySide6
+  pages/               what each page shows and what a click does
+  scenes/   online/    the themes   |   account, groups, sync
+  art/      timer/     font, look, drawing   |   the clock, the entries, the story
+  system/              per system: paths, login, install, updates, sound, icon
 ```
 
 **The one rule that matters most: dependencies point down.** A module may import the layers below it, never the ones above. `core` knows nothing about Qt, scenes know nothing about Qt, and only `src/parasang/qt/` imports PySide6. A test (`tests/test_architecture.py`) reads every import and fails if this is broken.
 
 ## Modules
 
-**Where the move stands (December 2026).** Still at the top level, to move later: `src/parasang/timer/store.py`, `look.py` and `themes.py` (the old ones; the robot's colours are still in `themes.py`), `src/parasang/art/pixel.py`, `src/parasang/scenes/nightshift.py`, `src/parasang/system/updates.py`. The drawing calls are `scenes.DRAW_CALLS`. Run the app from the repository root with `python -m parasang.qt.app`.
-
 **One at a time.** Two running programs would overwrite each other's `data.json`, so whoever shows the widget holds a lock on `data.json.lock` (`src/parasang/system/onlyone.py`). A second one sends the holder SIGTERM and waits for the lock before it reads the file; if the holder stays, it does not start. Day 0.3.0 had no lock, so the UI also looks for its D-Bus name.
 
 | Module | Responsibility (one each) | May import |
 |---|---|---|
 | `day_widget.py` | Entry point only: finds the libraries installed for this version, starts `parasang.qt.app`, and tells `src/parasang/system/install.py` once it has run for a minute. Launchers of older versions call it by this name. | `updates`, `day`, `PySide6` for one timer |
-| `day/__init__.py` | `__version__`, the one version number. | nothing |
-| `day/core.py` | `Store`: days, tasks, carry-over, streak, history, settings, window position, atomic saving. | stdlib |
-| `day/themes.py` | `THEMES`: palettes and scene choice per theme. Data, not code. | stdlib |
-| `src/parasang/art/look.py` | `Look`: what the settings say about how it looks: the theme, the sizes S, M and L of the card and the small window, animations. | `day/scenes`, `themes` |
-| `day/pixel.py` | The 5×7 pixel font, stepped shapes, dunes, the worm path. | `canvas` |
-| `day/canvas.py` | The `Canvas` protocol: the only drawing calls scenes and pixel helpers may use. | stdlib |
+| `src/parasang/__init__.py` | `NAME`, the name people see. The version is in `day_widget.py`. | nothing |
+| `src/parasang/timer/store.py` | `Store`: settings, window position, atomic saving, and the days and tasks of older versions. | stdlib |
+| `src/parasang/art/look.py` | `Look`: what the settings say about how it looks: the theme, the sizes S, M and L of the card and the small window, animations. | `scenes` |
+| `src/parasang/art/pixel.py` | The 5×7 pixel font and stepped shapes. | `repaint` |
 | `src/parasang/scenes/` | The scenes, and `THEMES` in `__init__.py`: for each theme its name, its scene, its small scene, its story and the landmarks. | `pixel`, `src/parasang/timer/stories.py` |
 | `src/parasang/scenes/stage.py` | `Stage` is what all of them share: the `Moment`, frames, events, kept parts, layout, mini mode. A theme adds its colours and its sheets, and needs nobody who walks. | `pixel` |
 | `src/parasang/scenes/journey.py`, `sea.py`, `forest.py`, `wonders.py`, `nightrain.py` | One theme each: `JourneyScene`/`MiniJourney` (desert), `SeaScene`/`MiniSea`, `ForestScene`/`MiniForest`, `WondersScene`/`MiniWonders` (the Book of Wonders), `NightRainScene`/`MiniNightRain`. `shift.py` puts the robot of `src/parasang/scenes/nightshift.py` into the same frame. Their landmarks are in `places.py`, `sea_places.py`, `forest_places.py`, `wonders_places.py`, `nightrain_places.py`; what only one of them draws in `ships.py`, `trees.py`, `animals.py`, `painting.py`, `city.py`. | `stage` |
 | `cells.py`, `hours.py`, `digits.py`, `land.py`, `pen.py`, `figures.py`, `plates.py` in `src/parasang/scenes/` | Drawing for all themes: bit masks and dithering, colours by the hour, the time, sky and ground, small drawings, people, names and buttons. | `pixel` |
-| `src/parasang/art/repaint.py` | `Recording`, a canvas that writes the drawing steps down, and `changed()`: which rectangles differ between two frames. | stdlib |
-| `day/viewmodels.py` | What each page shows: titles, the empty message, ring value, task rows in order, setting choices. Pure functions of `Store` + `Look` + today. | `core`, `look`, `tray` |
+| `src/parasang/art/repaint.py` | `DRAW_CALLS`, the only drawing calls a scene may use; `Recording`, a canvas that writes the drawing steps down, and `changed()`: which rectangles differ between two frames. | stdlib |
 | `src/parasang/timer/timelog.py` | `TimeLog`: time entries and the running one, in `time.json`. Estimates of older versions are kept and synced, but not shown. | stdlib |
 | `src/parasang/timer/analytics.py` | Counting: time per day and per name, overlaps once, cut at midnight. Pure functions. | `timelog` |
 | `src/parasang/timer/tracking.py` | View model of the TIME page, and what the user can do with the timer and the entries. One thing runs at a time: starting is refused while something runs. | `core`, `timelog`, `analytics` |
@@ -60,8 +47,7 @@ Day is a small desktop widget written in Python. One UI toolkit, **Qt** (through
 | `src/parasang/system/assets.py` | `asset(...)`: where a file of `assets/` is. The only place that knows. | stdlib |
 | `src/parasang/timer/progress.py` | What focus adds up to: today, seven days, share of each name, daily goal, place in the story. Counted from the entries every time. | `analytics`, `tracking` |
 | `src/parasang/timer/export.py` | The entries as a CSV file for spreadsheet programs. | stdlib |
-| `day/charts.py` | The seven bars, a horizontal bar and the icons, drawn with the `Canvas` calls only. | `pixel` |
-| `src/parasang/online/account.py` | The optional account: signing in through the browser, calls to Day's server. Blocking; the UI runs it on a thread. | stdlib |
+| `src/parasang/online/account.py` | The optional account: signing in through the browser, calls to the server. Blocking; the UI runs it on a thread. | stdlib |
 | `src/parasang/online/teams.py` | What a group gets to know, and the view model of the GROUPS page. | `analytics`, `timelog`, `tracking` |
 | `src/parasang/online/sync.py` | `Sync`: the same tasks and time entries on all of a user's computers. Turns the lists into items and back, merges, keeps its own state in `sync.json`. The rules are at the top of the file. Off until the user turns it on. | `core`, `timelog`, `tracking`, `account` |
 | `src/parasang/system/updates.py` | `Updater` for the UI: is there a new release, and install it. Downloads and verifies the release, then hands over to that release's `src/parasang/system/install.py`. Also says where things are in a release (`MAIN`, `VERSION_FILE`, `MANIFEST`). | stdlib |
@@ -70,13 +56,15 @@ Day is a small desktop widget written in Python. One UI toolkit, **Qt** (through
 | `src/parasang/system/tray.py` | The icon in the bar: its state, its menu, what a click does, which picture, and what happens when the bar goes away. `Timer` in it is the only place where the icon meets the time tracker. | `timelog` |
 | `src/parasang/system/platform.py` | Per-OS facts: where data lives, whether the bar with the icons is dark, how start-at-login works, whether self-update is possible. | stdlib |
 | `src/parasang/system/onlyone.py` | One program at a time on a data file, whichever version. | stdlib |
+| `src/parasang/system/windows.py` | What only Windows needs. A copy of it is `start.pyw`, which starts the app, goes back after a broken update and uninstalls. Also the Start menu, the login and the list of installed apps. | stdlib |
+| `install.ps1` | The install command for Windows: gets Python from python.org and a release, checks both, and lets the release install itself. | |
 | `src/parasang/qt/` | The UI: `app.py` (start, single instance, snapshots), `window.py` (`DayWindow`: the ticking, the pages, staying on the desktop, and what a page may ask for), `card.py` (paints scene and page, puts a real button on each place to click, and one line to type in), `painter.py` (QPainter as a `Canvas`), `net.py` (what takes a while, on a thread), `syncing.py` (when to sync), `tray.py` (the icon in the bar), `idle.py` (GNOME's idle time). | everything above, PySide6 |
 
 ## Interfaces
 
 These are the seams. Change them on purpose, in their own PR.
 
-**`Canvas`** (`day/canvas.py`): the drawing calls a scene may use: `rectangle(x, y, w, h)`, `fill()`, `set_source_rgb(r, g, b)`, `set_source_rgba(r, g, b, a)`, `save()`, `restore()`, `paint()`, `clip()`. Coordinates are in device pixels; colours are 0..1 floats. `src/parasang/qt/painter.py` implements it with `QPainter`. A test draws every scene through a strict fake canvas that fails on any other call, so a scene can't quietly depend on more.
+**`Canvas`** (`DRAW_CALLS` in `src/parasang/art/repaint.py`): the drawing calls a scene may use: `rectangle(x, y, w, h)`, `fill()`, `set_source_rgb(r, g, b)`, `set_source_rgba(r, g, b, a)`, `save()`, `restore()`, `paint()`, `clip()`. Coordinates are in device pixels; colours are 0..1 floats. `src/parasang/qt/painter.py` implements it with `QPainter`. A test draws every scene through a strict fake canvas that fails on any other call, so a scene can't quietly depend on more.
 
 **`Scene`** (`src/parasang/scenes/__init__.py`): `draw(canvas, size, now)`, `tick(now) -> bool` (advance; returns whether another frame is wanted), `task_done()`, `day_done()`, `arrive()` and `progress = (done, total)`. A scene never owns a timer. The window drives it: a `QTimer` calls `tick` and repaints only while `tick` asks for frames, and never when animations are off. That keeps idle CPU near zero.
 
@@ -86,7 +74,7 @@ A scene **rests** when nobody looks: 60 seconds after the UI last called `notice
 
 They pick the size of their art pixels themselves (about 180 across) and keep the parts that stay the same (`Sheet`s) between frames. A new theme is a `Stage` with `colours`, `place_number` and `_sheets()`, a line in `THEMES` in `tests/scene_pictures.py` (then `tests/test_stage.py` checks it like the others) and a test file for what only it has. Look at a scene without the app: `PYTHONPATH=. python tests/scene_pictures.py OUT [theme] [name ...]`.
 
-**Repainting.** A scene always draws its whole picture and knows nothing of this. In Qt each frame is drawn into a `Recording` first, `changed()` compares it with the one before, and only the rectangles that differ are repainted, with the text on top of them. `Picture` in `painter.py` keeps the last recording (rectangles, no pixels), so when something in front of the scene is repainted the scene is not asked again. Repainting the whole card (`card.update()`) always draws the scene anew, so after a change of theme, size, page or progress call that and nothing old is left. The pixel-art widgets (`Drawn` in `widgets.py`) are painted from a recording in the same way.
+**Repainting.** A scene always draws its whole picture and knows nothing of this. In Qt each frame is drawn into a `Recording` first, `changed()` compares it with the one before, and only the rectangles that differ are repainted, with the text on top of them. `Picture` in `painter.py` keeps the last recording (rectangles, no pixels), so when something in front of the scene is repainted the scene is not asked again. Repainting the whole card (`card.update()`) always draws the scene anew, so after a change of theme, size, page or progress call that and nothing old is left.
 
 **What it costs.** Percent of one core over 30 seconds, size M, in Xvfb on a laptop that was busy with other work, one run each, so take them as a rough size (December 2026): waiting 0.0, paused 0.0, hidden 0.0, running with animations 1.6 (Deep Desert) to about 3.5 (Night rain), running once the scene rests 0.5, the small window 0.9, animations off 0.6. Measure again after a change to the drawing.
 
@@ -106,7 +94,7 @@ They pick the size of their art pixels themselves (about 180 across) and keep th
 
 **`Page`** (`src/parasang/pages/page.py`): `paint(paper)` draws the whole page anew and fills `paper.spots` (key, box, words for a screen reader, what a click does), `key(name)` takes a key, `scroll(steps)` the wheel, `leave()` ends it. A page sees the window only as `app`: the methods and values in `src/parasang/qt/window.py` that have no underscore. `Card` puts a transparent button on every spot and keeps it as long as the key stays, so the keyboard's place is not lost, and nothing is ever deleted while it is clicked. There is one line to type in (`paper.entry`); with `keep=True` another click takes what was typed, too.
 
-**The icon in the bar.** `DayWindow.changed` is emitted when the timer, a setting or the window's visibility changed, and with the beat once a minute; `src/parasang/qt/tray.py` then asks `src/parasang/system/tray.py` what to show and changes only what differs. It has no timer of its own, and brings the menu up to date when it opens. Another timer engine replaces `tray.Timer` (`now`, `recent`, `start`, `pause`, `resume`, `stop`) and nothing else. **A hidden window always has a way back:** only the menu hides it (`put_away()`); removing the icon shows it, starting Day again shows it, and when the bar is gone for five seconds it shows itself, unless the screen is locked, when GNOME takes its extensions away for a while. The pictures are `assets/logo/tray-STATE-INK-SIZE.png`; another logo only replaces the files.
+**The icon in the bar.** `DayWindow.changed` is emitted when the timer, a setting or the window's visibility changed, and with the beat once a minute; `src/parasang/qt/tray.py` then asks `src/parasang/system/tray.py` what to show and changes only what differs. It has no timer of its own, and brings the menu up to date when it opens. Another timer engine replaces `tray.Timer` (`now`, `recent`, `start`, `pause`, `resume`, `stop`) and nothing else. **A hidden window always has a way back:** only the menu hides it (`put_away()`); removing the icon shows it, starting it again shows it, and when the bar is gone for five seconds it shows itself, unless the screen is locked, when GNOME takes its extensions away for a while. The pictures are `assets/logo/tray-STATE-INK-SIZE.png`; another logo only replaces the files.
 
 **View models** say what to show, a page only where: `DeskView` (`desk.py`), `GroupsView` (`teams.py`), `choices()`, `Progress` and `story()` (`progress.py`). They are tested without a screen.
 
@@ -126,14 +114,18 @@ They pick the size of their art pixels themselves (about 180 across) and keep th
 
 | | Linux | Windows | macOS |
 |---|---|---|---|
-| UI | Qt (PySide6) | Qt (PySide6) | Qt (PySide6) |
-| Python | the system's `python3`, PySide6 in a folder of its own | python.org Python + a venv | Python from python.org or Homebrew + a venv |
-| Day's folder | `~/.local/share/day-widget/` | `%LOCALAPPDATA%\day-widget\` | `~/Library/Application Support/day-widget/` |
-| Data | `data.json` in Day's folder | `%APPDATA%\day-widget\data.json` | `data.json` in Day's folder |
-| Start at login | autostart `.desktop` file | Startup folder | LaunchAgent |
-| Install | `install.sh` | PowerShell script (#2) | not started (#3) |
+| Python | the system's `python3` | python.org's embeddable Python, in Parasang's folder | not started (#3) |
+| Libraries | the pinned wheels, unpacked into `libs/` | the same | |
+| Parasang's folder | `~/.local/share/day-widget/` | `%LOCALAPPDATA%\day-widget\` | |
+| Data | in the same folder | `%APPDATA%\day-widget\` | |
+| Starting | `~/.local/bin/day-widget` (`start.sh`) | `start.pyw` (`windows.py`) | |
+| Start at login | autostart `.desktop` file | `Run` in the user's registry | |
+| Closing it from outside | SIGTERM | `close` on its named pipe | |
+| Install | `install.sh` | `install.ps1` | |
 
-Day's folder holds these side by side:
+**Windows and its protections.** Smart App Control and Defender ask who signed a program. Nothing of ours is a program: `python.exe` and all of its DLLs are signed by the Python Software Foundation, Qt's by The Qt Company, and Parasang itself is text that they run. That is why Python comes from python.org, and why there is no `.exe` of our own. Keep it like that. `windows.py` never needs an administrator.
+
+Parasang's folder holds these side by side:
 
 ```
 day-widget/
@@ -159,17 +151,17 @@ day-widget/
 
 `MANIFEST.txt` in the repository lists which files make up the app. It is read from the release that is being installed, so a new release can add files or folders.
 
-On Linux the app sets `QT_QPA_PLATFORM=xcb` (XWayland) under Wayland, because Wayland doesn't let a window place itself, and Day must remember where you put it.
+On Linux the app sets `QT_QPA_PLATFORM=xcb` (XWayland) under Wayland, because Wayland doesn't let a window place itself, and it must remember where you put it.
 
 ## Testing
 
 | Kind | What | Needs a screen? |
 |---|---|---|
-| Unit | `core`, `look`, `themes`, `viewmodels`, `updates`, `platform`, `pixel` | no |
+| Unit | the plain parts, one test file each | no |
 | Scene contract | every scene through the strict fake `Canvas` | no |
 | Timer scenes | every theme, state, hour, place and size, odd input, frames, contrast (`tests/test_stage.py`, and a file for each theme); in Qt (`tests/test_qt_stage.py`) | no |
 | Installing | `install.sh`, `src/parasang/system/install.py` and `start.sh` in a temporary home, stopped at every step (`tests/test_install.py`); the real program on clean systems, from every old version (`tests/clean_system.sh`) | no: containers |
-| Canvas | every scene, the font, checkbox and ring drawn through cairo and through `src/parasang/qt/painter.py`: the same pixels (`tests/test_qt_painter.py`) | no (offscreen) |
+| Canvas | every scene and the font drawn through cairo and through `src/parasang/qt/painter.py`: the same pixels (`tests/test_qt_painter.py`) | no (offscreen) |
 | Repainting | the window after many partial repaints against a whole one: the same pixels (`tests/test_qt_repaint.py`) | no (offscreen) |
 | Focus | random things in random order against a diary of the true time (`tests/test_focus.py FROM TO [jumps]` runs more of them) | no |
 | Sync | several computers against a pretend server and against `server/app.py`, and random storms (`tests/sync_world.py`) | no |

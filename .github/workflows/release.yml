@@ -41,7 +41,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           bash .github/release-notes.sh "$version" > notes.md
-          name="day-widget-$GITHUB_REF_NAME"
+          name="day-widget-$GITHUB_REF_NAME"      # the installers of 0.4 look for this name: keep it
           git archive --format=tar.gz --prefix="$name/" -o "$name.tar.gz" "$GITHUB_REF_NAME"
           sha256sum "$name.tar.gz" > SHA256SUMS
           cat SHA256SUMS
@@ -50,5 +50,5 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag \
-            --title "Day $GITHUB_REF_NAME" --notes-file notes.md \
+            --title "Parasang ${GITHUB_REF_NAME#v}" --notes-file notes.md \
             "day-widget-$GITHUB_REF_NAME.tar.gz" SHA256SUMS

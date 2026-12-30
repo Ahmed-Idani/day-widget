@@ -1,34 +1,35 @@
 # AGENTS.md: read this before changing anything
 
-Context for AI coding agents (Claude Code, Codex, Cursor, Copilot…) and the humans driving them. Day welcomes AI-written pull requests; this file is how to make one that gets merged.
+Context for AI coding agents (Claude Code, Codex, Cursor, Copilot…) and the humans driving them. Parasang welcomes AI-written pull requests; this file is how to make one that gets merged.
 
 **Read next:** [docs/architecture.md](docs/architecture.md) (modules, interfaces, the dependency rule). Users have their own [guide](docs/guide.md).
 
-## What Day is
+## What Parasang is
 
-A desktop widget for today's tasks, on Linux, Windows and macOS. Tasks are stacked by priority (`!!!` `!!` `!`), unfinished ones roll over to tomorrow, and there's a streak, a progress ring and a history of every day. Every theme is animated pixel art. The default is **Deep Desert**. Its sandworm is going away: the new themes follow the journeys of Ibn Battuta (`docs/design/story.md`). **Night Shift** has a small robot minding a server room.
+A focus timer that lives on the desktop, on Linux and Windows. One big time and one START button; the hours you focus become a journey through 20 places. Every theme is animated pixel art. The default is **Desert**, which follows the journeys of Ibn Battuta (`docs/design/story.md`).
 
-Python 3.10+ and **Qt** (PySide6), one UI on every OS. Everything except the UI is plain Python with no toolkit. User data: one JSON file (`~/.local/share/day-widget/data.json` on Linux).
+Python 3.10+ and **Qt** (PySide6), one UI on every OS. Everything except the UI is plain Python with no toolkit.
 
-**Status (December 2026):** Day becomes **Parasang**, a focus timer. The GTK interface is gone. People see the new name; folders, `day_widget.py`, the desktop ids and the `DAY_*` variables keep the old one. Some files are still at their old place (`src/parasang/timer/store.py`, `themes.py`, `src/parasang/art/pixel.py`, `src/parasang/scenes/nightshift.py`, `src/parasang/system/updates.py` at the top level).
+**It was called Day up to 0.4.1**, and was a list of tasks. People see the new name. The old one stays wherever installed versions or their installers look for it, so don't tidy it up: the folder `day-widget`, `day_widget.py`, the desktop ids, the `DAY_*` variables, the server's addresses, and `day-widget-vX.Y.Z.tar.gz` in a release. The old tasks stay in the file, untouched.
 
 ## Map
 
 | Path | What's in it | Rule |
 |---|---|---|
 | `day_widget.py` | Entry point only | No logic. Existing installs call this file, keep its name. |
-| `day/core.py` | `Store`: days, tasks, carry-over, streak, history, settings, window position, saving | Standard library only. Fully unit-tested. |
-| `day/themes.py`, `src/parasang/art/look.py` | Palettes; the current look (theme, sizes, animations) | No UI imports. |
-| `day/canvas.py`, `day/pixel.py` | The 8 drawing calls scenes may use; 5×7 font and shapes | No UI imports. |
+| `src/parasang/timer/store.py` | `Store`: settings, window position, saving, and the tasks of older versions | Standard library only. Fully unit-tested. |
+| `src/parasang/timer/` | The time entries, the timer, the week, the daily goal, the stories, the CSV | Standard library only. |
+| `src/parasang/art/` | The look (theme, sizes, animations), the 5×7 font, the 8 drawing calls a scene may use (`repaint.py`) | No UI imports. |
 | `src/parasang/scenes/` | The six themes and the list of them, `THEMES` in `__init__.py` | No UI imports, no timers. |
 | `src/parasang/timer/focus.py`, `src/parasang/pages/desk.py` | The timer, and what the timer page shows and does | No UI imports. Rules about *what* to show live here. |
 | `src/parasang/pages/` | Where things are on each page, what a click does | No UI imports. One main thing on each page. |
 | `src/parasang/system/updates.py`, `src/parasang/system/install.py` | Is there a new release, download, verify; put it in place | Standard library only. Read "An update never leaves…" in `docs/architecture.md` first. |
 | `src/parasang/system/platform.py` | Per-OS paths and facts | Standard library only. |
-| `src/parasang/system/tray.py` | The icon in the top bar or the taskbar: its menu, its states, when a hidden Day comes back | Standard library only. |
+| `src/parasang/system/tray.py` | The icon in the top bar or the taskbar: its menu, its states, when a hidden window comes back | Standard library only. |
 | `assets/logo/` | The pictures of that icon, `tray-STATE-INK-SIZE.png` | Another logo replaces the files and keeps the names. |
 | `src/parasang/qt/` | The UI: app, window, the card with its buttons, the QPainter canvas | **The only place that imports PySide6.** Thin: it paints what the pages say. |
 | `MANIFEST.txt` | The files that make up an installed app | The installer and the updater both read it. |
+| `src/parasang/system/windows.py`, `install.ps1` | Everything that only Windows needs: start, Start menu, login, uninstall; the install command | Standard library and Windows itself. Try it on a real Windows. Never tell people to switch a protection off. |
 | `src/parasang/system/onlyone.py` | One program at a time on a data file | Standard library only. |
 | `requirements.txt` | PySide6, pinned with checksums (how to regenerate: in the file) | Change only on purpose, in its own PR. |
 | `install.sh` | Gets a release and lets it install itself; `--uninstall`, `--purge` | Everybody runs the one on `main`, so merging it makes it live. Must pass `shellcheck`. Never run as root. |
@@ -44,7 +45,6 @@ Python 3.10+ and **Qt** (PySide6), one UI on every OS. Everything except the UI 
 python3 -m venv .venv && .venv/bin/pip install --require-hashes -r requirements.txt
 .venv/bin/pip install pytest pyflakes                       # apart: requirements.txt has checksums
 .venv/bin/python day_widget.py                              # run from the clone
-.venv/bin/python -m parasang.qt.app                              # the same
 QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q     # everything, no screen needed
 .venv/bin/python -m pytest -q tests/test_core.py            # data model only, instant
 .venv/bin/python -m pyflakes day_widget.py day tests        # lint, as CI does
@@ -66,7 +66,7 @@ Always set `DAY_WIDGET_DATA` to a temp file when experimenting: never touch the 
 3. **Never break existing data.** Old `data.json` files must keep loading. New fields are optional with defaults; `Store._load` cleans and validates whatever it reads. No migrations that drop information.
 4. **Visual changes:** put a before/after screenshot in the PR description (use `--snapshot`).
 5. **Dependencies.** At run time: Python 3.10+ and PySide6 (pinned in `requirements.txt`, installed into a folder of its own). Nothing else. A new runtime dependency needs a very good reason, explained in the PR. Tests may use pytest and pyflakes.
-6. **Stay small and calm, and private.** The Qt UI has four pages with one main action each. A new page, button or setting has to replace something or earn its place. No telemetry, no notification spam, and Day is complete without an account. Without one, the only network traffic is the update check (one request a day to GitHub, on by default, off in Settings) and the download when the user updates, with nothing about the user in it: no ids, no data, only a generic `User-Agent: Day-widget/<version>`. Someone who signs in for groups sends their nickname and minutes per day, never what they did. **Sync** (`src/parasang/online/sync.py`) does send tasks and time entries with their names, so it is a separate choice: off until the user turns it on after reading what is sent and that whoever runs the server can read it. A group never sees any of it. Sending anything more needs a new, clear choice by the user. Tests and `--snapshot` never touch the network.
+6. **Stay small and calm, and private.** The Qt UI has four pages with one main action each. A new page, button or setting has to replace something or earn its place. No telemetry, no notification spam, and Parasang is complete without an account. Without one, the only network traffic is the update check (one request a day to GitHub, on by default, off in Settings) and the download when the user updates, with nothing about the user in it: no ids, no data, only a generic `User-Agent: Day-widget/<version>`. Someone who signs in for groups sends their nickname and minutes per day, never what they did. **Sync** (`src/parasang/online/sync.py`) does send tasks and time entries with their names, so it is a separate choice: off until the user turns it on after reading what is sent and that whoever runs the server can read it. A group never sees any of it. Sending anything more needs a new, clear choice by the user. Tests and `--snapshot` never touch the network.
 7. **Respect the architecture.** Dependencies point down (see `docs/architecture.md`; a test checks). Logic goes in the plain-Python layers, never in `src/parasang/qt/`. A PR that changes a layer or an interface updates `docs/architecture.md`.
 8. **Update the docs you affect.** A change users can see updates `docs/guide.md` (and the README if it's there). A change to how the code is organised updates this file or `docs/architecture.md`.
 9. **Say what you didn't test**, e.g. "not tried on a real desktop", "only Linux", "only X11". Honesty gets PRs merged faster.
@@ -74,7 +74,7 @@ Always set `DAY_WIDGET_DATA` to a temp file when experimenting: never touch the 
 ## Design rules
 
 - **All art, names and stories are our own or from real history.** Nothing from films, books, games or other franchises: no names, characters, quotes, logos or music. The themes follow the journeys of Ibn Battuta (14th century). Check every fact against a source, write "he tells" where historians doubt it, and write the lines in our own words, never copied from a translation.
-- Every theme is pixel art: the 5×7 font from `day/pixel.py` and integer pixel steps; no anti-aliased curves.
+- Every theme is pixel art: the 5×7 font from `src/parasang/art/pixel.py` and integer pixel steps; no anti-aliased curves.
 - Animations respect **Animations off**, and idle CPU stays near zero: a scene asks for frames only while something moves.
 - English only for now.
 
@@ -88,7 +88,7 @@ Always set `DAY_WIDGET_DATA` to a temp file when experimenting: never touch the 
 - **`QApplication.quit()` does not close hidden windows,** so `closeEvent` may never run. What must be saved is in `DayWindow.leave()`, which `aboutToQuit` calls, too.
 - **Unsetting `DBUS_SESSION_BUS_ADDRESS` does not keep a test off your real session bus:** the D-Bus library then takes `$XDG_RUNTIME_DIR/bus`. Set both, as `tests/test_qt_tray_bus.py` does.
 - **Cairo and Qt round translucent colours differently** (cairo down, Qt to the nearest), so colours drawn both ways may differ by up to 2; coverage and alpha may not. `tests/test_qt_painter.py` allows exactly that. Keep Qt's antialiasing off.
-- **Linux + Wayland:** a window can't place itself there, so Day runs through XWayland (`QT_QPA_PLATFORM=xcb`) to remember where you put it. Keep it.
+- **Linux + Wayland:** a window can't place itself there, so it runs through XWayland (`QT_QPA_PLATFORM=xcb`) to remember where you put it. Keep it.
 - **The tasks of the versions before 1.0 are only kept.** The UI never calls `Store.tasks`, `ensure_today()` or `tracking.follow()`: they roll tasks over. Only sync does.
 - **`QTimer.singleShot` always gets a receiver object.** Without one it fires after its widget was deleted, and Python crashes. A test checks it.
 - `Store.set` checks types strictly: `True` is not `1`.

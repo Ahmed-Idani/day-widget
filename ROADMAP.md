@@ -6,8 +6,7 @@
 
 | | What | State |
 |---|---|---|
-| **1.0** | The focus timer on Linux: six themes, a week in towers, groups, sync, updates by itself | being built |
-| **next** | Windows 10 and 11, the same app ([#2](https://github.com/Ahmed-Idani/day-widget/issues/2)) | planned |
+| **1.0** | The focus timer on Linux and Windows: six themes, a week in towers, groups, sync, updates by itself | being tested |
 | **next** | Android: start on the phone, stop on the computer | planned |
 | **later** | macOS ([#3](https://github.com/Ahmed-Idani/day-widget/issues/3)) | looking for somebody with a Mac |
 

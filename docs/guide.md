@@ -27,7 +27,15 @@ curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install
 
 It installs the latest release into your home folder, adds **Parasang** to your apps and to startup, and opens it. It downloads about 90 MB, and needs 450 MB of free space while it works and 250 MB after. If a system library is missing it asks for your password once, to install it. Prefer clicking? Use the [install page](https://ahmed-idani.github.io/day-widget/).
 
-**Windows and macOS** are on the way ([#2](https://github.com/Ahmed-Idani/day-widget/issues/2), [#3](https://github.com/Ahmed-Idani/day-widget/issues/3)).
+**Windows** 10 or 11 (64-bit). Open **PowerShell** from the Start menu and run:
+
+```powershell
+irm https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.ps1 | iex
+```
+
+It needs no administrator. It gets Python from python.org into a folder of its own, so a Python you already have is left alone, and adds **Parasang** to the Start menu and to startup.
+
+**macOS** is looking for somebody with a Mac ([#3](https://github.com/Ahmed-Idani/day-widget/issues/3)).
 
 ## If you had Day
 
@@ -41,7 +49,7 @@ Parasang is the next version of Day. Run the install command above once: it find
 
 ## Your first session
 
-1. Show your desktop (<kbd>Super</kbd>+<kbd>D</kbd>). Parasang sits there, behind your apps.
+1. Show your desktop (<kbd>Super</kbd>+<kbd>D</kbd>, on Windows <kbd>Windows</kbd>+<kbd>D</kbd>). Parasang sits there, behind your apps.
 2. Click **START**. That's it: 25 minutes, and then a break.
 3. Want to give it a name? Click the name at the top and type. You can do that while the time runs.
 4. Drag the window by any empty spot to where you want it. It remembers.
@@ -166,7 +174,7 @@ It asks whether your history should go too. If you say no, it stays in `~/.local
 
 ## Troubleshooting
 
-**I can't see it.** It is behind your windows on purpose. Press <kbd>Super</kbd>+<kbd>D</kbd>, or open **Parasang** from your apps to bring it forward.
+**I can't see it.** It is behind your windows on purpose. Press <kbd>Super</kbd>+<kbd>D</kbd> (<kbd>Windows</kbd>+<kbd>D</kbd>), or open **Parasang** from your apps to bring it forward.
 
 **There is no icon in the top bar.** GNOME shows such icons only with an extension. Ubuntu has it on by default: look for *Ubuntu AppIndicators* in the **Extensions** app. On other systems with GNOME, install *AppIndicator and KStatusNotifierItem Support*. The icon appears as soon as it is on.
 

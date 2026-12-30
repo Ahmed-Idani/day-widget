@@ -20,14 +20,11 @@
 
 <!-- For any visual change: before and after, made with --snapshot (see CONTRIBUTING.md). -->
 
-## Which UI
+## Tried on
 
-<!-- A Qt frontend is coming (issue #2). -->
-
-- [ ] GTK
-- [ ] Qt
-- [ ] Both
-- [ ] None (core, installer, site, docs)
+- [ ] Linux
+- [ ] Windows
+- [ ] Not needed (docs, site, tests)
 
 ## What I didn't test
 
