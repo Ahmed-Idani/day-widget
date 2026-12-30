@@ -1,4 +1,4 @@
-"""The sky and every colour of the desert, by the hour of the day. Standard library only.
+"""The sky and every colour by the hour of the day, and the colours of the desert. Standard library only.
 
 Four looks (night, dawn, day, dusk) are mixed into each other, in steps of
 five minutes, so the picture stays the same for a while and is not built
@@ -47,8 +47,15 @@ _LOOKS = {
         rim="FFB066", clay="703626 441E1E F0955A 984E32", ink="FFE2B0 0A0618",
         cloth="341620 1A0810 FFE0B0 1E0A10 6A3E2A", moon="F3E0C4 C49A8E", air="E89A7C", stars=0.5),
 }
-_LOOKS = {name: {k: [rgb(c) for c in v.split()] if isinstance(v, str) else [(v,)]
-                 for k, v in look.items()} for name, look in _LOOKS.items()}
+
+
+def table(looks):
+    """The looks as {name: {what: [colours or numbers]}}."""
+    return {name: {k: [rgb(c) for c in v.split()] if isinstance(v, str) else [(v,)]
+                   for k, v in look.items()} for name, look in looks.items()}
+
+
+_LOOKS = table(_LOOKS)
 
 # Between two of these hours the looks are mixed; a look twice in a row stays.
 _DAY = ((0.0, "night"), (4.75, "night"), (6.0, "dawn"), (6.5, "dawn"), (8.25, "day"),
@@ -63,24 +70,33 @@ def step_of(hour):
     return int(hour % 24 * 12) % STEPS
 
 
-@lru_cache(maxsize=16)
-def colours(step):
-    """Everything that has a colour in this step of the day."""
+def mixed(looks, step):
+    """The colours of this step of the day from a theme's table() of looks: what every scene
+    needs has a name, `look` holds all of them."""
     hour = step / 12
     for (h0, a), (h1, b) in zip(_DAY, _DAY[1:]):
         if h0 <= hour < h1:
             break
     t = (hour - h0) / (h1 - h0)
-    a, b = _LOOKS[a], _LOOKS[b]
+    a, b = looks[a], looks[b]
     look = {k: [mix(p, q, t) for p, q in zip(a[k], b[k])] for k in a}
-    dune, clay, cloth = look["dune"], look["clay"], look["cloth"]
+    cloth = look["cloth"]
     return SimpleNamespace(
-        hour=hour, sky=look["sky"], dune=list(zip(dune[::2], dune[1::2])), rim=look["rim"][0],
-        wall=clay[0], side=clay[1], edge=clay[2], spots=clay[3],
-        ink=look["ink"][0], shadow=look["ink"][1],
+        hour=hour, look=look, sky=look["sky"], ink=look["ink"][0], shadow=look["ink"][1],
         robe=cloth[0], fold=cloth[1], turban=cloth[2], hide=cloth[3], skin=cloth[4],
         moon=look["moon"], air=look["air"][0], stars=look["stars"][0][0],
         sun_at=_way(hour, SUN_UP, SUN_DOWN), moon_at=_way(hour, MOON_UP, MOON_DOWN))
+
+
+@lru_cache(maxsize=16)
+def colours(step):
+    """Everything in the desert that has a colour in this step of the day."""
+    c = mixed(_LOOKS, step)
+    dune = c.look["dune"]
+    c.dune, c.rim = list(zip(dune[::2], dune[1::2])), c.look["rim"][0]
+    c.wall, c.side, c.edge, c.spots = c.look["clay"]
+    c.ground = c.dune[3][1]
+    return c
 
 
 def _way(hour, up, down):

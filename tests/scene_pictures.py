@@ -120,7 +120,7 @@ def png(bitmap, path):
 
 def picture(moment, size=(540, 636), anim=True, event=None, after=0.0, now=1000.0,
             make=JourneyScene):
-    """A Bitmap of the scene; event: "goal_reached" or "rukh", seen `after` seconds later."""
+    """A Bitmap of the scene; event: "goal_reached" or "rare", seen `after` seconds later."""
     host = Host(size, anim, now)
     scene = make(host)
     scene.start()

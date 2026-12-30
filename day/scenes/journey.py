@@ -1,73 +1,23 @@
 """The desert of Ibn Battuta: the time stands in the sand, and a caravan walks by.
 
-    scene = JourneyScene(host)              # host as in scenes.py: look(), size(), now()
-    scene.show(Moment(time="24:13", name="Thesis", state="running",
-                      progress=0.4, hour=18.6, place=7))
-    scene.draw(cr)
-
-show() is all the page has to call when something is different (once a second
-while the time runs). Frames work as with every scene (scenes.py): the UI asks
-interval() and calls tick(). This scene wants frames only while the caravan
-walks, a fire burns or an event plays; never when it is paused, with
-animations off, or when nobody has looked for a minute.
-
-The scene knows no date and no clock of its own: the time of day, the time to
-show and the way that is done (progress 0..1) are in the Moment. The same
-Moment at the same host.now() is the same picture.
+What a page needs to know is in stage.py. The rare sight is the Rukh, which
+flies across the moon; when the goal is reached people come with fires.
 """
 import math
 import random
-from collections import deque
-from dataclasses import dataclass, replace
-from itertools import starmap
+from functools import partial
 
 import pixel
-from day.scenes import digits, figures, land, places
-from day.scenes.cells import Sheet, blank, box, halo, join
-from day.scenes.hours import AMBER, FIRE, GLOW, TEAL, colours, mix, rgb, step_of
-from day.scenes.plates import fit_text, plate, write
+from day.scenes import digits, figures, land, places, stage
+from day.scenes.cells import blank, box, halo, join
+from day.scenes.hours import FIRE, GLOW, TEAL, colours, mix, rgb, step_of
+from day.scenes.plates import fit_text, write
+from day.scenes.stage import (BUSY_MS, REST_AFTER, STATES, WALK_MS, MiniStage, Moment, Stage)
 
-STATES = ("idle", "running", "paused", "break", "rest", "done")
-WALK_MS, FIRE_MS, BUSY_MS = 333, 500, 125       # between two frames: walking, by the fire, events
-REST_AFTER = 60                     # seconds without anyone looking until it stands still
-FIRES_S, RUKH_S = 6.0, 7.0          # how long the two events take
-ART_W = 180                         # the picture is about this many art pixels wide
-MOST_ROWS = 640
-KEEP = 48                           # parts of the picture that are kept, all ten last digits too
-NIGHT = step_of(22)
-
-
-@dataclass(frozen=True)
-class Moment:
-    """What the scene shows. Odd values are repaired, never an error."""
-    time: str = "25:00"         # the digits: m:ss, mm:ss or h:mm:ss (in "done" any short text)
-    name: str = ""              # what is being done
-    state: str = "idle"         # one of STATES; "rest" is a day off, "done" the goal reached
-    progress: float = 0.0       # 0..1, how far the caravan is
-    hour: float = 12.0          # the time of day, 18.5 is half past six in the evening
-    place: object = None        # 1..20 or a name from story.md; anything else: only sand
-    foot: int = None            # screen pixels under the road that the page wants for buttons
-
-
-def _number(value, default):
-    try:
-        value = float(value)
-    except (TypeError, ValueError, OverflowError):
-        return default
-    return value if math.isfinite(value) else default
-
-
-def tidy(m):
-    """The Moment with every field usable."""
-    state = m.state if m.state in STATES else "idle"
-    time = digits.clean(m.time)
-    if state == "done":
-        time = " ".join(str(m.time or "").split())[:12]
-    foot = _number(m.foot, None)
-    return replace(m, state=state, time=time, name=" ".join(str(m.name or "").split())[:80],
-                   progress=min(1.0, max(0.0, _number(m.progress, 0.0))),
-                   hour=step_of(_number(m.hour, 12.0)) / 12, place=places.number(m.place),
-                   foot=None if foot is None else max(0, int(foot)))
+__all__ = ["BUSY_MS", "FIRES_S", "REST_AFTER", "RUKH_S", "STATES", "WALK_MS", "JourneyScene",
+           "Layout", "MiniJourney", "Moment", "tidy"]
+FIRES_S, RUKH_S = stage.GOAL_S, stage.RARE_S
+tidy = partial(stage.tidy, place_number=places.number)
 
 
 class Layout:
@@ -115,168 +65,24 @@ class Layout:
         return self.w, self.h, self.s, self.road, self.bottom, self.k
 
 
-class JourneyScene:
-    """The scene for the timer page. The interface is the one in scenes.py, plus show()."""
+class JourneyScene(Stage):
+    """The desert for the timer page."""
 
-    def __init__(self, host):
-        self.host = host
-        self.moment = tidy(Moment())
-        self.progress = (0, 0)          # (tasks done, total) of the old pages; not shown here
-        self.active = False
-        self.seen = host.now()
-        self.event = None               # (name, when it began)
-        self.steps = 0                  # frames walked, for the marks in the sand
-        self._kept = {}                 # name → (key, Sheet): parts that stay the same
-        self._line = (None, None)       # (for which layout, the road's height by column)
-        self._last = None
-
-    # what to show
-    def show(self, moment):
-        """Set the Moment. True if the picture is different now and must be drawn again."""
-        before, self.moment = self.moment, tidy(moment)
-        return self.moment != before
-
-    # frames
-    def start(self):
-        self.active = True
-        self.noticed()
-
-    def stop(self):
-        self.active = False
-        self.event = None
-
-    def noticed(self):
-        self.seen = self.host.now()
-
-    def _animated(self):
-        return self.active and self.host.look().anim
-
-    def _lively(self):
-        """Does something move by itself (apart from events)?"""
-        return (self._animated() and self.moment.state in ("running", "break", "rest")
-                and self.host.now() - self.seen < REST_AFTER)
-
-    def interval(self):
-        if not self._animated():
-            return None
-        if self._playing():
-            return BUSY_MS
-        if not self._lively():
-            return None
-        return WALK_MS if self.moment.state == "running" else FIRE_MS
-
-    def tick(self):
-        frame = self._frame()
-        if frame == self._last:
-            return False
-        self._last = frame
-        if frame[0] == "running":
-            self.steps += 1
-        return True
-
-    def _frame(self):
-        """What the moving parts depend on: the same answer means the same picture."""
-        now = self.host.now()
-        beat = None
-        if self._lively():
-            beat = int(now * 1000 / (WALK_MS if self.moment.state == "running" else FIRE_MS))
-        event = self._playing()
-        return (self.moment.state if beat is not None else None, beat,
-                (event, int((now - self.event[1]) * 1000 / BUSY_MS)) if event else None)
-
-    # events: short, played once, and skip() ends them
-    def _playing(self):
-        """The name of the event that plays now, or None."""
-        if self.event is None or not self._animated():
-            return None
-        name, begin = self.event
-        if not 0 <= self.host.now() - begin < (FIRES_S if name == "fires" else RUKH_S):
-            return None
-        return name
-
-    def _begin(self, name):
-        if not self._animated() or self._playing():
-            return False
-        self.event = (name, self.host.now())
-        self.noticed()
-        return True
-
-    def goal_reached(self):
-        """Fires of the people who come to meet the caravan. False if it can't be shown now."""
-        return self._begin("fires")
+    colours = staticmethod(colours)
+    place_number = staticmethod(places.number)
 
     def rukh(self):
         """The Rukh flies across the moon. False when there is no moon, or no animations."""
-        return self._light().moon_at is not None and self._begin("rukh")
+        return self.rare()
 
-    def skip(self):
-        """End the event. True if one was playing."""
-        playing = self._playing() is not None
-        self.event = None
-        return playing
-
-    def arrive(self):
-        self.noticed()
-
-    def task_done(self):
-        self.noticed()
-
-    def day_done(self):
-        self.noticed()
-        self.goal_reached()
-
-    # drawing
-    def _grid(self):
-        """(columns, rows, size of an art pixel), or None without any room."""
-        w, h = (int(v) for v in self.host.size())
-        if w < 1 or h < 1:
-            return None
-        s = max(1, round(w / ART_W), -(-h // MOST_ROWS))
-        return -(-w // s), -(-h // s), s
-
-    def _light(self):
-        """The colours of this hour. The goal is a picture of the seventh night."""
-        return colours(NIGHT if self.moment.state == "done" else step_of(self.moment.hour))
-
-    def _keep(self, name, key, make, behind=None):
-        """The Sheet that make(sheet) drew, made again only when the key is another one.
-        behind: the cover of a sheet on top of it, part of the key."""
-        key = self._grid(), key, behind and tuple(behind)
-        kept = self._kept.pop(name, (None, None))
-        if kept[0] != key:
-            sheet = Sheet(*key[0])
-            make(sheet)
-            kept = key, sheet.close(behind)
-        self._kept[name] = kept             # at the end: the first one was not used for longest
-        if len(self._kept) > KEEP:
-            del self._kept[next(iter(self._kept))]
-        return kept[1]
-
-    def draw(self, cr):
-        grid = self._grid()
-        if grid is None:
-            return
-        width, height = (int(v) for v in self.host.size())
-        cr.save()
-        steps = 3 if min(grid[:2]) >= 12 else 0
-        pixel.stepped_rect(cr, 0, 0, width, height, grid[2], steps=steps)
-        cr.clip()
-        cr.set_source_rgb(*self._light().dune[3][1])
-        cr.paint()
-        for sheet in self._sheets(*grid):
-            put(cr, sheet)
-        cr.restore()
+    def _rare_now(self):
+        return self._light().moon_at is not None
 
     def _sheets(self, w, h, s):
         m, c = self.moment, self._light()
         lay = Layout(w, h, s, m)
         base = (lay.key(), step_of(c.hour), m.state in ("break", "rest"), m.state == "done")
-        tint = TEAL if m.state == "break" else AMBER
-        light = 1.0 if m.state in ("running", "break", "done") else 0.6
-        event, playing = self._playing(), 0.0
-        if event:
-            playing = self.host.now() - self.event[1]
-            playing = int(playing * 1000 / BUSY_MS) * BUSY_MS / 1000
+        (tint, light), (event, part) = self._tint(), self._event()
         town = m.state == "done"
         road = self._keep("road", (base, m.place if lay.landmark else None),
                           lambda sheet: _road(sheet, c, lay, m.place))
@@ -284,12 +90,11 @@ class JourneyScene:
                           lambda sheet: _near(sheet, c, lay, m, tint, light), road.cover)
         out = [self._keep("sky", (base, lay.name_y, lay.name_h),
                           lambda sheet: _back(sheet, c, lay), near.cover)]
-        if event == "rukh":
-            out.append(self._keep("rukh", playing,
-                                  lambda sheet: _fly(sheet, c, lay, playing / RUKH_S)))
+        if event == "rare":
+            out.append(self._keep("rukh", part, lambda sheet: _fly(sheet, c, lay, part)))
         if town:
             out.append(self._keep("town", base, lambda sheet: _town(sheet, c, lay), near.cover))
-            lit = min(1.0, playing / FIRES_S * 1.4) if event == "fires" else 1.0
+            lit = min(1.0, part * 1.4) if event == "goal" else 1.0
             out.append(self._keep("fires", (base, lit), lambda sheet: _fires(sheet, lay, lit)))
         else:
             spots = digits.spots(m.time, lay.x, lay.k)          # each one apart: most of them
@@ -304,9 +109,9 @@ class JourneyScene:
             out.append(self._keep("mirror", (base, m.time, tint, lay.x),
                                   lambda sheet: _mirror(sheet, c, lay, m.time, tint)))
         out.append(road)
-        if event == "fires" and not town:
-            out.append(self._keep("meet", playing,
-                                  lambda sheet: _come_to_meet(sheet, c, lay, playing / FIRES_S)))
+        if event == "goal" and not town:
+            out.append(self._keep("meet", part,
+                                  lambda sheet: _come_to_meet(sheet, c, lay, part)))
         if lay.people:
             out += self._people(c, lay)
         if lay.name:
@@ -334,15 +139,6 @@ class JourneyScene:
         if self._line[0] != lay.key():
             self._line = lay.key(), _road_line(lay)
         return self._line[1]
-
-
-def put(cr, sheet):
-    """Draw a Sheet through the calls in scenes.DRAW_CALLS."""
-    rectangle = cr.rectangle
-    for colour, cells in sheet.steps:
-        cr.set_source_rgba(*colour)
-        deque(starmap(rectangle, cells), maxlen=0)
-        cr.fill()
 
 
 # ───────────────────────── the parts of the picture ─────────────────────────
@@ -542,35 +338,11 @@ def _come_to_meet(sheet, c, lay, t):
 
 # ───────────────────────── the mini mode ─────────────────────────
 
-class MiniJourney(JourneyScene):
-    """The low window: who walks, the name, the time and a button. Same Moment, same rules."""
+class MiniJourney(MiniStage, JourneyScene):
+    """The low window: who walks, the name, the time and a button."""
 
-    def _grid(self):
-        w, h = (int(v) for v in self.host.size())
-        if w < 1 or h < 1:
-            return None
-        s = max(1, h // 30)
-        return -(-w // s), -(-h // s), s
-
-    def button(self):
-        """(x, y, w, h) of the button in screen pixels."""
-        w, h, s = self._grid() or (1, 1, 1)
-        x, y, bw, bh = self._button(w, h)
-        return x * s, y * s, bw * s, bh * s
-
-    @staticmethod
-    def _button(w, h):
-        bh = max(1, min(18, h - 12))
-        return max(0, w - 28), max(0, (h - bh) // 2 - 1), 22, bh
-
-    def _sheets(self, w, h, s):
-        m, c = self.moment, self._light()
-        bx, by, bw, bh = self._button(w, h)
-        k = max(1, min(3, (h - 16) // 7))
-        while k > 1 and pixel.text_size(m.time, k)[0] > w - 28 - 40:
-            k -= 1
-        tw = pixel.text_size(m.time, k)[0]
-        panel = max(0, min(round(w * 0.42), bx - tw - 13))
+    def _view(self, c, w, h, panel):
+        m = self.moment
         ground = [round(y) for y in land.ridge(w, 12, h - 5, 3, 60)[0]]
         n = 2 if panel >= 50 else 1
         x = 34 + round(max(0, panel - 50) * m.progress) if n == 2 else \
@@ -597,19 +369,8 @@ class MiniJourney(JourneyScene):
             out.append(self._keep(("walk", pose), (step_of(c.hour), x, n,
                                                    m.state in ("break", "rest")),
                                   lambda sheet: people(sheet, pose)))
-
-        def words(sheet):
-            land.dunes(sheet, 14, h + 1, 2, 50, *c.dune[3])
-            sheet.rect(panel, 0, w - panel, h, mix(c.shadow, (0, 0, 0), 0.4), 0.72)
-            ink = mix(TEAL, (1, 1, 1), 0.7) if m.state == "break" else \
-                mix(rgb("FFE2B0"), (1, 1, 1), 0.2)
-            name, _k = fit_text(m.name, bx - panel - 10, 1)
-            left = panel + 8
-            y = max(0, (h - 7 * k - (9 if name else 0)) // 2)
-            if name:
-                write(sheet, name, left, y, 1, ink)
-            write(sheet, m.time, left, y + (9 if name else 0), k, ink)
-            plate(sheet, bx, by, bw, bh, "pause" if m.state == "running" else "play",
-                  TEAL if m.state == "break" else AMBER, k=2 if bh >= 16 else 1)
-        out.append(self._keep("words", (replace(m, progress=0), panel), words))
         return out
+
+    def _behind_words(self, sheet, c, panel):
+        land.dunes(sheet, 14, sheet.h + 1, 2, 50, *c.dune[3])
+        super()._behind_words(sheet, c, panel)
