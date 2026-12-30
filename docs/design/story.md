@@ -37,11 +37,11 @@ His last journey. 20 places, 80 hours.
 
 ## The other three
 
-I write their 20 places after the desert is approved.
+Their 20 places: [Sea](story-sea.md), [Forest](story-forest.md), [The Book of Wonders](story-wonders.md).
 
-**Sea.** India to China and back, 1341 to 1347. A storm at Calicut breaks the ships, he becomes a judge in the Maldives, and one morning the sailors see a mountain that flies.
+**Sea.** From Jidda to China, about 1330 to 1346. A storm at Calicut breaks the ships, he becomes a judge in the Maldives, and at the end a hundred great ships wait in one harbour.
 
-**Forest.** Ceylon, 1344. He climbs Adam's Peak, through a forest with monkeys, leeches and rubies, holding on to iron chains.
+**Forest.** From Lebanon to the hills of Sylhet, 1326 to about 1345. In the middle he climbs Adam's Peak, through a forest with monkeys, leeches and rubies, holding on to iron chains.
 
 **The Book of Wonders.** Not a real journey: the creatures people believed in then, drawn like a page of an old painted book. The Rukh leads the way.
 
