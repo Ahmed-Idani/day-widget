@@ -35,7 +35,7 @@ def test_a_name_before_the_start(pc):
     assert pc.log.running["title"] == "Reading"
     pc.wait(60)
     pc.do("stop")
-    assert pc.desk.saved == "Saved: Reading, 1 min"
+    assert pc.desk.saved == "Saved 1 min: Reading"
     assert (pc.view.name, pc.view.moment.name) == ("", ASK)         # the next one is a new one
     pc.do("rename", "Thesis")
     pc.do("start", "Reading")                                       # a click on another name wins

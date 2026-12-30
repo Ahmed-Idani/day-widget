@@ -51,7 +51,7 @@ class Timer:
         return Now(RUNNING if f.state == focus.RUN else PAUSED, f.title, f.worked)
 
     def recent(self):
-        """The names of what is done most, without the one that is paused."""
+        """What was done last and what is done most, without the one that is paused."""
         now = self.now().title.casefold()
         return tuple(name for name in self.desk.focus.usual(RECENT + 1)
                      if name.casefold() != now)[:RECENT]

@@ -113,11 +113,14 @@ class TimerPage(Page):
         p.picture("ok", x + w + 7, y + 3, DARK)
 
     def _names(self, p, names, y):
-        """What is done most, each a click. As many as can be read."""
+        """What was done last and what is done most, each a click. As many as can be read."""
         room, gap = p.w - 20, 8
         for n in range(len(names), 0, -1):
             each = (room - gap * (n - 1)) // n - 6
-            wide = [min(each, max(24, pixel.text_size(name, 1)[0])) for name in names[:n]]
+            wide = [max(24, pixel.text_size(name, 1)[0]) for name in names[:n]]
+            if sum(wide) + 6 * n + gap * (n - 1) <= room:
+                break
+            wide = [min(each, w) for w in wide]
             if n == 1 or all(w <= each and (len(name) * 6 - 1 <= each or each >= 48)
                              for w, name in zip(wide, names)):
                 break
@@ -164,7 +167,7 @@ class TimerPage(Page):
         buttons = () if self.app.said else note.buttons
         room = p.w - 26
         h = 9 + p.height(text, room, 11) + (17 if buttons else 0)
-        p.panel(6, 3, p.w - 12, h)
+        p.panel(6, 3, p.w - 12, h, 1.0)
         y = p.lines(text, p.w // 2, 9, room, step=11)
         if self.app.said and not self.app.updating:
             p.spot("said", (6, 3, p.w - 12, h), "Put it away", lambda: self.app.say(""))

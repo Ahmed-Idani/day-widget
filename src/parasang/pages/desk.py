@@ -181,7 +181,7 @@ class Desk:
         if self._twice():
             return False
         f = self.focus.view()
-        self.saved = f"Saved: {f.title}, {spoken(f.worked)}" if f.state in (RUN, PAUSE, AWAY) else ""
+        self.saved = f"Saved {spoken(f.worked)}: {f.title}" if f.state in (RUN, PAUSE, AWAY) else ""
         return self.focus.stop()
 
     def pause(self):

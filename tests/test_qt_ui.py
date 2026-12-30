@@ -48,14 +48,30 @@ def test_stop_says_that_the_time_is_saved(make):
     pc.type("Thesis")
     pc.wait(125)
     pc.click("stop")
-    assert pc.win.said == "Saved: Thesis, 2 min" and "name" not in pc.spots
+    assert pc.win.said == "Saved 2 min: Thesis" and "name" not in pc.spots
     pc.click("said")
     assert pc.win.said == "" and "name" in pc.spots
     pc.click("start Thesis")
     pc.wait(10)
     pc.click("stop")
+    assert pc.win.said.startswith("Saved 1") and pc.win.said.endswith(" s: Thesis")
     pc.click("main")                                # it is never in the way
     assert pc.win.said == "" and pc.log.running
+
+
+def test_what_was_just_done_can_go_on_with_one_click(make):
+    pc = make()
+    for name in ("Thesis", "Reading", "Email"):
+        for ago in (1, 2, 3):
+            pc.did(name, ago, 30)
+    pc.click("name")
+    pc.type("Write chapter 2")
+    pc.wait(60)
+    pc.click("stop")
+    pc.click("said")
+    assert "start Write chapter 2" in pc.spots and sum(key.startswith("start ") for key in pc.spots) >= 2
+    pc.click("start Write chapter 2")
+    assert pc.log.running["title"] == "Write chapter 2"
 
 
 def test_a_name_is_set_with_the_button_beside_it(make):

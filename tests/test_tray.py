@@ -64,7 +64,7 @@ def test_usual_things_without_the_paused_one(pc):
     timer = tray.Timer(pc.desk)
     for days, title in ((3, "one"), (2, "two"), (1, "two"), (4, "three"), (3, "three"), (2, "three")):
         pc.did(title, days, 25)
-    assert timer.recent() == ("three", "two", "one")
+    assert timer.recent() == ("two", "three", "one")        # the last one, then the usual ones
     timer.start("two")
     pc.wait(60)
     assert not timer.start("one") and pc.log.running["title"] == "two"      # one at a time

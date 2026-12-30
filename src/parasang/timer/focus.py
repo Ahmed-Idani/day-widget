@@ -94,7 +94,10 @@ def digits(secs):
 
 
 def spoken(secs):
-    return f"{int(secs) // 60} min" if 60 <= secs < 3600 else duration(secs)
+    """"12 s", "42 min", "1h 05m"."""
+    if secs < 60:
+        return f"{int(max(0, secs))} s"
+    return f"{int(secs) // 60} min" if secs < 3600 else duration(secs)
 
 
 class Focus:
@@ -379,7 +382,7 @@ class Focus:
         return None
 
     def usual(self, most=4):
-        """The names used most in the last days, for one click each: [str], the best first."""
+        """For one click each: what was done last, then the names used most in the last days."""
         now, found = self.log.now(), {}
         for e in reversed(self.log.entries):                # the newest spelling wins
             name = e.title.casefold()
@@ -388,6 +391,8 @@ class Focus:
                 days.add(e.start.date())
         ranked = sorted((v for v in found.values() if v[0] != NO_NAME),
                         key=lambda v: (len(v[2]), v[1]), reverse=True)
+        last = max((v[1] for v in ranked), default=None)
+        ranked.sort(key=lambda v: v[1] != last)             # the others keep their order
         return [title for title, _start, _days in ranked[:most]]
 
 
