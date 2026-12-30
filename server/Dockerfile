@@ -1,12 +1,15 @@
-FROM python:3.12-slim
-RUN useradd --uid 10001 --no-create-home day && install -d -o day -g day -m 700 /data
+# Alpine: a tenth of the packages of Debian's image, so a tenth of what can have holes.
+FROM python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc
+RUN apk upgrade --no-cache && adduser -D -H -u 10001 day
 COPY server/requirements.txt /tmp/
-RUN pip install --no-cache-dir --require-hashes --only-binary :all: -r /tmp/requirements.txt
+# pip is only needed here: what isn't there can't be used by somebody who gets in
+RUN pip install --no-cache-dir --require-hashes --only-binary :all: -r /tmp/requirements.txt \
+    && pip uninstall -y -q --root-user-action=ignore pip && rm /tmp/requirements.txt
 COPY server/__init__.py server/app.py server/db.py server/google.py server/pages.py server/metrics.py \
-     server/backup.py /srv/server/
+     server/migrate.py server/from_sqlite.py /srv/server/
+COPY server/migrations /srv/server/migrations
 WORKDIR /srv
-USER day
-VOLUME /data
+USER 10001
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DAY_METRICS_PORT=9000
 # No access log: addresses and one-time codes don't belong on a disk. The proxy in
 # front is the only one that can reach this port, and it sets X-Forwarded-For itself.
@@ -16,3 +19,5 @@ CMD ["uvicorn", "--factory", "server.app:create_app", "--host", "0.0.0.0", "--po
      "--no-access-log", "--no-server-header", "--proxy-headers", \
      "--forwarded-allow-ips", "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7", \
      "--limit-concurrency", "500"]
+ARG DAY_VERSION=dev
+ENV DAY_VERSION=$DAY_VERSION

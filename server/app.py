@@ -4,8 +4,10 @@ Who sees what:
 - synced tasks and entries (items): only their owner;
 - a group: nicknames, minutes and finished tasks per day (totals). Never a name of a task.
 
-Settings come from the environment (server/deploy/): DAY_ENV, DAY_DB, DAY_URL,
-DAY_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, DAY_DEV_KEY (testing only).
+Settings come from the environment: DAY_ENV, DAY_DB ("postgresql://…"), DAY_URL,
+DAY_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, DAY_DEV_KEY (never in production).
+
+Several copies may run at the same time: whatever they have to agree on is in Postgres.
 """
 import asyncio
 import base64
@@ -23,13 +25,14 @@ import threading
 import time
 import unicodedata
 
+import psycopg
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.requests import ClientDisconnect
 
-from server import db, google, pages
+from server import db, google, migrate, pages
 from server.metrics import Metrics
 
 SESSION_DAYS = 90
@@ -85,7 +88,9 @@ def network(host):
 
 
 class Limiter:
-    """At most `n` calls a minute per key, in memory (the server is one process)."""
+    """At most `n` calls a minute per key. Each copy of the server counts for itself, in memory:
+    three copies let three times as much through, which still stops abuse, and nobody's
+    address is ever written down."""
 
     def __init__(self):
         self.lock, self.hits, self.swept = threading.Lock(), {}, 0.0
@@ -147,7 +152,7 @@ class Change(Strict):
 
 
 class SyncIn(Strict):
-    since: int = Field(ge=0, lt=2 ** 63)                     # what SQLite can hold
+    since: int = Field(ge=0, lt=2 ** 63)                     # what a BIGINT can hold
     changes: list[Change] = Field(max_length=PAGE)
     copy_: int | None = Field(None, ge=0, alias="copy")      # which copy they are meant for
 
@@ -157,16 +162,25 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
     stage = env["DAY_ENV"]
     if stage not in ("testing", "staging", "production"):
         raise RuntimeError(f"unknown DAY_ENV {stage!r}")
-    secret, path, url = env["DAY_SECRET"], env["DAY_DB"], env["DAY_URL"].rstrip("/")
+    secret, where, url = env["DAY_SECRET"], env["DAY_DB"], env["DAY_URL"].rstrip("/")
     if len(secret) < 32:
         raise RuntimeError("DAY_SECRET is too short")
     client, client_secret = env.get("GOOGLE_CLIENT_ID", ""), env.get("GOOGLE_CLIENT_SECRET", "")
-    dev_key = env.get("DAY_DEV_KEY", "") if stage == "testing" else ""
+    dev_key = env.get("DAY_DEV_KEY", "") if stage != "production" else ""
     callback = f"{url}/auth/callback"
-    db.prepare(path)
-    app = FastAPI(title="Day", docs_url=None, redoc_url=None, openapi_url=None)
+    with db.connect(where) as first:
+        if migrate.missing(first):
+            raise RuntimeError("the database is not up to date: python -m server.migrate")
+    pool = db.pool(where)
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_app):
+        yield
+        pool.close()
+    app = FastAPI(title="Day", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    app.state.pool = pool
     limiter = app.state.limiter = Limiter()
-    metrics = app.state.metrics = Metrics(path, clock)
+    metrics = app.state.metrics = Metrics(pool, clock)
     big = collections.Counter()                         # user -> large bodies on their way in
     asking, exporting = threading.BoundedSemaphore(GOOGLE_AT_ONCE), threading.BoundedSemaphore(2)
     if env.get("DAY_METRICS_PORT"):
@@ -201,7 +215,10 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
         # one person can't take it all.
         who = None
         if int(length) > SMALL_BODY:
-            who = await run_in_threadpool(who_is, request)
+            try:
+                who = await run_in_threadpool(who_is, request)
+            except psycopg.OperationalError as e:       # out here nobody else catches it
+                return busy(request, e)
             if who is None:
                 return JSONResponse({"detail": "Sign in first."}, 401)
             if big[who] >= 2 or sum(big.values()) >= 40:
@@ -227,16 +244,18 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
             else "default-src 'none'; frame-ancestors 'none'"})
         return response
 
-    @app.exception_handler(db.Busy)
+    @app.exception_handler(psycopg.OperationalError)
     def busy(_request, _exc):
+        """Postgres is away, or somebody else held a lock for too long."""
         return JSONResponse({"detail": "The server is busy. Try again."}, 503, {"Retry-After": "5"})
 
+    @app.exception_handler(psycopg.DataError)
+    def not_storable(_request, _exc):
+        """A text with a zero character in it: the app never sends one, and Postgres takes none."""
+        return JSONResponse({"detail": "That can't be stored."}, 422)
+
     def con():
-        c = db.connect(path)
-        try:
-            yield c
-        finally:
-            c.close()
+        return db.Con(pool)
 
     def ip(request: Request):
         return network(request.client.host) if request.client else "?"
@@ -247,52 +266,50 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
 
     def who_is(request):
         """The id of who sends this, or None. Before the body is read."""
-        with contextlib.closing(db.connect(path)) as c:
-            row = c.execute("SELECT user FROM sessions WHERE token = ? AND used >= ?", (
-                bearer(request.headers.get("authorization", "")), now() - SESSION_DAYS * 86400)).fetchone()
-        return row and row["user"]
+        row = con().execute("SELECT user_id FROM sessions WHERE token = %s AND used >= %s", (
+            bearer(request.headers.get("authorization", "")), now() - SESSION_DAYS * 86400)).fetchone()
+        return row and row["user_id"]
 
     def me(request: Request, authorization: str = Header(""), c=Depends(con)):
         token = bearer(authorization)
         if token is None:
             raise HTTPException(401, "Sign in first.")
-        row = c.execute("SELECT u.*, s.used, s.token FROM sessions s JOIN users u ON u.id = s.user "
-                        "WHERE s.token = ?", (token,)).fetchone()
+        row = c.execute("SELECT u.*, s.used, s.token FROM sessions s JOIN users u ON u.id = s.user_id "
+                        "WHERE s.token = %s", (token,)).fetchone()
         if row is None or row["used"] < now() - SESSION_DAYS * 86400:
             limiter.check(f"bad {ip(request)}", 30)
             raise HTTPException(401, "Sign in again.")
         limiter.check(f"user {row['id']}", 120)
         if row["used"] < now() - 3600:
-            with db.writing(c):
-                c.execute("UPDATE sessions SET used = ? WHERE token = ?", (now(), row["token"]))
+            c.execute("UPDATE sessions SET used = %s WHERE token = %s", (now(), row["token"]))
         return row
 
     @contextlib.contextmanager
-    def acting(c, user):
+    def acting(c, user, groups=False):
         """Write something as `user`, unless the session ended since the request came in:
-        the account may be deleted, or signed out everywhere, at this very moment."""
-        with db.writing(c):
-            if c.execute("SELECT 1 FROM sessions WHERE token = ?", (user["token"],)).fetchone() is None:
+        the account may be deleted, or signed out everywhere, at this very moment.
+        groups: also when it changes who is in a group, or a name there."""
+        with db.writing(c, user["id"], groups):
+            if c.execute("SELECT 1 FROM sessions WHERE token = %s", (user["token"],)).fetchone() is None:
                 raise HTTPException(401, "Sign in again.")
             yield
 
     def open_session(c, user):
+        """Only with the lock of `user`."""
         token = secrets.token_urlsafe(32)
-        c.execute("INSERT INTO sessions VALUES (?, ?, ?)", (sha(token), user, now()))
+        c.execute("INSERT INTO sessions (token, user_id, used) VALUES (%s, %s, %s)", (sha(token), user, now()))
         # ten computers are plenty: the one unused for longest is signed out
-        c.execute("DELETE FROM sessions WHERE user = ? AND token NOT IN (SELECT token FROM sessions "
-                  "WHERE user = ? ORDER BY used DESC, rowid DESC LIMIT 10)", (user, user))
+        c.execute("DELETE FROM sessions WHERE user_id = %s AND token NOT IN (SELECT token FROM sessions "
+                  "WHERE user_id = %s ORDER BY used DESC, n DESC LIMIT 10)", (user, user))
         return token
 
     def user_for(c, subject):
+        """The id of the account, made if there is none. Holds its lock afterwards."""
         key = hmac.new(secret.encode(), subject.encode(), hashlib.sha256).hexdigest()
-        row = c.execute("SELECT id FROM users WHERE google = ?", (key,)).fetchone()
-        if row:
-            return row["id"]
-        uid = secrets.token_hex(12)
-        c.execute("INSERT INTO users (id, google, nickname, created) VALUES (?, ?, ?, ?)",
-                  (uid, key, f"Nomad {secrets.randbelow(9000) + 1000}", now()))
-        return uid
+        return c.execute(
+            "INSERT INTO users (id, google, nickname, created) VALUES (%s, %s, %s, %s) "
+            "ON CONFLICT (google) DO UPDATE SET google = excluded.google RETURNING id",
+            (secrets.token_hex(12), key, f"Nomad {secrets.randbelow(9000) + 1000}", now())).fetchone()["id"]
 
     # ── signing in ──
     # The app makes a random verifier, opens the browser on /auth/start with its
@@ -316,8 +333,8 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
             raise HTTPException(422, "Start signing in from Day.")
         ours, nonce = secrets.token_urlsafe(32), secrets.token_urlsafe(24)
         with db.writing(c):
-            c.execute("DELETE FROM logins WHERE created < ?", (now() - LOGIN_SECS,))
-            c.execute("INSERT INTO logins VALUES (?, ?, ?, ?, ?, ?)",
+            c.execute("DELETE FROM logins WHERE created < %s", (now() - LOGIN_SECS,))
+            c.execute("INSERT INTO logins VALUES (%s, %s, %s, %s, %s, %s)",
                       (sha(ours), challenge, state, port, nonce, now()))
         response = RedirectResponse(google.authorize_url(client, callback, ours, nonce), 302)
         # Ties the sign-in to this browser: nobody can finish one started elsewhere.
@@ -329,9 +346,7 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
     def auth_callback(request: Request, state: str = "", code: str = "", c=Depends(con)):
         limiter.check(f"auth {ip(request)}", 20)
         cookie = request.cookies.get("__Host-day", "")
-        with db.writing(c):
-            login = c.execute("DELETE FROM logins WHERE state = ? RETURNING *",
-                              (sha(state),)).fetchone()
+        login = c.execute("DELETE FROM logins WHERE state = %s RETURNING *", (sha(state),)).fetchone()
         if login is None or login["created"] < now() - LOGIN_SECS \
                 or not hmac.compare_digest(cookie.encode(), state.encode()):
             return HTMLResponse("<p>This sign-in has expired. Start again from Day.</p>", 400)
@@ -348,8 +363,8 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
             asking.release()
         once = secrets.token_urlsafe(32)
         with db.writing(c):
-            c.execute("DELETE FROM codes WHERE created < ?", (now() - CODE_SECS,))
-            c.execute("INSERT INTO codes VALUES (?, ?, ?, ?)",
+            c.execute("DELETE FROM codes WHERE created < %s", (now() - CODE_SECS,))
+            c.execute("INSERT INTO codes VALUES (%s, %s, %s, %s)",
                       (sha(once), user_for(c, subject), login["challenge"], now()))
         response = RedirectResponse(
             f"http://127.0.0.1:{login['port']}/?code={once}&state={login['app_state']}", 302)
@@ -362,17 +377,18 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
         digest = hashlib.sha256(body.verifier.encode()).digest()
         challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
         token = None
-        with db.writing(c):                             # used once, right or wrong
-            row = c.execute("DELETE FROM codes WHERE code = ? RETURNING *",
+        whose = c.execute("SELECT user_id FROM codes WHERE code = %s", (sha(body.code),)).fetchone()
+        with db.writing(c, whose and whose["user_id"]):     # used once, right or wrong
+            row = c.execute("DELETE FROM codes WHERE code = %s RETURNING *",
                             (sha(body.code),)).fetchone()
             if row and row["created"] >= now() - CODE_SECS \
                     and hmac.compare_digest(challenge, row["challenge"]):
-                token = open_session(c, row["user"])
+                token = open_session(c, row["user_id"])
         if token is None:
             raise HTTPException(400, "This code is not valid (any more).")
         return {"token": token}
 
-    if dev_key:                                         # only ever in the testing environment
+    if dev_key:                                         # never in production
         @app.post("/dev/login/{name}")
         def dev_login(request: Request, name: str, x_dev_key: str = Header(""), c=Depends(con)):
             limiter.check(f"auth {ip(request)}", 60)
@@ -383,11 +399,11 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
 
     @app.post("/auth/logout")
     def logout(everywhere: bool = False, user=Depends(me), c=Depends(con)):
-        with db.writing(c):
+        with db.writing(c, user["id"]):
             if everywhere:
-                c.execute("DELETE FROM sessions WHERE user = ?", (user["id"],))
+                c.execute("DELETE FROM sessions WHERE user_id = %s", (user["id"],))
             else:
-                c.execute("DELETE FROM sessions WHERE token = ?", (user["token"],))
+                c.execute("DELETE FROM sessions WHERE token = %s", (user["token"],))
         return {"ok": True}
 
     # ── the account ──
@@ -399,11 +415,11 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
     @app.patch("/me")
     def rename(body: MeIn, user=Depends(me), c=Depends(con)):
         name = clean_name(body.nickname)
-        with acting(c, user):
+        with acting(c, user, groups=True):
             no_twin(name, c.execute(
                 "SELECT DISTINCT u.id, u.nickname FROM members mine JOIN members m ON m.team = mine.team "
-                "JOIN users u ON u.id = m.user WHERE mine.user = ?", (user["id"],)), user)
-            c.execute("UPDATE users SET nickname = ? WHERE id = ?", (name, user["id"]))
+                "JOIN users u ON u.id = m.user_id WHERE mine.user_id = %s", (user["id"],)), user)
+            c.execute("UPDATE users SET nickname = %s WHERE id = %s", (name, user["id"]))
         return {"nickname": name}
 
     @app.get("/me/export")
@@ -422,18 +438,17 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
             return [dict(r) for r in c.execute(sql, (user["id"],))]
         return {"nickname": user["nickname"], "plan": user["plan"], "created": user["created"],
                 "groups": all_of("SELECT t.name, m.joined FROM members m JOIN teams t "
-                                 "ON t.id = m.team WHERE m.user = ?"),
-                "totals": all_of("SELECT day, minutes, tasks FROM totals WHERE user = ?"),
-                "items": all_of("SELECT kind, id, changed, body FROM items WHERE user = ?")}
+                                 "ON t.id = m.team WHERE m.user_id = %s"),
+                "totals": all_of("SELECT day::text, minutes, tasks FROM totals WHERE user_id = %s"),
+                "items": all_of("SELECT kind, id, changed, body FROM items WHERE user_id = %s")}
 
     @app.delete("/me")
     def delete_me(user=Depends(me), c=Depends(con)):
         """The account and all it has. A group you own goes to its oldest other member."""
-        with acting(c, user):
-            for t in c.execute("SELECT id FROM teams WHERE owner = ?", (user["id"],)).fetchall():
+        with acting(c, user, groups=True):
+            for t in c.execute("SELECT id FROM teams WHERE owner = %s", (user["id"],)).fetchall():
                 leave(c, t["id"], user["id"])
-            c.execute("DELETE FROM users WHERE id = ?", (user["id"],))
-        db.forget_old_pages(c)
+            c.execute("DELETE FROM users WHERE id = %s", (user["id"],))
         return {"ok": True}
 
     # ── groups ──
@@ -448,7 +463,7 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
     def team_of(c, tid, user):
         """A group the user is in. To everybody else it does not exist."""
         row = c.execute("SELECT t.* FROM teams t JOIN members m ON m.team = t.id "
-                        "WHERE t.id = ? AND m.user = ?", (tid, user["id"])).fetchone()
+                        "WHERE t.id = %s AND m.user_id = %s", (tid, user["id"])).fetchone()
         if row is None:
             raise HTTPException(404, "There is no such group.")
         return row
@@ -460,17 +475,17 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
         return team
 
     def leave(c, tid, uid):
-        c.execute("DELETE FROM members WHERE team = ? AND user = ?", (tid, uid))
-        heir = c.execute("SELECT user FROM members WHERE team = ? ORDER BY joined, rowid LIMIT 1",
+        c.execute("DELETE FROM members WHERE team = %s AND user_id = %s", (tid, uid))
+        heir = c.execute("SELECT user_id FROM members WHERE team = %s ORDER BY joined, n LIMIT 1",
                          (tid,)).fetchone()
         if heir is None:
-            c.execute("DELETE FROM teams WHERE id = ?", (tid,))
+            c.execute("DELETE FROM teams WHERE id = %s", (tid,))
         else:
-            c.execute("UPDATE teams SET owner = ? WHERE id = ? AND owner = ?",
-                      (heir["user"], tid, uid))
+            c.execute("UPDATE teams SET owner = %s WHERE id = %s AND owner = %s",
+                      (heir["user_id"], tid, uid))
 
     def room_for_group(c, user):
-        n = c.execute("SELECT count(*) FROM members WHERE user = ?", (user["id"],)).fetchone()[0]
+        n = c.execute("SELECT count(*) n FROM members WHERE user_id = %s", (user["id"],)).fetchone()["n"]
         if n >= PLANS[user["plan"]]["groups"]:
             raise HTTPException(402, f"You are in {n} groups, the most your plan allows.")
 
@@ -482,8 +497,8 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
     def groups(week: str = "", user=Depends(me), c=Depends(con)):
         """All groups of the user; with a week also how each is doing, and the user's place."""
         out = [show(t, user) for t in c.execute(
-            "SELECT t.* FROM teams t JOIN members m ON m.team = t.id WHERE m.user = ? "
-            "ORDER BY m.joined, m.rowid", (user["id"],)).fetchall()]
+            "SELECT t.* FROM teams t JOIN members m ON m.team = t.id WHERE m.user_id = %s "
+            "ORDER BY m.joined, m.n", (user["id"],)).fetchall()]
         for g in out if week else ():
             rows = ranking(c, g["id"], week)[1]
             mine = next((r["minutes"] for r in rows if r["id"] == user["id"]), 0)
@@ -500,20 +515,20 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
             raise HTTPException(422, "Which week?") from None
         return first, c.execute(
             "SELECT u.id, u.nickname, coalesce(sum(t.minutes), 0) minutes, "
-            "coalesce(sum(t.tasks), 0) tasks FROM members m JOIN users u ON u.id = m.user "
-            "LEFT JOIN totals t ON t.user = u.id AND t.day BETWEEN ? AND ? AND t.day >= "
-            "date(m.joined, 'unixepoch', '-1 day') WHERE m.team = ? "
-            "GROUP BY u.id ORDER BY minutes DESC, tasks DESC, u.nickname",
-            (first.isoformat(), last.isoformat(), tid)).fetchall()
+            "coalesce(sum(t.tasks), 0) tasks FROM members m JOIN users u ON u.id = m.user_id "
+            "LEFT JOIN totals t ON t.user_id = u.id AND t.day BETWEEN %s AND %s AND t.day >= "
+            "(to_timestamp(m.joined) AT TIME ZONE 'UTC')::date - 1 WHERE m.team = %s "
+            "GROUP BY u.id ORDER BY minutes DESC, tasks DESC, u.nickname COLLATE \"C\"",
+            (first, last, tid)).fetchall()
 
     @app.post("/groups")
     def create_group(body: TeamIn, user=Depends(me), c=Depends(con)):
         name, tid = clean_name(body.name, 40), secrets.token_hex(8)
-        with acting(c, user):
+        with acting(c, user, groups=True):
             room_for_group(c, user)
-            c.execute("INSERT INTO teams VALUES (?, ?, ?, ?, ?, ?)",
+            c.execute("INSERT INTO teams VALUES (%s, %s, %s, %s, %s, %s)",
                       (tid, name, new_invite(), user["id"], body.goal, now()))
-            c.execute("INSERT INTO members VALUES (?, ?, ?)", (tid, user["id"], now()))
+            c.execute("INSERT INTO members (team, user_id, joined) VALUES (%s, %s, %s)", (tid, user["id"], now()))
         return show(team_of(c, tid, user), user)
 
     @app.post("/groups/join")
@@ -521,35 +536,35 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
         limiter.check(f"join {user['id']}", 10)         # guessing codes is hopeless, and slow
         limiter.check(f"join {ip(request)}", 30)
         invite = re.sub(r"[\s-]", "", body.invite).upper()
-        with acting(c, user):
-            team = c.execute("SELECT * FROM teams WHERE invite = ?", (invite,)).fetchone()
+        with acting(c, user, groups=True):
+            team = c.execute("SELECT * FROM teams WHERE invite = %s", (invite,)).fetchone()
             if team is None:
                 raise HTTPException(404, "No group has this code.")
-            here = c.execute("SELECT u.id, u.nickname FROM members m JOIN users u ON u.id = m.user "
-                             "WHERE m.team = ?", (team["id"],)).fetchall()
+            here = c.execute("SELECT u.id, u.nickname FROM members m JOIN users u ON u.id = m.user_id "
+                             "WHERE m.team = %s", (team["id"],)).fetchall()
             if user["id"] not in [p["id"] for p in here]:
                 room_for_group(c, user)
-                plan = c.execute("SELECT plan FROM users WHERE id = ?", (team["owner"],)).fetchone()
+                plan = c.execute("SELECT plan FROM users WHERE id = %s", (team["owner"],)).fetchone()
                 if len(here) >= PLANS[plan["plan"]]["members"]:
                     raise HTTPException(402, "This group is full.")
                 no_twin(user["nickname"], here, user)
-                c.execute("INSERT INTO members VALUES (?, ?, ?)", (team["id"], user["id"], now()))
+                c.execute("INSERT INTO members (team, user_id, joined) VALUES (%s, %s, %s)", (team["id"], user["id"], now()))
         return show(team, user)
 
     @app.patch("/groups/{tid}")
     def change_group(tid: str, body: TeamIn, user=Depends(me), c=Depends(con)):
         name = clean_name(body.name, 40)
-        with acting(c, user):
+        with acting(c, user, groups=True):
             owned(c, tid, user)
-            c.execute("UPDATE teams SET name = ?, goal = ? WHERE id = ?", (name, body.goal, tid))
+            c.execute("UPDATE teams SET name = %s, goal = %s WHERE id = %s", (name, body.goal, tid))
         return show(team_of(c, tid, user), user)
 
     @app.post("/groups/{tid}/invite")
     def renew_invite(tid: str, user=Depends(me), c=Depends(con)):
         """A new code; the old one stops working."""
-        with acting(c, user):
+        with acting(c, user, groups=True):
             owned(c, tid, user)
-            c.execute("UPDATE teams SET invite = ? WHERE id = ?", (new_invite(), tid))
+            c.execute("UPDATE teams SET invite = %s WHERE id = %s", (new_invite(), tid))
         return show(team_of(c, tid, user), user)
 
     @app.delete("/groups/{tid}/members/{uid}")
@@ -557,11 +572,11 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
         """Leave (uid "me"), or, as the owner, remove somebody. Who is removed knows the
         invite code, so the group gets a new one."""
         uid = user["id"] if uid == "me" else uid
-        with acting(c, user):
+        with acting(c, user, groups=True):
             (team_of if uid == user["id"] else owned)(c, tid, user)
             leave(c, tid, uid)
             if uid != user["id"]:
-                c.execute("UPDATE teams SET invite = ? WHERE id = ?", (new_invite(), tid))
+                c.execute("UPDATE teams SET invite = %s WHERE id = %s", (new_invite(), tid))
         return {"ok": True}
 
     @app.get("/groups/{tid}/board")
@@ -577,25 +592,24 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
     @app.put("/totals")
     def put_totals(body: TotalsIn, user=Depends(me), c=Depends(con)):
         """Minutes and finished tasks per day. Only the last days can still change."""
-        today = dt.datetime.fromtimestamp(now(), dt.timezone.utc).date()
+        today, rows = dt.datetime.fromtimestamp(now(), dt.timezone.utc).date(), []
         for t in body.totals:
             try:
-                ago = (today - dt.date.fromisoformat(t.day)).days
+                day = dt.date.fromisoformat(t.day)
             except ValueError:
                 raise HTTPException(422, "Not a day.") from None
-            if not -1 <= ago <= 8:
+            if not -1 <= (today - day).days <= 8:
                 raise HTTPException(422, "Only the last week can change.")
+            rows.append((user["id"], day, min(t.minutes, MAX_DAY_MINUTES), t.tasks))
         with acting(c, user):
-            c.executemany("INSERT INTO totals VALUES (?, ?, ?, ?) ON CONFLICT (user, day) "
-                          "DO UPDATE SET minutes = excluded.minutes, tasks = excluded.tasks",
-                          [(user["id"], t.day, min(t.minutes, MAX_DAY_MINUTES), t.tasks)
-                           for t in body.totals])
+            c.executemany("INSERT INTO totals VALUES (%s, %s, %s, %s) ON CONFLICT (user_id, day) "
+                          "DO UPDATE SET minutes = excluded.minutes, tasks = excluded.tasks", rows)
         return {"ok": True}
 
     # ── sync ──
     def copy_of(c, uid):
         """The number of the user's synced copy: one more each time it is erased."""
-        row = c.execute("SELECT times FROM erased WHERE user = ?", (uid,)).fetchone()
+        row = c.execute("SELECT times FROM erased WHERE user_id = %s", (uid,)).fetchone()
         return row["times"] if row else 0
 
     def same_copy(c, uid, meant):
@@ -609,10 +623,9 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
         """Forget the synced copy. Not the same as deleting the items: the user's computers
         keep theirs, see the new number and stop syncing until the user turns it on again."""
         with acting(c, user):
-            c.execute("DELETE FROM items WHERE user = ?", (user["id"],))
-            c.execute("INSERT INTO erased VALUES (?, 1) ON CONFLICT (user) "
-                      "DO UPDATE SET times = times + 1", (user["id"],))
-        db.forget_old_pages(c)
+            c.execute("DELETE FROM items WHERE user_id = %s", (user["id"],))
+            c.execute("INSERT INTO erased VALUES (%s, 1) ON CONFLICT (user_id) "
+                      "DO UPDATE SET times = erased.times + 1", (user["id"],))
         return {"ok": True}
 
     @app.post("/sync")
@@ -628,8 +641,8 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
                 copy = same_copy(c, uid, body.copy_)    # it may have been erased just now
                 store(c, user, body.changes)
         rows, size, more = [], 0, False
-        for r in c.execute("SELECT seq, kind, id, changed, body FROM items WHERE user = ? "
-                           "AND seq > ? ORDER BY seq LIMIT ?", (uid, body.since, PAGE + 1)):
+        for r in c.execute("SELECT seq, kind, id, changed, body FROM items WHERE user_id = %s "
+                           "AND seq > %s ORDER BY seq LIMIT %s", (uid, body.since, PAGE + 1)):
             size += len((r["body"] or "").encode()) + 100
             if len(rows) == PAGE or (rows and size > PAGE_BYTES):
                 more = True
@@ -641,21 +654,24 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
 
     def store(c, user, changes):
         uid, soon = user["id"], (now() + 300) * 1000
-        seq = c.execute("SELECT seq FROM users WHERE id = ?", (uid,)).fetchone()["seq"]
+        seq = c.execute("SELECT seq FROM users WHERE id = %s", (uid,)).fetchone()["seq"]
+        latest = {(r["kind"], r["id"]): r["changed"] for r in c.execute(
+            "SELECT kind, id, changed FROM items WHERE user_id = %s AND id = ANY(%s)",
+            (uid, [ch.id for ch in changes]))}
+        rows = []
         for ch in changes:
             changed = min(ch.changed, soon)             # a clock far ahead must not win for ever
-            old = c.execute("SELECT changed FROM items WHERE user = ? AND kind = ? AND id = ?",
-                            (uid, ch.kind, ch.id)).fetchone()
-            if old and old["changed"] >= changed:
+            if latest.get((ch.kind, ch.id), -1) >= changed:
                 continue
             seq += 1
-            c.execute("INSERT INTO items VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT "
-                      "(user, kind, id) DO UPDATE SET seq = excluded.seq, "
-                      "changed = excluded.changed, body = excluded.body",
-                      (uid, ch.kind, ch.id, seq, changed, ch.body))
-        c.execute("UPDATE users SET seq = ? WHERE id = ?", (seq, uid))
-        used = c.execute("SELECT coalesce(sum(length(CAST(coalesce(body, '') AS BLOB)) "
-                         "+ 100), 0) FROM items WHERE user = ?", (uid,)).fetchone()[0]
+            latest[ch.kind, ch.id] = changed
+            rows.append((uid, ch.kind, ch.id, seq, changed, ch.body))
+        c.executemany("INSERT INTO items VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT "
+                      "(user_id, kind, id) DO UPDATE SET seq = excluded.seq, "
+                      "changed = excluded.changed, body = excluded.body", rows)
+        c.execute("UPDATE users SET seq = %s WHERE id = %s", (seq, uid))
+        used = c.execute("SELECT coalesce(sum(octet_length(coalesce(body, '')) + 100), 0) used "
+                         "FROM items WHERE user_id = %s", (uid,)).fetchone()["used"]
         if used > PLANS[user["plan"]]["bytes"]:
             raise HTTPException(402, "Your sync space is full.")            # nothing is kept
 

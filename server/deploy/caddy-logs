@@ -1,0 +1,32 @@
+# day-logs {{{
+# The privacy page says addresses are not saved. Day's sites log to "day": no access log,
+# and errors without the request. The proxy's own warnings are shared by every site, so
+# those only lose the address and the one-time codes of a sign-in. Everything else in this
+# file logs as before.
+{
+	log default {
+		exclude http.log.error.day http.handlers.reverse_proxy
+	}
+	log day-errors {
+		include http.log.error.day
+		format filter {
+			wrap json
+			request delete
+		}
+	}
+	log proxy-warnings {
+		include http.handlers.reverse_proxy
+		format filter {
+			wrap json
+			request>remote_ip delete
+			request>remote_port delete
+			request>client_ip delete
+			request>headers>X-Forwarded-For delete
+			request>uri query {
+				delete code
+				delete state
+			}
+		}
+	}
+}
+# }}} day-logs

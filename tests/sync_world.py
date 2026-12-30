@@ -57,14 +57,16 @@ class PretendServer:
 class RealServer:
     """The same through server/app.py itself, without a socket."""
 
-    def __init__(self, world, folder):
+    def __init__(self, world):
         from fastapi.testclient import TestClient
         from server import app
-        self.app = app.create_app({"DAY_ENV": "testing", "DAY_DB": os.path.join(folder, "server.db"),
+        from server.tests import pg
+        self.app = app.create_app({"DAY_ENV": "testing", "DAY_DB": pg.fresh(),
                                    "DAY_URL": "https://day.test", "DAY_SECRET": "s" * 40,
                                    "DAY_DEV_KEY": "dev"}, clock=lambda: world.t)
         self.app.state.limiter.check = lambda *_a: None
         self.http = TestClient(self.app, base_url="https://day.test")
+        self.close = self.app.state.pool.close
 
     def login(self, name):
         return self.http.post(f"/dev/login/{name}", headers={"X-Dev-Key": "dev"}).json()["token"]
@@ -367,7 +369,7 @@ if __name__ == "__main__":               # python tests/sync_world.py FROM TO [S
     for number in range(first, last):
         with tempfile.TemporaryDirectory() as tmp:
             odd = number % 4
-            made = (lambda world, tmp=tmp: RealServer(world, tmp)) if "real" in sys.argv else None
+            made = RealServer if "real" in sys.argv else None
             try:
                 book_, _pcs = storm(tmp, number, many, made, crashes=number % 5 == 4,
                                     travel=number % 3 == 0,

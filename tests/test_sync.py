@@ -22,8 +22,11 @@ from sync_world import DAY, HOUR, Computer, PretendServer, RealServer, World, me
 def world(request, tmp_path):
     if request.param == "real":
         pytest.importorskip("fastapi")
-        return World(tmp_path, lambda w: RealServer(w, str(tmp_path)))
-    return World(tmp_path)
+        w = World(tmp_path, RealServer)
+        yield w
+        w.server.close()
+    else:
+        yield World(tmp_path)
 
 
 @pytest.fixture
@@ -837,4 +840,4 @@ def test_a_storm_loses_nothing(tmp_path, seed):
 
 def test_a_storm_at_the_real_server(tmp_path):
     pytest.importorskip("fastapi")
-    storm(str(tmp_path), 99, 300, lambda w: RealServer(w, str(tmp_path)))
+    storm(str(tmp_path), 99, 300, RealServer)

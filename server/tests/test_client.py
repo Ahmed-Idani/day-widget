@@ -19,13 +19,14 @@ from day.teams import groups_view, week_of  # noqa: E402
 from day.timelog import TimeLog  # noqa: E402
 from day_core import Store  # noqa: E402
 from server.app import create_app  # noqa: E402
+from server.tests import pg  # noqa: E402
 from server.tests.test_server import id_token  # noqa: E402
 
 
 @pytest.fixture
 def server(tmp_path):
     nonce = {}
-    app = create_app({"DAY_ENV": "production", "DAY_DB": str(tmp_path / "s.db"), "DAY_URL": "https://day.test",
+    app = create_app({"DAY_ENV": "production", "DAY_DB": pg.fresh(), "DAY_URL": "https://day.test",
                       "DAY_SECRET": "s" * 40, "GOOGLE_CLIENT_ID": "client", "GOOGLE_CLIENT_SECRET": "x"},
                      exchange=lambda _c, _s, _r, code: id_token(
                          iss="https://accounts.google.com", aud="client", sub=code,
