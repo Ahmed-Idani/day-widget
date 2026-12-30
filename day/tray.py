@@ -1,5 +1,5 @@
 """The icon in the bar beside the other programs' icons: what it shows and what its
-menu holds, as plain data. No GTK, no Qt.
+menu holds, as plain data. No UI imports.
 
 Timer is the one place where the icon meets the focus timer.
 """

@@ -20,7 +20,7 @@ from day.scenes.journey import FIRES_S, JourneyScene, Layout, Moment, tidy  # no
 from day.scenes.pen import WIDE  # noqa: E402
 from day.scenes.plates import fit_text, plate  # noqa: E402
 from scene_pictures import Bitmap, Host, picture  # noqa: E402
-from scenes import DRAW_CALLS  # noqa: E402
+from day.repaint import DRAW_CALLS  # noqa: E402
 
 NOW = Moment("24:13", "Thesis", "running", 0.4, 18.75, 7)
 CARD = (330, 400)

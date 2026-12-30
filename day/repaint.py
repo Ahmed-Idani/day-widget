@@ -11,6 +11,11 @@ The scene knows nothing about this.
 """
 
 
+# All that a scene may call to draw, from cairo's Context. A canvas has just these (day/qt/painter.py).
+DRAW_CALLS = ("rectangle", "fill", "set_source_rgb", "set_source_rgba",
+              "save", "restore", "paint", "clip")
+
+
 class Step:
     """One drawing step: its kind ("fill", "clip", "paint", "save" or "restore"),
     its colour (r, g, b, a) and its rectangles [(x, y, w, h)]."""
@@ -83,7 +88,7 @@ def _pairs(a, b):
 
 def _add(found, rects):
     """Add the rectangles of one step, as one box when they fill most of it: the
-    hundreds of cells of a worm are one place on the card, drifting sand is not."""
+    hundreds of cells of a camel are one place on the card, drifting sand is not."""
     if len(rects) > 8:
         x0, y0 = min(r[0] for r in rects), min(r[1] for r in rects)
         x1, y1 = max(r[0] + r[2] for r in rects), max(r[1] + r[3] for r in rects)
@@ -97,7 +102,7 @@ def changed(before, after):
     """A set of rectangles that covers every difference, or None: repaint it all.
 
     Steps are paired from the front and from the back; what is left in the
-    middle (a worm that was not there before) changed as a whole. Outside the
+    middle (a camel that was not there before) changed as a whole. Outside the
     returned rectangles both recordings do the same steps in the same order, so
     those pixels cannot differ. Steps that kept their rectangles also keep what
     the UI made from them.

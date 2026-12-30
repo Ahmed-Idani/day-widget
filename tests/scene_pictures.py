@@ -2,7 +2,7 @@
 
     PYTHONPATH=. python tests/scene_pictures.py OUT_FOLDER [desert|sea|forest|wonders|nightrain] [name ...]
 
-Bitmap offers the calls in scenes.DRAW_CALLS and paints them into plain bytes;
+Bitmap offers the calls in day.repaint.DRAW_CALLS and paints them into plain bytes;
 png() writes them down. Without names all pictures of the theme are made.
 """
 import os
@@ -16,7 +16,7 @@ from day.scenes.journey import JourneyScene, MiniJourney, Moment
 from day.scenes.nightrain import MiniNightRain, NightRainScene
 from day.scenes.sea import MiniSea, SeaScene
 from day.scenes.wonders import MiniWonders, WondersScene
-from look import look_from_settings
+from day.look import look_of
 
 
 class Host:
@@ -24,7 +24,7 @@ class Host:
 
     def __init__(self, size=(540, 636), anim=True, now=1000.0, **settings):
         self.size_, self.t = size, now
-        self.look_ = look_from_settings(dict(settings, anim=anim))
+        self.look_ = look_of(dict(settings, anim=anim))
 
     def look(self):
         return self.look_

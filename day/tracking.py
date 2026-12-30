@@ -1,6 +1,6 @@
-"""What the TIME page shows and what can be done there, as plain data. No GTK, no Qt.
+"""What the TIME page shows and what can be done there, as plain data. No UI imports.
 
-Like day/viewmodels.py, for the time tracker: every rule about what to show is
+Every rule about what to show is
 here and is tested without a screen.
 
 One thing runs at a time. While it does nothing else can be started: it is

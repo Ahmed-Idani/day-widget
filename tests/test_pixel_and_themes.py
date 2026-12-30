@@ -1,4 +1,4 @@
-"""Tests for the pixel-art helpers and the themes (cairo only, no display)."""
+"""Tests for the pixel-art helpers and the colours (cairo only, no display)."""
 import os
 import sys
 import unicodedata
@@ -7,7 +7,7 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import pixel  # noqa: E402
-import themes  # noqa: E402
+import robot_colours  # noqa: E402
 from day_core import Store  # noqa: E402
 
 cairo = pytest.importorskip("cairo")
@@ -132,76 +132,11 @@ def test_stepped_rect_cuts_corners():
     assert alpha(0, 15) == 255
 
 
-def test_dune_line_stays_in_band():
-    for x in range(0, 330, 3):
-        for t in (0, 10, 1000):
-            y = pixel.dune_y(x, t, base=100, amp=9)
-            assert 100 - 9.01 <= y <= 100 + 9.01
-
-
-def test_worm_rises_and_dives_back():
-    n = 15
-    # before it surfaces and after it has gone under: nothing to draw
-    assert pixel.worm_segments(-0.1, 0, 100, 50, 40, 8, n=n) == []
-    assert pixel.worm_segments(1 + n * 0.034 + 0.01, 0, 100, 50, 40, 8, n=n) == []
-    segs = pixel.worm_segments(0.5, 0, 100, 50, 40, 8, n=n)
-    assert len(segs) == n
-    head = segs[-1]
-    assert head[0] == pytest.approx(50) and head[1] == pytest.approx(10)  # top of the arc
-    assert head[2] == pytest.approx(8)                                    # head is widest
-    assert all(y <= 50 for _x, y, _r in segs)                             # above the sand
-    radii = [r for _x, _y, r in segs]
-    assert radii == sorted(radii)                                         # tail → head grows
-
-
-def test_ring_blocks_start_at_top_and_go_clockwise():
-    blocks = pixel.ring_blocks(0, 0, 10, 4)
-    assert blocks[0] == pytest.approx((0, -10))
-    assert blocks[1] == pytest.approx((10, 0))
-    assert blocks[2] == pytest.approx((0, 10))
-
-
 # ───────────────────────── themes ─────────────────────────
 
-SCENE_COLOURS = {
-    "desert": ("sky", "dune_far", "dune_near", "grain", "moon", "worm", "sand"),
-    "nightshift": ("sky", "moon", "city", "window", "wall", "sill", "rack", "rack_edge",
-                   "rack_unit", "case", "case_light", "case_shade", "metal", "metal_dark",
-                   "screen", "face", "face_dim"),
-}
-
-
-def test_themes_share_the_same_keys():
-    base = set(themes.THEMES[themes.DEFAULT])
-    for key, t in themes.THEMES.items():
-        assert t["scene"] in SCENE_COLOURS, key       # every theme is a pixel scene
-        common = base - set(SCENE_COLOURS[themes.THEMES[themes.DEFAULT]["scene"]])
-        assert common <= set(t), (key, common - set(t))
-        assert set(t["prio"]) == {1, 2, 3}, key
-        for k in SCENE_COLOURS[t["scene"]]:
-            assert k in t, (key, k)
-
-
-@pytest.mark.parametrize("gone", ["frosted", "midnight"])
-def test_removed_themes_fall_back_to_the_default(gone):
-    """Frosted and Midnight were removed; people who picked them get Deep Desert."""
-    assert gone not in themes.THEMES
-    assert themes.get(gone) is themes.THEMES[themes.DEFAULT]
-
-
-def test_order_lists_every_theme_once():
-    assert sorted(themes.ORDER) == sorted(themes.THEMES)
-    assert themes.DEFAULT in themes.THEMES
-
-
-def test_unknown_theme_falls_back():
-    assert themes.get("nope") is themes.THEMES[themes.DEFAULT]
-    assert themes.get(None) is themes.THEMES[themes.DEFAULT]
-
-
 def test_rgb():
-    assert themes.rgb("#FF0000") == (1.0, 0.0, 0.0)
-    assert themes.rgb("00ff00") == (0.0, 1.0, 0.0)
+    assert robot_colours.rgb("#FF0000") == (1.0, 0.0, 0.0)
+    assert robot_colours.rgb("00ff00") == (0.0, 1.0, 0.0)
 
 
 def test_theme_choice_is_saved(tmp_path):

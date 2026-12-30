@@ -1,19 +1,28 @@
 """What all scenes of the timer page share: the Moment, frames, events, kept parts. No UI imports.
 
-    scene = JourneyScene(host)              # host as in scenes.py: look(), size(), now()
+    scene = JourneyScene(host)
     scene.show(Moment(time="24:13", name="Thesis", state="running",
                       progress=0.4, hour=18.6, place=7))
     scene.draw(cr)
 
 show() is all the page has to call when something is different (once a second
-while the time runs). Frames work as with every scene (scenes.py): the UI asks
-interval() and calls tick(). A scene wants frames only while somebody travels,
+while the time runs). A scene never starts a timer itself: the UI owns it, asks
+interval() for the milliseconds until the next frame (None: no timer) and calls
+tick(), which is True when the picture is another one. A scene wants frames only while somebody travels,
 a fire burns or an event plays; never when it is paused, with animations off,
 or when nobody has looked for a minute.
 
 A scene knows no date and no clock of its own: the time of day, the time to
 show and the way that is done (progress 0..1) are in the Moment. The same
 Moment at the same host.now() is the same picture.
+
+The host is what the UI gives a scene:
+    host.look()     the current look.Look (px: how big an art pixel is; anim: moving or not)
+    host.size()     (width, height) of the card, in screen pixels
+    host.now()      a clock that only goes forward, in seconds
+
+draw(cr) may use the calls in repaint.DRAW_CALLS and nothing else. It draws the whole picture
+every time; the UI finds out by itself which part changed (repaint.py).
 """
 import math
 from collections import deque
@@ -149,7 +158,7 @@ def time_on(sheet, c, text):
 
 class Stage:
     """What every scene for the timer page has: the Moment, the frames, the two events and
-    the parts that are kept. The interface is the one in scenes.py, plus show().
+    the parts that are kept. The interface is described at the top of this file.
 
     A scene says in _sheets() what lies on top of what, and has its own colours() and
     place_number(). It needs nobody who walks: that is the business of _sheets()."""

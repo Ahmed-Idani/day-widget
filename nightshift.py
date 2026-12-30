@@ -2,8 +2,7 @@
 
 His rack has one lamp per task; finishing a task turns a lamp green. Cron looks
 around while there is work left, cheers when a task is done, and sleeps once the
-day is complete. Cairo-style drawing only (see scenes.py for the calls a scene
-may use), no GTK, no GLib: the UI runs the frames. Everything is drawn from
+day is complete. Cairo-style drawing only (repaint.DRAW_CALLS): the UI runs the frames. Everything is drawn from
 rectangles on the pixel grid, so it works at every pixel size.
 """
 import random
@@ -92,8 +91,7 @@ class NightScene:
     """Draws the card background and runs the robot.
 
     While nothing happens it only redraws when the picture changes, about once
-    a second. The interface (host, start/stop, interval, tick, draw, events) is
-    in scenes.py.
+    a second. The interface is described in stage.py.
     """
 
     def __init__(self, host):

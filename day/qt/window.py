@@ -111,7 +111,7 @@ def window_flags(system=None):
     else:
         # Not "stays on bottom": on GNOME that puts the widget under the
         # desktop-icons window, which then takes every click (AGENTS.md). Like
-        # the GTK widget, it lowers itself when it loses focus instead.
+        # all versions, it lowers itself when it loses focus instead.
         flags |= Qt.WindowType.Tool
     return flags
 

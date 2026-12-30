@@ -1,4 +1,4 @@
-"""What the GROUPS page shows, and what a group gets to know. No GTK, no Qt, no network."""
+"""What the GROUPS page shows, and what a group gets to know. No UI imports, no network."""
 import datetime as dt
 import re
 from dataclasses import dataclass

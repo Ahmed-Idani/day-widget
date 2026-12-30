@@ -1,4 +1,4 @@
-"""The time tracker: what you worked on, and for how long. No GTK, no Qt.
+"""The time tracker: what you worked on, and for how long. No UI imports.
 
 An entry stands on its own: it has a name and a time, and may belong to a task.
 Tasks are what you plan, entries are what you did, so an entry outlives its task.

@@ -177,7 +177,7 @@ def main(args):
     if len(args) >= 2 and args[0] == "--snapshot":
         return snapshot(args[1], args[2] if len(args) > 2 else "timer")
     if sys.platform.startswith("linux") and os.environ.get("WAYLAND_DISPLAY"):
-        # As in GTK: Wayland does not let a window place itself, and it must
+        # Wayland does not let a window place itself, and it must
         # remember where it was put. XWayland does.
         os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
     app = QApplication(sys.argv[:1])

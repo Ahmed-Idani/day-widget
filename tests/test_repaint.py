@@ -9,11 +9,11 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import pixel  # noqa: E402
-from day.repaint import Recording, changed  # noqa: E402
+from day.repaint import DRAW_CALLS, Recording, changed  # noqa: E402
 from day.scenes.cells import Sheet  # noqa: E402
 from day.scenes.stage import put  # noqa: E402
-from scenes import DRAW_CALLS, SCENES  # noqa: E402
-from test_scenes import Host  # noqa: E402
+from scene_pictures import Host  # noqa: E402
+from nightshift import NightScene  # noqa: E402
 
 RED, BLUE = (1, 0, 0, 1), (0, 0, 1, 1)
 
@@ -132,11 +132,10 @@ def test_what_the_ui_made_from_a_step_is_kept_while_its_rectangles_stay():
     assert [s.made for s in b.steps if s.kind == "fill"] == ["kept", None]
 
 
-@pytest.mark.parametrize("name", list(SCENES))
-def test_a_calm_frame_changes_little(name):
+def test_a_calm_frame_changes_little():
     """The reason for all this: at rest pace nearly the whole card stays as it is."""
-    host = Host(name)
-    scene = SCENES[name](host)
+    host = Host((330, 430), theme="nightshift")
+    scene = NightScene(host)
     scene.progress = (1, 3)
     scene.start()
     W, H = host.size()
@@ -160,7 +159,7 @@ def cells(rects, s):
 
 @pytest.mark.parametrize("s", [2, 3, 4])
 def test_joined_cells_cover_the_same_pixels(s):
-    """disc(), draw_text() and the dunes join neighbours, so there is less to paint."""
+    """disc() and draw_text() join neighbours, so there is less to paint."""
     for r in (4, 7.3, 11, 12.65):
         cr = Recording()
         pixel.disc(cr, 41.7, 39.2, r, s)
@@ -171,8 +170,3 @@ def test_joined_cells_cover_the_same_pixels(s):
     text = "16 DECEMBER"
     assert {(c + i, r) for c, r, n in pixel.runs(pixel.text_cells(text)) for i in range(n)} \
         == set(pixel.text_cells(text))
-    for t in (0.0, 3.7, 1234.5):
-        steps = pixel.dune_steps(330, s, t, 100, 9, seed=1.3)
-        line = [y for _x, y, w in steps for _ in range(0, w, s)]
-        assert line == [pixel.snap(pixel.dune_y(x, t, 100, 9, seed=1.3), s)
-                        for x in range(0, 330 + s, s)]

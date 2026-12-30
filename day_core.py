@@ -1,4 +1,4 @@
-"""Day — data model, no GTK.
+"""The data file: settings, days and old tasks. Standard library only.
 
 Everything here is plain Python so it can be tested without a display.
 The file format is a single JSON document:

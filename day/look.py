@@ -5,7 +5,7 @@ M and L show the same picture, S a slightly smaller one.
 """
 from dataclasses import dataclass
 
-import themes
+import robot_colours
 from day.scenes import THEMES
 
 
@@ -37,4 +37,4 @@ def look_of(settings):
     """Missing or unknown values are the usual ones."""
     key = settings.get("theme")
     return Look(key if key in THEMES else "desert", SIZES.get(settings.get("size")) or SIZES["m"],
-                bool(settings.get("anim", True)), themes.get("nightshift"))
+                bool(settings.get("anim", True)), robot_colours.COLOURS)

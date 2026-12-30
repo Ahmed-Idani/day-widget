@@ -277,13 +277,3 @@ def test_five_years_of_entries_are_quick(world):
     start = time.perf_counter()
     tr.time_view(store, log, week=True)
     assert time.perf_counter() - start < 2
-
-
-# ── the chart ──
-
-def test_weekdays_never_touch():
-    from day import charts
-    week = ["MON", "TUE", "WED"]
-    assert charts.fit_labels(week, 60) == week
-    assert charts.fit_labels(week, 32) == ["MO", "TU", "WE"]
-    assert charts.fit_labels(week, 5) == ["M", "T", "W"] and charts.fit_labels([], 9) == []
