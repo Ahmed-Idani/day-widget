@@ -1,0 +1,234 @@
+/* Parasang: the install page. The help site has the same look: server/look/day.css.
+   1 values  2 text  3 parts  4 top of a page  5 install page
+   --s is the size of one art pixel. Pictures are drawn at 1 and shown at --s, so pixels stay whole. */
+
+/* ── 1 values ── */
+@font-face { font-family: "Day Pixel"; src: url(art/day.woff) format("woff"); font-display: swap; }
+:root {
+  color-scheme: dark;
+  --ground: #150C15;   /* the page: sand at night */
+  --raised: #221622;   /* what lies on it */
+  --line: #453245;     /* thin lines between things */
+  --edge: #8F768C;     /* borders of fields and quiet buttons */
+  --text: #F6E9D2;
+  --soft: #C9B7A6;     /* second text */
+  --amber: #FFB24A;    /* the one thing to press, links */
+  --teal: #5CF0D0;     /* done, answered, all is well */
+  --coral: #FF8A6B;    /* bugs, reports, deleting */
+  --ink: #2A1008;      /* text on amber, teal and coral */
+  --body: "Ubuntu Sans", Ubuntu, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "Ubuntu Mono", ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --pixel: "Day Pixel", var(--mono);
+  --s: 2px;
+  --wide: 760px;       /* a column to read */
+  /* corners like the ones in the app: one step of 3 px */
+  --cut: polygon(0 3px, 3px 3px, 3px 0, calc(100% - 3px) 0, calc(100% - 3px) 3px, 100% 3px, 100% calc(100% - 3px),
+    calc(100% - 3px) calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 3px calc(100% - 3px), 0 calc(100% - 3px));
+}
+
+/* ── 2 text ── */
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { margin: 0; background: var(--ground); color: var(--text); font: 17px/1.55 var(--body); overflow-wrap: break-word; }
+h1, h2, h3, p, ul, ol, dl, dd, figure, pre, fieldset { margin: 0; padding: 0; border: 0; }
+ul, ol { list-style: none; }
+h1, .pixel { font: 400 30px/40px var(--pixel); }
+h2 { font: 400 30px/40px var(--pixel); }
+h3 { font: 400 20px/30px var(--pixel); }
+a { color: var(--amber); text-underline-offset: 3px; }
+a:hover { color: var(--text); }
+b, strong { font-weight: 600; }
+code, pre, kbd { font-family: var(--mono); font-size: 1em; }
+img { display: block; image-rendering: pixelated; }
+.soft { color: var(--soft); }
+.small { font-size: 15px; }
+:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+.skip { position: absolute; left: 12px; top: -60px; z-index: 9; background: var(--ground); padding: 10px 16px; }
+.skip:focus { top: 12px; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[hidden] { display: none !important; }
+
+/* ── 3 parts ── */
+/* button: a lit plate, as in the app. .quiet for the second choice, .danger for deleting */
+button, .button {
+  display: inline-block; position: relative; z-index: 0; min-height: 50px; padding: 11px 24px 15px; border: 0; cursor: pointer;
+  background: none; color: var(--ink); font: 600 17px/24px var(--body); text-align: center; text-decoration: none;
+}
+button::before, .button::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; clip-path: var(--cut);
+  background: linear-gradient(var(--shine, #FFE3B4) 3px, var(--plate, var(--amber)) 3px calc(100% - 6px), var(--under, #94672B) 0);
+}
+.button:hover { color: var(--ink); }
+button:hover::before, .button:hover::before { filter: brightness(1.1); }
+button:active, .button:active { transform: translateY(3px); }
+/* Google's own button, their picture: not redrawn, not coloured, not resized. A little room to press around it */
+.google { display: inline-block; padding: 5px 0; }
+.google img { width: 180px; height: 40px; image-rendering: auto; }
+button.quiet, .button.quiet { --plate: #3A293A; --shine: #3A293A; --under: #2B1D2B; color: var(--text); }
+.danger { --plate: var(--coral); --shine: #FFD0C0; --under: #94503E; }
+
+/* icon: art/icons.png, eleven little pictures in a row. Always next to a word */
+.icon, .tag::before {
+  content: ""; display: inline-block; flex: none; width: 22px; height: 22px; vertical-align: -5px; image-rendering: pixelated;
+  background: url(art/icons.png) calc(var(--i, 0) * -22px) 0 / 242px 22px;
+}
+.icon.big { width: 44px; height: 44px; background-size: 484px 44px; background-position-x: calc(var(--i, 0) * -44px); }
+.icon.idea, .tag.idea { --i: 1; }
+.icon.bug, .tag.bug { --i: 2; }
+.icon.open, .tag.open { --i: 3; }
+.icon.answered, .tag.answered { --i: 4; }
+.icon.done, .tag.done { --i: 5; }
+.icon.warn, .tag.reported { --i: 6; }
+.icon.eye { --i: 7; }
+.icon.stop { --i: 8; }
+.icon.walk { --i: 9; }
+.icon.ok { --i: 10; }
+.tag { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.tag.by { font-weight: 600; }                          /* the maker of Parasang */
+.tag.by::before { content: none; }
+
+/* fields */
+label, legend { display: block; margin: 26px 0 6px; padding: 0; font-weight: 600; }
+label .soft, legend .soft { font-weight: 400; font-size: 15px; }
+input[type=text], input[type=search], textarea, select {
+  display: block; width: 100%; min-height: 48px; padding: 10px 14px; border: 2px solid var(--edge); border-radius: 0;
+  background: #0E070E; color: var(--text); font: inherit;
+}
+textarea { min-height: 170px; resize: vertical; }
+textarea.short { min-height: 110px; }
+select { width: auto; }
+form button { margin-top: 18px; }
+::placeholder { color: var(--soft); opacity: 1; }
+
+/* .choose: links that choose what a list shows */
+.choose { display: flex; flex-wrap: wrap; gap: 0 22px; }
+.choose a { padding: 10px 0 7px; border-bottom: 3px solid transparent; color: var(--soft); text-decoration: none; }
+.choose a:hover { color: var(--text); }
+.choose[aria-label=Pages] a { color: var(--amber); }
+.choose [aria-current] { color: var(--text); border-color: var(--amber); }
+
+/* .say: a line to notice. .wrong: something did not work, or was reported */
+.say { margin: 22px 0; padding: 14px 18px; background: var(--raised); box-shadow: inset 4px 0 var(--amber); }
+.say + button { margin-top: 0; }
+.wrong { box-shadow: inset 4px 0 var(--coral); }
+
+/* a command to copy */
+.command { display: flex; background: #0E070E; clip-path: var(--cut); }
+.command pre { flex: 1; min-width: 0; padding: 16px 18px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.command button { flex: none; min-width: 84px; margin: 0; background: #3A293A; color: var(--text); }
+.command button::before, .still::before { content: none; }
+.command button:hover { background: #4B374B; }
+.command button:focus-visible { outline-offset: -5px; }
+
+summary { cursor: pointer; padding: 11px 0; }
+summary:hover { text-decoration: underline; text-decoration-color: var(--amber); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+
+/* .row: small things one can do with a post. A <details> there asks before it does something */
+.row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 24px; margin-top: 12px; color: var(--soft); font-size: 15px; }
+.row > a, .row summary { padding: 11px 0; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; list-style: none; }
+.row > a:hover, .row summary:hover { color: var(--text); }
+.row summary::-webkit-details-marker { display: none; }
+.row form { margin: 0; }
+.row button { min-height: 44px; margin: 0; padding: 8px 16px 12px; font-size: 15px; }
+.row details[open] { flex-basis: 100%; padding: 6px 18px 18px; background: var(--raised); box-shadow: inset 4px 0 var(--coral); }
+.row details label { margin-top: 6px; }
+.row details input + button { margin-top: 12px; }
+
+/* ── 4 the top of every page: a strip of the desert, the logo and the way ── */
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 1240px; margin: 0 auto; }
+.logo { flex: none; }
+.logo img { width: 132px; height: 24px; }                 /* sharp only at 24, 48, 72 and 96 px high */
+.way { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 22px; }
+.way a { padding: 8px 0; color: var(--text); text-decoration: none; }
+.way a:hover, .way [aria-current] { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; text-decoration-color: var(--amber); }
+.page { max-width: calc(var(--wide) + 32px); margin: 0 auto; padding: 28px 16px 72px; }
+@media (max-width: 350px) { .way { gap: 0 12px; font-size: 15px; } .bar { gap: 8px; } }
+.foot { width: min(1240px, 100% - 32px); margin: 0 auto; padding: 24px 0 40px; color: var(--soft); font-size: 15px; }
+.foot a { color: inherit; }
+.foot a:hover { color: var(--text); }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
+
+/* ── 5 install page ── */
+.hero { --low: 12; position: relative; overflow: hidden; display: flex; flex-direction: column; height: 100vh; height: 100svh; min-height: 580px; max-height: 760px; padding: 14px 16px 0; background: #130A26; }
+.desert, .moon, .hero::after { position: absolute; image-rendering: pixelated; }
+.desert { left: calc(50% - 320 * var(--s)); bottom: calc(var(--low) * var(--s) * -1); width: calc(640 * var(--s)); height: calc(390 * var(--s)); background: url(art/hero-dusk.png) 0 0 / 100% 100%; }
+.hero::after { content: ""; inset: auto 0 -1px; height: calc(14 * var(--s)); background: url(art/ground.png) 50% 0 / calc(640 * var(--s)) auto repeat-x; }
+.moon { left: calc(50% + 24px); top: 178px; width: calc(60 * var(--s)); height: calc(60 * var(--s)); background: url(art/moon-dusk.png) 0 0 / 100% 100%; }
+.desert i { --f: 0; position: absolute; left: 0; top: 0; background: url(art/walk-dusk.png) calc(var(--f) * -31 * var(--s)) calc(var(--row) * var(--s) * -1) / calc(124 * var(--s)) calc(126 * var(--s)); transform: translate(calc(var(--x) * var(--s)), calc(var(--y) * var(--s))); }
+.desert .camel, .desert .salt { width: calc(28 * var(--s)); height: calc(21 * var(--s)); }
+.desert .man, .desert .mate { width: calc(16 * var(--s)); height: calc(16 * var(--s)); }
+.desert .light { mix-blend-mode: screen; --x: 333; --y: 252; --row: 74; width: calc(62 * var(--s)); height: calc(52 * var(--s)); }
+.desert .camel { --x: 322; --y: 268; --row: 0; }
+.desert .salt { --x: 293; --y: 270; --row: 21; }
+.desert .man { --x: 352; --y: 276; --row: 42; }
+.desert .mate { --x: 280; --y: 278; --row: 58; }
+/* the visitor's hour: day.js writes it on <html>. Without it the sun is just going down */
+[data-sky=night] .hero { background-color: #05061A; }
+[data-sky=night] .desert { background-image: url(art/hero-night.png); }
+[data-sky=night] .moon { background-image: url(art/moon-night.png); }
+[data-sky=night] .desert i { background-image: url(art/walk-night.png); }
+[data-sky=dawn] .hero { background-color: #17143E; }
+[data-sky=dawn] .desert { background-image: url(art/hero-dawn.png); }
+[data-sky=dawn] .moon { background-image: url(art/moon-dawn.png); }
+[data-sky=dawn] .desert i { background-image: url(art/walk-dawn.png); }
+[data-sky=day] .hero { background-color: #123F58; }
+[data-sky=day] .desert { background-image: url(art/hero-day.png); }
+[data-sky=day] .moon { background-image: url(art/moon-day.png); }
+[data-sky=day] .desert i { background-image: url(art/walk-day.png); }
+
+.hero > :not(.desert, .moon) { position: relative; z-index: 1; }
+.hero .bar { width: 100%; }
+.hero h1 { max-width: 21em; margin: 26px auto 0; font: 500 24px/1.3 var(--body); text-align: center; text-wrap: balance; }
+.hero .go { margin: auto auto 34px; }
+.hero .button { min-width: 230px; padding: 15px 34px 21px; font-size: 21px; line-height: 28px; }
+.hero .still { position: absolute; right: 10px; bottom: 30px; width: 44px; height: 44px; min-height: 0; padding: 0; }
+
+.steps { max-width: 1000px; margin: 0 auto; padding: 56px 0 24px; overflow: hidden; }
+.steps li > div, .steps > p { padding: 0 16px; }
+.steps > p.small { max-width: none; text-wrap: balance; font-size: 15px; text-align: center; }
+.steps li { display: grid; gap: 18px; justify-items: center; text-align: center; margin-bottom: 72px; }
+.steps img { width: calc(180 * var(--s)); height: calc(212 * var(--s)); clip-path: var(--cut); max-width: none; }
+.steps p { max-width: 19em; font-size: 19px; }
+.steps h3 { font-size: 30px; line-height: 44px; }
+
+.word { max-width: 36em; margin: 0 auto; padding: 48px 24px 0; font-size: 20px; text-align: center; text-wrap: balance; }
+
+/* six: two by two, or three by two */
+.themes { padding: 24px 0 72px; text-align: center; }
+.themes > p { max-width: 34em; margin: 6px auto 26px; padding: 0 16px; }
+.themes ul { --s: 1px; max-width: 364px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 34px 4px; }
+.themes li { width: min(180 * var(--s), 50% - 2px); overflow: hidden; }
+.themes img { width: calc(180 * var(--s)); height: calc(128 * var(--s)); max-width: none; margin-left: calc(50% - 90 * var(--s)); }
+.themes h3 { margin-top: 10px; }
+.themes li p { padding: 0 6px; font-size: 15px; text-wrap: balance; }
+
+.part { max-width: calc(var(--wide) + 32px); margin: 0 auto; padding: 24px 16px 56px; }
+.part h2 { margin-bottom: 14px; }
+.part p + p, .part .command + p, .part p + .command { margin-top: 14px; }
+.three { display: grid; gap: 12px; }
+.three li { padding-left: 26px; background: linear-gradient(var(--amber), var(--amber)) 0 9px / 9px 9px no-repeat; }
+
+@media (min-width: 760px) {
+  .steps li { grid-template-columns: 360px 1fr; gap: 0 64px; align-items: center; text-align: left; justify-items: start; margin-bottom: 88px; }
+  .steps li:nth-child(even) { grid-template-columns: 1fr 360px; }
+  .steps li:nth-child(even) img { order: 2; }
+  .steps li:nth-child(even) div { justify-self: end; }
+  .steps { padding-left: 16px; padding-right: 16px; }
+  .steps li > div { padding: 0; }
+}
+@media (min-width: 800px) {
+  .logo img { width: 264px; height: 48px; }
+  .hero { --s: 3px; }
+  .hero { --low: 40; max-height: 700px; padding-top: 22px; }
+  .hero h1 { font-size: 30px; margin-top: 14px; }
+  .moon { left: 2%; top: 150px; }
+  .page { padding-top: 40px; }
+  body { font-size: 18px; }
+}
+@media (min-width: 740px) { .themes ul { --s: 2px; max-width: none; } .themes li p { font-size: 17px; } }
+@media (min-width: 1640px) { .themes ul { --s: 3px; } }
+@media (min-width: 1100px) { .moon { left: 6%; top: 60px; } }
+@media (min-width: 1100px) and (min-height: 700px) { .hero { --s: 4px; --low: 52; max-height: 800px; } .hero h1 { font-size: 34px; margin-top: 10px; } }
+@media (min-width: 1800px) and (min-height: 900px) { .hero { --s: 5px; max-height: 1000px; } .hero h1 { font-size: 40px; } }
+@media (min-width: 1900px) { .steps { --s: 3px; max-width: 1400px; } .steps li { grid-template-columns: 540px 1fr !important; } .steps li:nth-child(even) { grid-template-columns: 1fr 540px !important; } .steps p { font-size: 22px; } }
+@media (min-width: 2560px) { .hero { --s: 6px; } }

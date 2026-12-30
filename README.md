@@ -16,9 +16,17 @@ If you miss a day, the caravan rests by the fire and waits for you.
 curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash
 ```
 
-For Linux: Ubuntu 22.04, Debian 12, or anything newer. It downloads about 85 MB into your home folder. It asks for your password only if your system lacks a library. To remove it, put `-s -- --uninstall` after `bash`; your data stays.
+That was Linux: Ubuntu 22.04, Debian 12, or anything newer. On Windows 10 or 11, open PowerShell:
 
-Windows and Android come next. The [roadmap](ROADMAP.md) says how far they are.
+```powershell
+irm https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.ps1 | iex
+```
+
+Either way it downloads about 90 MB into a folder of yours and checks every file. Windows needs no administrator. Linux asks for your password only if your system lacks a library.
+
+To remove it: on Windows in Settings, under Apps. On Linux, put `-s -- --uninstall` after `bash`. Your data stays unless you say otherwise.
+
+Android comes next. The [roadmap](ROADMAP.md) says how far it is.
 
 ## How it works
 
@@ -42,7 +50,7 @@ Nothing here is a picture file. The code draws every pixel, so [a new theme](CON
 
 ## Your data is yours
 
-It lies in `~/.local/share/day-widget`, as JSON you can read. There are no ads and no tracking, and you don't need an account.
+It lies on your computer, as JSON you can read: in `~/.local/share/day-widget`, or `%APPDATA%\day-widget` on Windows. There are no ads and no tracking, and you don't need an account.
 
 Parasang goes online for three things, and you can say no to each:
 

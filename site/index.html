@@ -1,241 +1,130 @@
 <!DOCTYPE html>
-<html lang="en" class="no-js">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
-  <title>Day: today's tasks on your Linux desktop</title>
-  <meta name="description" content="A small pixel-art widget for your Linux desktop: today's tasks, a timer, and your week at a glance.">
-  <meta property="og:title" content="Day: today's tasks on your Linux desktop">
-  <meta property="og:description" content="Today's tasks, a timer, and your week at a glance, in pixel art.">
-  <meta property="og:image" content="https://ahmed-idani.github.io/day-widget/docs/desert.png">
-  <meta name="theme-color" content="#1A100A">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css">
-  <script src="font.js" defer></script>
-  <script src="app.js" defer></script>
+  <title>Parasang: a focus timer in the desert</title>
+  <meta name="description" content="Start the timer, and a caravan crosses the desert while you focus. Free and open source.">
+  <meta name="theme-color" content="#150C15">
+  <link rel="icon" href="art/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="day.css">
+  <script src="day.js"></script>
 </head>
+<!-- marks every sentence and picture that becomes true only with the release of the timer.
+     The list, with what is true today, is in docs/design/sites/index.html. -->
 <body>
   <a class="skip" href="#install">Skip to the install command</a>
 
   <header class="hero">
-    <canvas class="sky" aria-hidden="true"></canvas>
-    <div class="wrap hero-grid">
-      <div class="hero-text">
-        <p class="px kicker" data-px="4" data-px-small="3">Day</p>
-        <h1 class="px title" data-px="8" data-px-small="6" data-headline>Get today done</h1>
-        <p class="lead">A small pixel-art widget for your Linux desktop: <strong>today's tasks, a timer, and your week</strong> at a glance.</p>
-        <p class="hero-actions">
-          <a class="button" href="#install">Install</a>
-          <a class="link-button" href="https://github.com/Ahmed-Idani/day-widget">[ Source on GitHub ]</a>
-        </p>
-        <p class="hero-new"><span class="badge">New</span> This is the new interface, in preview. <a href="#new">How to get it</a></p>
-        <p class="small">Free and open source. Works without an account.</p>
-      </div>
-      <figure class="hero-shot">
-        <picture>
-          <source media="(prefers-reduced-motion: reduce)" srcset="docs/desert.png">
-          <img src="docs/demo.gif" width="378" height="487" alt="Day in action: a task is added, a timer starts on another one, the time page shows seven bars for the week, and a sandworm breaches the dunes each time a task is ticked off">
-        </picture>
-      </figure>
+    <div class="desert" aria-hidden="true"><i class="light"></i><i class="mate"></i><i class="salt"></i><i class="camel"></i><i class="man"></i></div>
+    <div class="moon" aria-hidden="true"></div>
+    <div class="bar">
+      <a class="logo" href="#"><img src="art/logo.svg" width="132" height="24" alt="Parasang"></a>
+      <nav class="way" aria-label="Main">
+        <a href="#help">Help</a>
+        <a href="https://github.com/Ahmed-Idani/day-widget">GitHub</a>
+      </nav>
     </div>
+    <h1>Start the timer, and a caravan crosses the desert while you focus.</h1>
+    <p class="go"><a class="button" href="#install">Install</a></p>
+    <button class="still" type="button" aria-label="Stop the caravan" hidden><span class="icon stop"></span></button>
   </header>
 
   <main>
-    <section id="install" class="wrap card" aria-labelledby="install-title">
-      <h2 id="install-title" class="px" data-px="5" data-px-small="4">Install</h2>
+    <p class="word">A parasang is an old measure of the road: about one hour on foot.</p>
 
-      <div class="os-picker js-only">
-        <p class="os-detected" aria-live="polite"></p>
-        <div class="os-switch" role="group" aria-label="Not your system? Pick yours">
-          <span class="os-label">Not your system?</span>
-          <button type="button" data-os="linux" aria-pressed="true">Linux</button>
-          <button type="button" data-os="windows" aria-pressed="false">Windows</button>
-          <button type="button" data-os="macos" aria-pressed="false">macOS</button>
-        </div>
+    <section class="steps" id="what" aria-labelledby="what-title">
+      <h2 id="what-title" class="unseen">What it does</h2>
+      <ol>
+        <li>
+          <img src="art/app-focus.png" width="180" height="212" alt="The timer: 24:13 stands in the sand like a building, a small caravan walks past it, and below are the buttons pause and stop">
+          <div>
+            <h3>Focus</h3>
+            <p>The time stands in the sand. As long as it runs, you are on the road.</p>
+          </div>
+        </li>
+        <li>
+          <img loading="lazy" src="art/app-break.png" width="180" height="212" alt="A break: 4:38 shines over a pool at night, two people sit at a fire next to their camel and tent">
+          <div>
+            <h3>Rest</h3>
+            <p>Then the caravan stops at the water. You get a break too.</p>
+          </div>
+        </li>
+        <li>
+          <img loading="lazy" src="art/app-week.png" width="180" height="212" alt="The week: seven towers, one for each day, 1 hour 35 today, and how long each thing took">
+          <div>
+            <h3>Your week</h3>
+            <p>Every day is a tower. The longer you focused, the higher it is.</p>
+          </div>
+        </li>
+        <li>
+          <img loading="lazy" src="art/app-group.png" width="180" height="212" alt="A group called Study with 49 hours together: four travellers, each as far on the road as the hours they focused">
+          <div>
+            <h3>Together</h3>
+            <p>Walk with friends towards one goal. They see your hours, not what you worked on.</p>
+          </div>
+        </li>
+      </ol>
+      <p class="small soft">The names and hours in the pictures are made up.</p>
+    </section>
+
+    <section class="themes" aria-labelledby="themes-title">
+      <h2 id="themes-title">Six themes</h2>
+      <p>The same minute in six worlds. Three are roads of Ibn Battuta, who was on his way for almost thirty years.</p>
+      <ul>
+        <li><img loading="lazy" src="art/theme-desert.png" width="180" height="128" alt="24:13 as a building in the sand at dusk, with a small caravan in front of it"><h3>Desert</h3><p class="soft">Across the Sahara</p></li>
+        <li><img loading="lazy" src="art/theme-sea.png" width="180" height="128" alt="24:13 stands on a giant ship, and a small boat with one sail follows it"><h3>Sea</h3><p class="soft">From Jidda to China</p></li>
+        <li><img loading="lazy" src="art/theme-forest.png" width="180" height="128" alt="24:13 built of giant trees, and three travellers with a lamp below"><h3>Forest</h3><p class="soft">From Lebanon to Sylhet</p></li>
+        <li><img loading="lazy" src="art/theme-wonders.png" width="180" height="128" alt="24:13 painted in gold on a blue page, over a small picture of a camel and a traveller"><h3>Book of Wonders</h3><p class="soft">Tales that people told</p></li>
+        <li><img loading="lazy" src="art/theme-rain.png" width="180" height="128" alt="24:13 as lit windows of towers in the rain, a man at his desk and a cat at the window"><h3>Night Rain</h3><p class="soft">One lamp, one cat</p></li>
+        <li><img loading="lazy" src="art/theme-shift.png" width="180" height="128" alt="24:13 in the night sky over a town, and a small robot who looks after the servers"><h3>Night Shift</h3><p class="soft">Cron and his servers</p></li>
+      </ul>
+    </section>
+
+    <section class="part" id="install" aria-labelledby="install-title">
+      <h2 id="install-title">Install</h2>
+      <p id="linux">On <b>Linux</b>, open a terminal, paste this and press Enter:</p>
+      <div class="command">
+        <pre><code id="cmd-install">curl -fsSL https://raw.githubusercontent.com/<wbr>Ahmed-Idani/<wbr>day-widget/<wbr>main/install.sh | bash</code></pre>
+        <button type="button" data-copy="cmd-install" hidden>Copy</button>
       </div>
-
-      <div class="os-panel" data-panel="linux">
-        <p>Open a terminal (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>), paste this and press <kbd>Enter</kbd>:</p>
+      <p class="small soft">For Ubuntu 22.04, Debian 12, or anything newer. It may ask for your password once. You can <a href="https://github.com/Ahmed-Idani/day-widget/blob/main/install.sh">read the script</a> first.</p>
+      <p id="windows">On <b>Windows</b> 10 or 11, open PowerShell from the Start menu, paste this and press Enter:</p>
+      <div class="command">
+        <pre><code id="cmd-windows">irm https://raw.githubusercontent.com/<wbr>Ahmed-Idani/<wbr>day-widget/<wbr>main/install.ps1 | iex</code></pre>
+        <button type="button" data-copy="cmd-windows" hidden>Copy</button>
+      </div>
+      <p class="small soft">It needs no administrator. You can <a href="https://github.com/Ahmed-Idani/day-widget/blob/main/install.ps1">read the script</a> first. To remove it: Settings, Apps, Parasang.</p>
+      <p id="mac"><b>Mac:</b> not yet. <a href="https://github.com/Ahmed-Idani/day-widget/issues/3">Follow it on GitHub</a>.</p>
+      <details>
+        <summary>Remove it from Linux</summary>
         <div class="command">
-          <pre><code id="cmd-install">curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash</code></pre>
-          <button type="button" class="copy js-only" data-copy="cmd-install">[ Copy ]</button>
+          <pre><code id="cmd-uninstall">curl -fsSL https://raw.githubusercontent.com/<wbr>Ahmed-Idani/<wbr>day-widget/<wbr>main/install.sh | bash -s -- --uninstall</code></pre>
+          <button type="button" data-copy="cmd-uninstall" hidden>Copy</button>
         </div>
-        <p class="small">Works on Ubuntu 22.04 and 24.04 and other GNOME desktops (Debian, Fedora, Arch). Tested on a fresh Ubuntu 24.04.</p>
-      </div>
-
-      <div class="os-panel" data-panel="windows" hidden>
-        <p><strong>Not yet.</strong> I'm working on Windows. Follow <a href="https://github.com/Ahmed-Idani/day-widget/issues/2">issue #2</a> to hear when it lands.</p>
-      </div>
-
-      <div class="os-panel" data-panel="macos" hidden>
-        <p><strong>Not yet.</strong> macOS is in progress too. Follow <a href="https://github.com/Ahmed-Idani/day-widget/issues/3">issue #3</a>. If you have a Mac, you can help me test.</p>
-      </div>
-
-      <details class="read-first">
-        <summary>What does the script do?</summary>
-      <ul class="steps">
-        <li>Installs the Python GTK 3 bindings with your package manager (<code>apt</code>, <code>dnf</code> or <code>pacman</code>). This is the only step that asks for your password, and it is skipped if you already have them.</li>
-        <li>Copies Day to <code>~/.local/share/day-widget</code> and adds it to your apps and to startup. Nothing else is installed system-wide.</li>
-        <li>Starts it. Minimise your windows (<kbd>Super</kbd>+<kbd>D</kbd>) to see it on the desktop.</li>
-      </ul>
-      </details>
-      <details class="read-first">
-        <summary>Rather read it before you run it?</summary>
-        <p>Good idea. Here is <a href="https://github.com/Ahmed-Idani/day-widget/blob/main/install.sh">install.sh on GitHub</a>, or download it, read it and then run it:</p>
-        <pre><code>curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh -o install.sh
-less install.sh
-bash install.sh</code></pre>
+        <p class="small soft">What you saved stays on your computer. Write <code>--purge</code> instead of <code>--uninstall</code> to delete that too.</p>
       </details>
     </section>
 
-    <section id="new" class="wrap" aria-labelledby="new-title">
-      <h2 id="new-title" class="px" data-px="5" data-px-small="4">New in preview</h2>
-      <p class="wide">New in 0.4.0: a simpler interface with four pages. Your tasks, a timer with your week, groups with friends, and the settings. It works, but it's a preview: expect a few rough edges. Linux only for now, Windows and macOS are in progress.</p>
-      <p>To try it, run this in a terminal:</p>
-      <div class="command">
-        <pre><code id="cmd-preview">curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash -s -- --new</code></pre>
-        <button type="button" class="copy js-only" data-copy="cmd-preview">[ Copy ]</button>
-      </div>
-      <p class="small">It downloads about 85 MB and adds a second app, <strong>Day (new)</strong>. You can also start it with <code id="cmd-preview-start">day-widget --new</code>. The normal Day stays. Both show the same tasks, and opening one closes the other.</p>
-    </section>
-
-    <section class="wrap show" aria-labelledby="track-title">
-      <div class="show-text">
-        <h3 id="track-title" class="px" data-px="4" data-px-small="3">Track your time</h3>
-        <p>Press <span class="p2">▶</span> on a task and the clock runs. Press it again and the time is kept. Forgot to start or stop it? Click the entry and correct the times.</p>
-        <div class="timer js-only">
-          <button type="button" class="timer-button" aria-label="Pause"></button>
-          <span class="timer-name">Reading this page</span>
-          <span class="timer-time" role="timer">0:00</span>
-        </div>
-        <p class="small js-only">This one is real, but it lives only in this page. Nothing is saved or sent.</p>
-      </div>
-      <figure>
-        <img src="docs/desert-time.png" width="378" height="516" loading="lazy" decoding="async" alt="The time page: 2 hours 32 minutes today, a running timer on Read chapter 7, a bar for each of the last seven days, and what was done today">
-      </figure>
-    </section>
-
-    <section class="wrap show show-left" aria-labelledby="stats-title">
-      <div class="show-text">
-        <h3 id="stats-title" class="px" data-px="4" data-px-small="3">See your week</h3>
-        <p>Seven bars, one for each day. Click a day to see what you did, or look at all seven to see how long each thing took.</p>
-      </div>
-      <figure>
-        <img src="docs/desert-week.png" width="378" height="615" loading="lazy" decoding="async" alt="Seven days: 16 hours 22 minutes, a bar for each day, and how long each thing took, from Statistics with 5 hours 55 to Read chapter 7 with 42 minutes">
-      </figure>
-    </section>
-
-    <section class="wrap show" aria-labelledby="groups-title">
-      <div class="show-text">
-        <h3 id="groups-title" class="px" data-px="4" data-px-small="3">Do it together</h3>
-        <p>Start a private group and send the code to your friends. Everybody sees who worked how long this week, and you fill one goal together. It starts again on Monday.</p>
-        <p>It's made for exam weeks, and it works for a friendly race at work too:</p>
-        <div class="board grow" role="group" aria-label="Example of a group at work">
-          <p class="board-name">Backend team</p>
-          <p class="px board-goal" data-px="3" data-px-small="3">60h of 70h</p>
-          <svg class="bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><path class="track" d="M0 0h100v4H0z"/><path class="fill you" d="M0 0h86v4H0z"/></svg>
-          <ol>
-            <li><span class="who">Mehdi</span> <span class="time">18h 50m</span><svg class="bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><path class="track" d="M0 0h100v4H0z"/><path class="fill" d="M0 0h100v4H0z"/></svg></li>
-            <li class="you"><span class="who">Nour (you)</span> <span class="time">18h 05m</span><svg class="bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><path class="track" d="M0 0h100v4H0z"/><path class="fill you" d="M0 0h96v4H0z"/></svg></li>
-            <li><span class="who">Ines</span> <span class="time">13h 10m</span><svg class="bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><path class="track" d="M0 0h100v4H0z"/><path class="fill" d="M0 0h70v4H0z"/></svg></li>
-            <li><span class="who">Tom</span> <span class="time">10h 15m</span><svg class="bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><path class="track" d="M0 0h100v4H0z"/><path class="fill" d="M0 0h54v4H0z"/></svg></li>
-          </ol>
-        </div>
-        <p class="small">The names and hours in these pictures are made up.</p>
-      </div>
-      <figure>
-        <img src="docs/desert-groups.png" width="378" height="409" loading="lazy" decoding="async" alt="A group called Exam week: 42 of 45 hours together. Sara worked 14 hours 20, then you, Yassine and Lina, each with a bar">
-      </figure>
-    </section>
-
-    <section class="wrap" aria-labelledby="what-title">
-      <h2 id="what-title" class="px" data-px="5" data-px-small="4">What it does</h2>
-      <ul class="features">
-        <li><strong>Today's tasks, stacked by priority.</strong> Start a task with <span class="p1">!!!</span>, <span class="p2">!!</span> or <span class="p3">!</span> and it lands in the right place.</li>
-        <li><strong>Nothing gets lost.</strong> What you don't finish moves to tomorrow and shows how long it has been rolling. After three days it offers a one-click <em>let go</em>.</li>
-        <li><strong>Progress ring and streak.</strong> The ring fills as you tick tasks off. Finish every task several days in a row to build a streak.</li>
-        <li><strong>Lives on the desktop.</strong> It stays behind your windows, remembers where you put it and starts when you log in.</li>
+    <section class="part" aria-labelledby="privacy-title">
+      <h2 id="privacy-title">Private</h2>
+      <ul class="three">
+        <li>No account needed. What you do stays on your computer, unless you join a group or turn on sync.</li>
+        <li>Your group sees a name you choose, and your hours. Parasang keeps no email and no real name.</li>
+        <li>No ads and no tracking, in Parasang and on this page.</li>
       </ul>
     </section>
 
-    <section class="wrap card" aria-labelledby="privacy-title">
-      <h2 id="privacy-title" class="px" data-px="5" data-px-small="4">Privacy</h2>
-      <ul class="features">
-        <li><strong>No account needed.</strong> Tasks and time tracking work without one. They stay in files on your computer, unless you turn on sync between your computers.</li>
-        <li><strong>Groups need one.</strong> You sign in with Google. Day never gets your email or your real name, you pick a nickname.</li>
-        <li><strong>What your group sees.</strong> Your nickname and your minutes.</li>
-        <li><strong>What it never sees.</strong> Your tasks. You can leave a group or delete the account at any time, inside Day.</li>
-      </ul>
-    </section>
-
-    <section class="wrap" aria-labelledby="themes-title">
-      <h2 id="themes-title" class="px" data-px="5" data-px-small="4">Themes</h2>
-      <p>Pick one in <strong>Settings</strong>. You can switch any time.</p>
-      <div class="gallery">
-        <figure>
-          <picture>
-            <source media="(prefers-reduced-motion: reduce)" srcset="docs/desert.png">
-            <img src="docs/desert.gif" width="410" height="461" loading="lazy" decoding="async" alt="Deep Desert: today's tasks over a pixel-art desert at dusk, with two moons and a progress ring; sand drifts by and a sandworm breaches the dunes">
-          </picture>
-          <figcaption><strong>Deep Desert</strong> <span class="badge">default</span><br>Pixel-art dunes. A sandworm breaches every time you finish a task.</figcaption>
-        </figure>
-        <figure>
-          <picture>
-            <source media="(prefers-reduced-motion: reduce)" srcset="docs/nightshift.png">
-            <img src="docs/nightshift.gif" width="410" height="498" loading="lazy" decoding="async" alt="Night Shift: a small robot with a monitor for a head minds a server rack; its lamps turn green as tasks are done">
-          </picture>
-          <figcaption><strong>Night Shift</strong><br>Cron the robot minds the server room and cheers when you finish a task.</figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <section class="wrap card" aria-labelledby="uninstall-title">
-      <h2 id="uninstall-title" class="px" data-px="5" data-px-small="4">Uninstall</h2>
-      <div class="command">
-        <pre><code id="cmd-uninstall">curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash -s -- --uninstall</code></pre>
-        <button type="button" class="copy js-only" data-copy="cmd-uninstall">[ Copy ]</button>
-      </div>
-      <p>Your tasks stay in <code>~/.local/share/day-widget/data.json</code>. Use <code>--purge</code> instead of <code>--uninstall</code> to delete them too.</p>
-    </section>
-
-    <section class="wrap faq" aria-labelledby="faq-title">
-      <h2 id="faq-title" class="px" data-px="5" data-px-small="4">FAQ</h2>
-      <details>
-        <summary>I installed it but can't see it.</summary>
-        <p>It sits behind your windows on purpose. Press <kbd>Super</kbd>+<kbd>D</kbd>, or launch <strong>Day</strong> from the app grid to bring it back.</p>
-      </details>
-      <details>
-        <summary>It covers my desktop icons.</summary>
-        <p>Drag it somewhere empty by any blank spot. It opens there from now on.</p>
-      </details>
-      <details>
-        <summary>Where are my tasks stored?</summary>
-        <p>In one file on your computer: <code>~/.local/share/day-widget/data.json</code>. Back it up, sync it, edit it. If the file is ever unreadable, Day keeps a copy instead of overwriting it.</p>
-      </details>
-      <details>
-        <summary>Does it need an account or the internet?</summary>
-        <p>No. The install downloads Day once from GitHub, and after that it works offline. Only groups, in the preview, need an account and a connection.</p>
-      </details>
-      <details>
-        <summary>Why does it use XWayland?</summary>
-        <p>GNOME on Wayland doesn't let an app choose where its window goes. Day runs through XWayland (included in Ubuntu) so it can remember its position and stay behind your other windows.</p>
-      </details>
-      <details>
-        <summary>Is the preview safe to try?</summary>
-        <p>It reads the same tasks file as the normal Day, and tracked time goes in a file of its own. It's younger, so you may meet a bug. If you do, <a href="https://github.com/Ahmed-Idani/day-widget/issues/new/choose">tell me on GitHub</a>.</p>
-      </details>
-      <details>
-        <summary>Windows? Mac?</summary>
-        <p>Not yet, both are in progress. Follow <a href="https://github.com/Ahmed-Idani/day-widget/issues/2">Windows support</a> and <a href="https://github.com/Ahmed-Idani/day-widget/issues/3">macOS support</a> on GitHub.</p>
-      </details>
+    <section class="part" id="help" aria-labelledby="help-title">
+      <h2 id="help-title">Questions?</h2>
+      <p><a class="button quiet" href="https://day-api.ahmedbuilds.dev/help">Go to the help page</a></p>
     </section>
   </main>
 
-  <footer class="wrap footer">
-    <p>Day is open source under the <a href="https://github.com/Ahmed-Idani/day-widget/blob/main/LICENSE">MIT license</a>. <a href="https://github.com/Ahmed-Idani/day-widget">Source, issues and ideas on GitHub</a>.</p>
-    <p class="small">This page loads nothing from other sites: no cookies, no analytics, no tracking.</p>
+  <footer class="foot">
+    <p>Parasang is free and open source, under the <a href="https://github.com/Ahmed-Idani/day-widget/blob/main/LICENSE">MIT license</a>.</p>
   </footer>
 </body>
 </html>
