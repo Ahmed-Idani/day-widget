@@ -33,12 +33,12 @@ def windows(mode, state, kind):
     return (f'<div class="bar win {mode}"><span class="mid"><u class="round"></u>{blank}<span class="run">{icon(24)}</span></span>'
             f'<span class="right">{glyph("up")}{bar_icon(state, kind)}{glyph("wifi")}{glyph("sound")}{glyph("battery")}<small>14:05<br>29/12/2026</small></span></div>')
 def tab(mode):
-    return f'<div class="tabs {mode}"><span class="tab on">{icon(16)} Day <em>&times;</em></span><span class="tab"><u></u> Notes <em>&times;</em></span><span class="tab"><u></u> Timetable <em>&times;</em></span></div>'
+    return f'<div class="tabs {mode}"><span class="tab on">{icon(16)} {build.NAME} <em>&times;</em></span><span class="tab"><u></u> Notes <em>&times;</em></span><span class="tab"><u></u> Timetable <em>&times;</em></span></div>'
 def phone():
     m = PICK.motif(64); b = m.box(); dx, dy = (108-b[2]-b[0])//2, (108-b[3]-b[1])//2
     g = PICK.ground(108, b[3]+dy).over(m, dx, dy).crop((18, 18, 90, 90)); mono = art.Grid(108).over(PICK.mono('5A2A1C'), dx, dy).crop((18, 18, 90, 90))
     apps = ''.join(f'<span><u style="background:{c}"></u>{n}</span>' for c, n in (('#5c7f8c', 'Mail'), ('#8c7a5c', 'Maps'), ('#6d6a94', 'Music'), ('#7f8c5c', 'Notes'), ('#94706a', 'Photos'), ('#5f8c78', 'Weather'), ('#80808c', 'Files')))
-    def one(cls): return f'<div class="phone"><p>14:05</p><div class="apps"><span>{img(image(mono if cls == "mono" else g), 72, cls, "Day")}Day</span>{apps}</div></div>'
+    def one(cls): return f'<div class="phone"><p>14:05</p><div class="apps"><span>{img(image(mono if cls == "mono" else g), 72, cls, build.NAME)}{build.NAME}</span>{apps}</div></div>'
     return one('circle')+one('squircle')+one('mono')
 
 CSS = '''body{margin:0;background:#17151c;color:#eadfca;font:17px/1.5 system-ui,sans-serif}main{max-width:1800px;margin:auto;padding:32px 20px 80px}
@@ -70,6 +70,9 @@ def file(name, w):
     from PIL import Image
     return img(Image.open(os.path.join(build.HERE, name)), w)
 
+def vector(name, height):
+    with open(os.path.join(build.HERE, name), 'rb') as f: return f'<img height="{height}" style="align-self:flex-start" alt="{build.NAME}" src="data:image/svg+xml;base64,{base64.b64encode(f.read()).decode()}">'
+
 def used():
     h = f'<h2>{PICK.letter} in use</h2><div class="r">'
     h += '<div>'+fig(gnome(['running'], 'light'), 'Linux top bar, one colour')+fig(gnome(['running'], 'color'), 'Linux top bar, coloured')+fig(gnome(STATES, 'light'), 'All four: idle, running, paused, break')+fig(gnome(STATES, 'color'), 'The same, coloured')+'</div>'
@@ -77,15 +80,19 @@ def used():
     h += '<div class="r">'+fig(f'<div class="big">{gnome(STATES, "light")}</div>', 'Idle, running, paused, break. Three times larger')+fig(f'<div class="big">{gnome(STATES, "color")}</div>', 'Coloured')+'</div>'
     h += '<div class="r">'+fig(tab('light'), 'Browser tab')+fig(tab('dark'), 'Browser tab, dark')+'</div>'
     h += '<div class="r">'+fig(f'<div class="r">{phone()}</div>', 'Phone home screen: round, rounded square, one colour')+'</div>'
-    h += '<div class="r">'+''.join(f'<div class="g{c}" style="align-items:center">{file(f"wordmark-wide-{n}.png", 456)}{file(f"wordmark-square-{n}.png", 256)}</div>' for c, n in (('', 'light'), (' l', 'dark')))+'</div>'
+    for c, n in (('', 'light'), (' l', 'dark')):
+        w = f'wordmark-wide-{n}.png'; one = vector(f'wordmark-one-colour-{n}.svg', 72)
+        h += (f'<div class="g{c}" style="align-items:center;margin-bottom:20px;width:fit-content"><div class="c">{file(w, 660)}{one}</div>'
+              f'<div class="c">{file(w, 264)}{file(w, 132)}{vector(f"wordmark-one-colour-{n}.svg", 24)}</div>{file(f"wordmark-square-{n}.png", 512)}</div>')
+    h += '<p>The name: large, then 48 and 24 pixels high, as in a page head.</p>'
     h += '<div style="margin-top:26px">'+fig(file('social-1200x630.png', 1200), 'Picture for links, 1200 x 630')+'</div>'
     return h
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    page = lambda body: f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Day: the logo</title><style>\n{CSS}\n</style><main>{body}</main></html>\n'
+    page = lambda body: f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>{build.NAME}: the logo</title><style>\n{CSS}\n</style><main>{body}</main></html>\n'
     with open(os.path.join(OUT, 'index.html'), 'w') as f:
-        f.write(page(f'<h1>A sign for Day</h1><p>Five ideas in real size. We recommend {PICK.letter}.</p>{ideas()}{used()}'))
+        f.write(page(f'<h1>A sign for {build.NAME}</h1><p>Five ideas in real size. {PICK.letter} is chosen.</p>{ideas()}{used()}'))
     tmp = os.environ.get('SHEET_TMP')      # the two halves alone, to take ideas.png and use.png from
     for name, body in (('ideas', ideas()), ('use', used())) if tmp else ():
         with open(os.path.join(tmp, name+'.html'), 'w') as f: f.write(page(body))

@@ -67,14 +67,47 @@ def sky(n, cols, w=None, seams=True):
             g.px(x, y, cols[nxt] if seams and n >= 48 and nxt != i and (x+y) % 2 else cols[i])
     return g
 
-# the letters of the wordmark: the A is a gate and the sun stands in it
-DAY_D = ["########...", "##########.", "###....####", "###.....###", "###.....###", "###.....###", "###.....###", "###.....###", "###.....###", "###....####", "##########.", "########..."]
-DAY_A = ["...#####...", ".#########.", "####...####", "###.....###", "###.sss.###", "###sssss###", "###sssss###", "###########", "###########", "###.....###", "###.....###", "###.....###"]
-DAY_Y = ["###.....###", "###.....###", "###.....###", "####...####", ".#########.", "..#######..", "....###....", "....###....", "....###....", "....###....", "....###....", "....###...."]
+# the letters of the wordmark: heavy, corners cut in steps. Every A is a gate, and in one of them stands the sun
+def letter(ch, body, sun=None, w=11, h=12, s=3):
+    g = Grid(w, h); c = s-1; m = (h-s)//2                                                     # m: the middle bar
+    def bar(x, y, bw, bh): g.rect(x, y, bw, bh, body)
+    def cut(x, y, dx, dy, n=c):                                                               # a corner, seen from outside
+        for j in range(n):
+            for i in range(n-j): g.px(x+i*dx, y+j*dy, None)
+    def soft(x, y): g.px(x, y, body)                                                          # and one cell inside it
+    r, b = w-1, h-1
+    if ch == 'A':
+        bar(0, 0, s, h); bar(w-s, 0, s, h); bar(0, 0, w, s); y = h*3//5; bar(0, y, w, s-1 or 1)
+        cut(0, 0, 1, 1); cut(r, 0, -1, 1); soft(s, s); soft(r-s, s)
+        if sun:
+            i = w-2*s; g.rect(s, y-2, i, 2, sun)
+            if y-s > 3: g.rect(s+1, y-3, i-2, 1, sun)
+    elif ch in 'PR':
+        bar(0, 0, s, h); bar(0, 0, w, s); bar(0, m+1, w, s); bar(w-s, 0, s, m+1+s)
+        cut(r, 0, -1, 1); cut(r, m+s, -1, -1); soft(r-s, s); soft(r-s, m)
+        if ch == 'R':
+            bar(w-s, m+s+1, s, h-m-s-1); g.px(w-s-1, m+s+1, body); g.px(w-s, m+s, body)
+    elif ch == 'S':
+        bar(0, 0, w, s); bar(0, 0, s, m+s); bar(0, m, w, s); bar(w-s, m, s, h-m); bar(0, h-s, w, s)
+        cut(0, 0, 1, 1); cut(r, 0, -1, 1, c-1); cut(0, m+s-1, 1, -1); cut(r, m, -1, 1); cut(r, b, -1, -1); cut(0, b, 1, -1, c-1)
+        soft(s, s); soft(r-s, h-s-1)
+    elif ch == 'N':
+        bar(0, 0, s, h); bar(w-s, 0, s, h); n = w-2*s
+        for j in range(h):
+            x = s+(j-2)*n/(h-5)
+            for i in range(s, w-s):
+                if x-s <= i < x+.5: g.px(i, j, body)
+    elif ch == 'G':
+        bar(0, 0, w, s); bar(0, 0, s, h); bar(0, h-s, w, s); bar(w-s, m+1, s, h-m-1); bar(w//2, m+1, w-w//2, s-1 or 1)
+        cut(0, 0, 1, 1); cut(r, 0, -1, 1, c-1); cut(0, b, 1, -1); cut(r, b, -1, -1, c-1); soft(s, s); soft(s, h-s-1)
+    else: raise ValueError(f'the wordmark has no letter {ch!r} yet')
+    return g
 
-def word(body, sun, k=1):
-    g = Grid(37*k, 12*k)
-    for i, l in enumerate((DAY_D, DAY_A, DAY_Y)): g.rows(l, i*13*k, 0, {'#': body, 's': sun}, k)
+def word(name, body, sun=None, sun_in=None, k=1, gap=2, **size):
+    """sun_in: which letter the sun stands in, counted from 0"""
+    ls = [letter(ch, body, sun if i == sun_in else None, **size) for i, ch in enumerate(name)]
+    g = Grid(sum(l.w+gap for l in ls)*k-gap*k, ls[0].h*k); x = 0
+    for l in ls: g.over(l, x, 0, k); x += (l.w+gap)*k
     return g
 
 def dune(g, y, amp, lit, shade, rim=None, peak=.62):
@@ -250,7 +283,7 @@ class lamp(Idea):
 
 # ───────── C  the gate of sand ─────────
 class gate(Idea):
-    letter, name, line = 'C', 'The gate', 'The D of Day as a giant building of sand, lit from inside.'
+    letter, name, line = 'C', 'The gate', 'A giant building of sand, lit from inside. It is the D of our first name, Day.'
     @staticmethod
     def _t(inner):
         t = ["##.##.##........", "##########......", "###########.....", "###......###...."]

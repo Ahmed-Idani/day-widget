@@ -3,6 +3,7 @@
 
 Another idea is one changed word: camel, lamp, gate, clock or tent."""
 CHOICE = 'camel'
+NAME, SUN_IN = 'Parasang', 3       # the name, and the letter the small sun stands in (from 0; an A)
 
 import os
 from PIL import Image
@@ -69,17 +70,18 @@ def tray(idea, state, n, body, light):
     rows = rows[state]; g = Grid(n); d = (n-len(rows))//2; g.rows(rows, d, d, {'#': body, 's': light}); return g
 
 def wordmarks(idea):
-    """the sign and DAY; wide and square, letters for dark and for light grounds, and in one colour"""
-    sign = placed(idea, 32, 32)
+    """the sign and the name; wide and square, letters for dark and for light grounds, and in one colour.
+    The wide ones are 24 cells high: sharp at 24, 48, 72 pixels"""
     for name, body, sun in (('light', 'FFF0CF', 'FFB24A'), ('dark', '3A1230', 'E0782A')):
-        w = art.word(body, sun, 2); wide = Grid(32+8+w.w, 32); wide.over(sign).over(w, 40, 4)
-        text(f'wordmark-wide-{name}.svg', svg(wide, 128)); save(f'wordmark-wide-{name}.png', wide, 4)
-        w = art.word(body, sun, 1); sq = Grid(64); sq.over(sign, 16, 6).over(w, 13, 45)
-        text(f'wordmark-square-{name}.svg', svg(sq, 512)); save(f'wordmark-square-{name}.png', sq, 8)
-        o = ONE[name]; m = idea.mono(o); m = m.crop(m.box()); w = art.word(o, None, 3)
-        one = Grid(m.w+10+w.w, max(m.h, w.h)); one.over(m, 0, one.h-m.h).over(w, m.w+10, one.h-w.h)
-        text(f'wordmark-one-colour-{name}.svg', svg(one))
-        text(f'sign-{name}.svg', svg(m.crop(m.box())))
+        w = art.word(NAME.upper(), body, sun, SUN_IN)
+        wide = Grid(30+w.w, 24).over(placed(idea, 24, 24)).over(w, 30, 6)
+        text(f'wordmark-wide-{name}.svg', svg(wide, 96)); save(f'wordmark-wide-{name}.png', wide, 8)
+        sq = Grid(128).over(placed(idea, 64, 64), 32, 20).over(w, (128-w.w)//2, 94)
+        text(f'wordmark-square-{name}.svg', svg(sq, 512)); save(f'wordmark-square-{name}.png', sq, 4)
+        o = ONE[name]; w = art.word(NAME.upper(), o)
+        one = Grid(28+w.w, 24).over(tray(idea, 'running', 24, o, o)).over(w, 28, 6)
+        text(f'wordmark-one-colour-{name}.svg', svg(one, 96))
+        m = idea.mono(o); text(f'sign-{name}.svg', svg(m.crop(m.box())))
 
 def android(idea):
     """108 cells, the sign inside the safe circle of 66"""
@@ -89,8 +91,11 @@ def android(idea):
 
 def social(idea):
     """1200 x 630 for the repo and the site"""
-    g = idea.ground(126, 101, 240); m = idea.motif(64); g.over(m, 20, 101-m.box()[3])
-    g.over(art.word('2A0C20', '2A0C20', 3), 109, 43).over(art.word('FFF0CF', 'FFB24A', 3), 107, 41)
+    g = idea.ground(126, 106, 240); m = idea.motif(64); w = art.word(NAME.upper(), 'FFF0CF', 'FFB24A', SUN_IN, 2); x, y = (240-w.w)//2, 22
+    for j in range(y-3, y+w.h+5):                                                             # no stars behind the name
+        for i in range(x-3, x+w.w+5):
+            if g.c[j][i] in ('FFD9C0', 'CFE0FF', 'BFF0E0'): g.c[j][i] = g.c[j][i-1]
+    g.over(art.word(NAME.upper(), '2A0C20', k=2), x+2, y+2).over(w, x, y).over(m, x-m.box()[0], 106-m.box()[3])
     save('social-1200x630.png', g, 5, True)
 
 def main():
