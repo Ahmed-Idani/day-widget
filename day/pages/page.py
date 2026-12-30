@@ -38,7 +38,7 @@ class Page:
         """Another page comes."""
 
     def tabs(self, p, faint=False):
-        y = p.h - FOOT
+        y = p.h - FOOT - p.rim
         for i, (name, sign, says) in enumerate(TABS):
             here = name == self.name
             x = round(p.w / 2 + (i - 1.5) * 30) - 4

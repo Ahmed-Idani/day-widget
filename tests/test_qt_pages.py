@@ -13,6 +13,7 @@ from day.account import OFFLINE, AccountError
 from day.assets import asset
 from day.look import SIZES
 from day.qt import window
+from day.scenes import THEMES
 from test_teams import board
 
 
@@ -465,7 +466,7 @@ def crowded(pc):
 
 
 @pytest.mark.parametrize("size", ["s", "m", "l"])
-@pytest.mark.parametrize("theme", ["desert", "sea", "nightshift"])
+@pytest.mark.parametrize("theme", list(THEMES))
 def test_no_page_is_crowded(online, size, theme):
     server = Server()
     pc = online(server, "settings", size)

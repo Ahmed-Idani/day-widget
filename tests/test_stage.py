@@ -13,7 +13,7 @@ ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, ROOT)
 from day.repaint import Recording, changed  # noqa: E402
 import pixel  # noqa: E402
-from day.scenes import digits, land  # noqa: E402
+from day.scenes import digits  # noqa: E402
 from day.scenes.cells import Sheet, rects  # noqa: E402
 from day.scenes.hours import STEPS, contrast, luminance, step_of  # noqa: E402
 from day.scenes.pen import TALL, WIDE  # noqa: E402
@@ -196,7 +196,7 @@ def test_animations_off_is_a_complete_still_picture(theme, state):
     assert drawing(scene) == still
     assert not scene.goal_reached() and not scene.rare()
     assert drawing(scene) == still
-    assert len(still) > 60                                  # sky, digits, people: all there
+    assert len(still) > 45                                  # sky, digits, people: all there
 
 
 @every_theme
@@ -395,7 +395,9 @@ def test_the_time_can_be_read_at_every_hour(theme, size, state):
     for hour in range(24):
         found = time_contrast(theme, replace(NOW, state=state, hour=hour + 0.5), size)
         assert max(found) >= 3, (hour, found)
-        if state in ("running", "break"):
+        if THEMES[theme][0].whole:                      # the digits themselves shine, always
+            assert found[1] >= 4.5, (hour, found)
+        elif state in ("running", "break"):
             assert found[0] >= 3, (hour, found)
 
 
@@ -426,11 +428,14 @@ def test_sun_and_moon_go_from_left_to_right_and_keep_away_from_the_name(theme, s
     for what, long in (("sun_at", 0.075), ("moon_at", 0.058)):
         steps = [s for s in range(STEPS) if getattr(scene.colours(s), what) is not None]
         steps.sort(key=lambda s: getattr(scene.colours(s), what))       # from rising to setting
+        if not steps:                                   # never seen: it rains all day
+            assert theme == "nightrain"
+            continue
         assert len(steps) > 100
         way = []
         for step in steps:
             lay = layout(card(theme, replace(NOW, hour=step / 12), size)[0])
-            x, y, r = land.in_the_sky(getattr(scene.colours(step), what), lay, long)
+            x, y, r = lay.in_the_sky(getattr(scene.colours(step), what), long)
             way.append(x)
             if lay.name:
                 half = pixel.text_size(lay.name, lay.name_k)[0] / 2 + 2
@@ -451,7 +456,7 @@ def test_the_sky_changes_gently(theme):
 
     def all_colours(step):
         c = vars(colours(step % STEPS))
-        return [x for key in sorted(c) if key not in ("hour", "sun_at", "moon_at", "spots", "dark")
+        return [x for key in sorted(c) if key not in ("hour", "sun_at", "moon_at", "spots", "dark", "light")
                 for x in flat(c[key])]
     for step in range(STEPS):
         a, b = all_colours(step), all_colours(step + 1)

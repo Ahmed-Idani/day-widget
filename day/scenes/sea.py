@@ -94,16 +94,10 @@ class SeaScene(Stage):
     colours = staticmethod(colours)
     place_number = staticmethod(PLACES.number)
     keep = 64
+    solid = True
 
     def _rare_now(self):
         return self._light().stars >= 0.6
-
-    def _tint(self):
-        """(the light in the sails, how strong it is: 0 when it is not lit)"""
-        state = self.moment.state
-        on = state in ("running", "break", "done")
-        return TEAL if state == "break" else AMBER, \
-            1.0 if on else 0.6 if self._light().dark else 0
 
     def _sheets(self, w, h, s):
         m, c = self.moment, self._light()

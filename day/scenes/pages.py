@@ -99,7 +99,7 @@ def quiet(sheet, c, ground):
 
 def landmark(sheet, c, places, place, ground):
     """The sight of a place, alone in the sand."""
-    _sky(sheet, c, ground, moon=(sheet.w - 26, 26, 9))
+    _sky(sheet, c, ground, moon=(sheet.w - 20, 14, 7))
     land.dunes(sheet, 11, ground - 10, 14, 80, *c.dune[0])
     land.dunes(sheet, 6, ground - 2, 8, 62, *c.dune[1])
     line = land.dunes(sheet, 26, ground + 2, 4, 90, *c.dune[2], rim=c.rim)

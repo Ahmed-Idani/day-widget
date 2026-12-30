@@ -175,7 +175,8 @@ class Card(QWidget):
             c = page.colours()
             self._update(self.back.record(lambda cr: self._ground(cr, c)))
         before = self.paper
-        self.paper = Paper(-(-self.width() // s), -(-self.height() // s), s, c, win.awake)
+        self.paper = Paper(-(-self.width() // s), -(-self.height() // s), s, c, win.awake,
+                           win.scene.rim if page.live and page.name != "mini" else 0)
         page.paint(self.paper)
         self.paper.close()
         self._update(self.front.record(lambda cr: self._page(cr, page.live)))

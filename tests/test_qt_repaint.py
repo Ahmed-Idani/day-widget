@@ -11,11 +11,10 @@ import sys
 import time
 
 import pytest
-import qt_day  # noqa: F401  chooses the screen
+from qt_day import QApplication  # first: it chooses the screen
 
 pytest.importorskip("PySide6.QtWidgets")
 from PySide6.QtGui import QImage, QPainter, QRegion  # noqa: E402
-from PySide6.QtWidgets import QApplication  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from day.qt.painter import PainterCanvas, Picture  # noqa: E402
@@ -83,7 +82,7 @@ def test_partial_repaints_leave_the_same_pixels(running, theme, size, event):
     for _ in range(6):                  # into the event, through it, and after it
         frames(win, 11, 0.12 if event else 0.25)
         assert_same_as_whole(win)
-        frames(win, 1, 0.12 if event else 0.25)
+        frames(win, 2, 0.12 if event else 0.25)
         moved |= contents(win) != before
     assert moved
 

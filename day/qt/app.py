@@ -125,8 +125,49 @@ def close_on_sigterm(win):
     signal.signal(signal.SIGTERM, lambda *_: None)
     signal.set_wakeup_fd(pythons.fileno())
     wake = QSocketNotifier(ours.fileno(), QSocketNotifier.Type.Read)
-    wake.activated.connect(lambda *_: (win.close(), QApplication.quit()))
+    wake.activated.connect(lambda *_: end(win))
     return wake, ours, pythons      # the caller keeps them as long as the program runs
+
+
+def end(win):
+    """Save the running time, then go."""
+    win.close()
+    QApplication.quit()
+
+
+def answer_knocks(server, win):
+    """Another program of this user knocks on the local socket: b"close" ends this one as SIGTERM
+    does on Linux (Windows has no such signal; its installer uses this), all else shows the window.
+    """
+    def knock():
+        while server.hasPendingConnections():
+            hear(server.nextPendingConnection())
+
+    def hear(conn):
+        heard = []                              # the words so far, and None once it was answered
+
+        def read():
+            if None in heard:
+                return
+            heard.append(bytes(conn.readAll()))
+            word = b"".join(heard).strip()
+            left = conn.state() != QLocalSocket.LocalSocketState.ConnectedState
+            if not left and b"close".startswith(word) and word != b"close":
+                return                          # nothing yet, or half a word
+            heard.append(None)
+            conn.disconnectFromServer()
+            conn.deleteLater()
+            end(win) if word == b"close" else win.present()
+
+        def silent():                           # connected, and never says a word
+            if None not in heard:
+                conn.abort()
+                read()
+        conn.readyRead.connect(read)
+        conn.disconnected.connect(read)
+        QTimer.singleShot(1000, conn, silent)
+        read()                                  # it may have written and gone already
+    server.newConnection.connect(knock)
 
 
 def main(args):
@@ -162,12 +203,7 @@ def main(args):
     win = DayWindow(Store(data_path()))
     win.on_sigterm = close_on_sigterm(win)
 
-    def knock():
-        conn = server.nextPendingConnection()
-        conn.disconnectFromServer()
-        conn.deleteLater()
-        win.present()
-    server.newConnection.connect(knock)
+    answer_knocks(server, win)
     win.show()
     icon = Tray(win)
     # Qt closes only visible windows when it quits, so a hidden one saves its time here.

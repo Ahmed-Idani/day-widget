@@ -32,6 +32,8 @@ def test_from_start_to_the_break_and_again(pc):
     assert (pc.view.main, pc.view.moment.state) == ("play", "paused")
     pc.do("main")
     assert "done" in pc.wait(25 * 60)
+    assert pc.view.note.what == "place" and pc.view.moment.name == ""       # it stands where the name was
+    pc.do("ok", "place")
     v = pc.view
     assert (v.moment.state, v.moment.name, v.main, v.stop) == ("break", "Break", "play", "End the break")
     pc.do("main")

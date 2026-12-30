@@ -114,19 +114,24 @@ DEEPER = {"day": ("time", "day 5"), "entries": ("time", "row 0"), "entry": ("tim
           "sync": ("settings", "account", "sync")}
 
 
-def deeper(name, folder):
+THEMES = ("sea", "forest", "wonders", "nightrain", "nightshift")
+
+
+def deeper(name, folder, clicks=None, hour=15, theme="desert", size="m"):
     from day.qt.app import photo
     from qt_day import QApplication, Day
     from test_qt_pages import Server, board, settle
     app = QApplication.instance() or QApplication([])
     with tempfile.TemporaryDirectory() as tmp:
-        pc = Day(tmp, dt.datetime(2026, 12, 29, 15, tzinfo=TZ), preview=True)
+        pc = Day(tmp, dt.datetime(2026, 12, 29, tzinfo=TZ) + dt.timedelta(hours=hour), preview=True)
+        pc.win.set_setting("theme", theme)
+        pc.win.set_setting("size", size)
         today(pc)
         server = Server()
         server.boards = [board(*CLUB, goal=4800, owner=True)]
         pc.win.account, pc.win.club = server, server.exchange({}, "")
         pc.win.tracked()
-        for key in DEEPER[name]:
+        for key in clicks if clicks is not None else DEEPER[name]:
             pc.click(key)
         settle(pc)
         photo(pc.win).save(os.path.join(folder, f"{name}.png"))

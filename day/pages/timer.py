@@ -60,7 +60,7 @@ class TimerPage(Page):
             p.plate("main", "START", (p.w - 96) // 2, y, 96, 23, v.says, lambda: self.do("main"), k=2)
             x = (p.w + 96) // 2 + 7
             p.sign("choose", "glass", x, y + 7, "How long", lambda: self.do("choose"), a=0.55, room=5)
-            self._names(p, v.names, y + 32)
+            self._names(p, v.names, y + 32 - min(1, p.rim))
         else:
             tint = TEAL if v.moment.state == "break" else AMBER
             p.plate("main", v.main, p.w // 2 - 38, y + 2, 34, 21, v.says, lambda: self.do("main"), colour=tint)
@@ -68,11 +68,11 @@ class TimerPage(Page):
         resting = v.main in ("start", "")
         self.tabs(p, faint=not resting)
         a = 0.45 if p.awake else 0.16
-        p.sign("mini", "small", p.w - 16, 7, "Small window", lambda: self.app.mini(True), a=a, room=5)
+        p.sign("mini", "small", p.w - 16 - p.rim, 7 + p.rim, "Small window", lambda: self.app.mini(True), a=a, room=5)
         if v.note or self.app.said:
             self._note(p, v.note)
         elif self.app.newer:
-            p.sign("update", "down", 8, 7, f"Version {self.app.newer} is there. Click to update",
+            p.sign("update", "down", 8 + p.rim, 7 + p.rim, f"Version {self.app.newer} is there. Click to update",
                    self.app.install_update, colour=TEAL, a=0.9, room=5)
         if v.name and not v.note:
             self._name(p, v)
@@ -110,8 +110,8 @@ class TimerPage(Page):
         for name, w in zip(names, wide):
             p.sheet.cells([(x, y + 1 + j, len(r), 1) for j, r in enumerate(("#", "##", "###", "##", "#"))],
                           AMBER, 0.9)
-            p.text(name, x + 6, y, 1, INK, room=w)
-            p.spot(f"start {name}", (x - 3, y - 4, w + 12, 13), f"Start {name}",
+            p.text(name, x + 6, y, 1, p.ink, room=w, shadow=not p.bright)
+            p.spot(f"start {name}", (x - 3, y - 4, w + 12, 13 - min(1, p.rim)), f"Start {name}",
                    lambda n=name: self.do("start", n))
             x += w + 6 + gap
 
@@ -138,8 +138,8 @@ class TimerPage(Page):
                     ink = (0.16, 0.06, 0.03) if one.on else INK
                     p.picture("up", x + (w - 7) // 2, y + 6, ink)
             x += w + gap
-        p.text("MINUTES", (p.w - w) // 2 - 4, y + 30, 1, INK, "center")
-        p.text("COUNT UP", x - gap, y + 30, 1, INK, "right")
+        p.text("MINUTES", (p.w - w) // 2 - 4, y + 30 - p.rim, 1, p.ink, "center", shadow=not p.bright)
+        p.text("COUNT UP", x - gap, y + 30 - p.rim, 1, p.ink, "right", shadow=not p.bright)
 
     def _note(self, p, note):
         """One thing said, over the sky: never a window, and nothing waits for it."""

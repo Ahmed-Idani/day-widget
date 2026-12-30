@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.join(ROOT, "tests"))
 from day.focus import Focus  # noqa: E402
 from day.progress import (covered, days_where_made, once, progress,  # noqa: E402
                           rare_shown, story)
-from day.stories import DESERT, SEA  # noqa: E402
+from day.stories import DESERT, FOREST, NIGHT_RAIN, SEA, WONDERS  # noqa: E402
 from day.timelog import Entry, TimeLog  # noqa: E402
 from day_core import Store  # noqa: E402
 
@@ -95,7 +95,9 @@ def test_every_minute_once(seed):
 
 # ── the story ──
 
-@pytest.mark.parametrize("file, places", [("story.md", DESERT), ("story-sea.md", SEA)])
+@pytest.mark.parametrize("file, places", [
+    ("story.md", DESERT), ("story-sea.md", SEA), ("story-forest.md", FOREST), ("story-wonders.md", WONDERS),
+    ("story-noir.md", NIGHT_RAIN)])
 def test_the_places_are_those_of_the_story(file, places):
     with open(os.path.join(ROOT, "docs", "design", file), encoding="utf-8") as f:
         rows = re.findall(r"^\| (\d+) \| (\d+) \| (.+?) \| (.+?) \|", f.read(), re.M)

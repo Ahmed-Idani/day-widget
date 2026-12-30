@@ -91,10 +91,13 @@ def wrap(text, room):
 
 
 class Paper:
-    """c: the colours of the hour (day/scenes/hours.py)."""
+    """c: the colours of the hour (day/scenes/hours.py). rim: how wide a border the scene has."""
 
-    def __init__(self, w, h, s, c, awake=True):
+    def __init__(self, w, h, s, c, awake=True, rim=0):
         self.sheet, self.w, self.h, self.s, self.c = Sheet(w, h, s), w, h, s, c
+        self.rim = rim
+        self.bright = getattr(c, "light", False) is True        # a page of light paper: dark letters
+        self.ink = rgb("3A1A12") if self.bright else INK        # for what stands on the bare picture
         self.awake = awake          # somebody points at the card: faint things show themselves
         self.spots, self.labels, self.images, self.field = [], [], [], None
 
@@ -148,7 +151,8 @@ class Paper:
                           for i, ch in enumerate(row) if ch == "#"], colour, a)
         return len(rows[0])
 
-    def sign(self, key, name, x, y, says, run, colour=INK, a=1.0, room=6):
+    def sign(self, key, name, x, y, says, run, colour=None, a=1.0, room=6):
+        colour = colour or self.ink
         w = self.picture(name, x, y, colour, min(1.0, a * (1.7 - 0.7 * self.c.stars)))
         self.spot(key, (x - room, y - room, w + 2 * room, 9 + 2 * room), says, run)
 

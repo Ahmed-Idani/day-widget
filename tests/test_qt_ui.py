@@ -10,12 +10,13 @@ import time
 import pytest
 from qt_day import ROOT
 from PySide6.QtCore import Qt
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QAbstractButton, QApplication
 
 from day import NAME
 from day.look import SIZES
-from day.qt import window
+from day.qt import app, window
 from day.qt.window import window_flags
 from day.scenes import THEMES
 
@@ -519,6 +520,49 @@ def test_starting_it_again_does_not_open_a_second_one(tmp_path):
         first.wait(10)
 
 
+def tell(name, *words):
+    """What another program does: connect, write, go."""
+    conn = QLocalSocket()
+    conn.connectToServer(name)
+    assert conn.waitForConnected(2000)
+    for word in words:
+        conn.write(word)
+        conn.waitForBytesWritten(300)
+    return conn
+
+
+class Window:
+    def __init__(self):
+        self.did = []
+
+    def present(self):
+        self.did.append("shown")
+
+    def close(self):
+        self.did.append("closed")
+
+
+@pytest.mark.parametrize("words, does", [
+    ((b"close",), "closed"), ((b"cl", b"ose"), "closed"), ((b"close\n",), "closed"), ((b"show",), "shown"),
+    ((b"closet",), "shown"), ((b"\xff\x00" * 5000,), "shown"), ((), "shown")])
+@pytest.mark.parametrize("stays", [True, False])
+def test_what_a_knock_asks_for(make, words, does, stays):
+    make()                                          # there is an app
+    server, win, name = QLocalServer(), Window(), f"day-knock-{os.getpid()}"
+    QLocalServer.removeServer(name)
+    assert server.listen(name)
+    app.answer_knocks(server, win)
+    conn = tell(name, *words)
+    if not stays:
+        conn.disconnectFromServer()
+    end = time.time() + 5
+    while not win.did and time.time() < end:
+        QTest.qWait(10)
+    QTest.qWait(50)
+    assert win.did == [does]                        # once
+    server.close()
+
+
 def test_closing_the_window_ends_the_program(tmp_path):
     # A Qt.Tool window does not count as a "last window" by default: Alt+F4
     # would leave an invisible process behind.
@@ -545,9 +589,11 @@ sys.exit(app.main([]))
     assert done.returncode == 0
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="no SIGTERM there")
-def test_asked_to_close_it_saves_the_running_time_and_goes(tmp_path):
-    """SIGTERM comes from the GTK widget, the installer or a logout (day/onlyone.py)."""
+@pytest.mark.parametrize("how", ["SIGTERM", "close"])
+def test_asked_to_close_it_saves_the_running_time_and_goes(tmp_path, how):
+    if how == "SIGTERM" and sys.platform == "win32":
+        pytest.skip("Windows has none")
+    # SIGTERM comes from the installer or a logout (day/onlyone.py), the word from Windows' installer.
     data = tmp_path / "data.json"
     user = f"day-term-{os.getpid()}"
     env = dict(os.environ, DAY_WIDGET_DATA=str(data), QT_QPA_PLATFORM="offscreen",
@@ -571,7 +617,10 @@ sys.exit(app.main([]))
         assert p.stdout.readline().strip() == "up"
         assert (tmp_path / "data.json.lock").read_text() == str(p.pid)
         time.sleep(1.5)
-        p.terminate()
+        if how == "SIGTERM":
+            p.terminate()
+        else:
+            tell(f"day-widget-{user}", b"close")
         assert p.wait(5) == 0
     finally:
         p.kill()
