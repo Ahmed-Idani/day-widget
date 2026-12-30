@@ -1,0 +1,11 @@
+The people who made Parasang.
+
+Your pull request was merged? Then you belong here. Add a line at the end of the
+list, in that same pull request if you like. Any name you want to be known by is
+fine. Code, art, words, testing and good bug reports all count.
+
+    Name (@github): what you did
+
+
+Ahmed (@Ahmed-Idani): started it, and looks after it
+Stefan, ByteSide.io (@ByteSide): the Night Shift theme, the first install page, the start of the Qt interface
