@@ -55,7 +55,9 @@ def main(args):
     try:
         __import__("PySide6.QtCore")
     except ImportError:
-        line = f"Parasang's libraries are missing. Repair it with: {updates.COMMAND}"
+        repair = updates.COMMAND if updates.can_self_update() \
+            else f"pip install --require-hashes -r {updates.REQUIREMENTS}"
+        line = f"Parasang's libraries are missing. Repair it with: {repair}"
         print(line, file=sys.stderr)
         if not args:
             try:

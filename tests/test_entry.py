@@ -22,22 +22,28 @@ def test_version_and_help_need_no_libraries(tmp_path):
     assert "usage" in run(ROOT, "--help", home=tmp_path).stdout
 
 
-def test_without_libraries_it_says_how_to_repair_it(tmp_path):
-    for args in ((), ("--new",), ("--snapshot", "x.png")):
-        out = run(ROOT, *args, home=tmp_path, PATH=str(tmp_path))       # no notify-send either
-        assert out.returncode == 1 and out.stderr.count("\n") == 1, out.stderr
-        assert "install.sh" in out.stderr
-    assert not os.listdir(tmp_path)
-
-
-def test_it_uses_the_libraries_of_its_own_requirements(tmp_path):
-    """Not those of another version that is still there, and not the system's."""
-    app = tmp_path / "app"
+def copy_to(app):
     for rel in updates.app_files(ROOT):
         target = app / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         with open(os.path.join(ROOT, rel), "rb") as f:
             target.write_bytes(f.read())
+    return str(app)
+
+
+def test_without_libraries_it_says_how_to_repair_it(tmp_path):
+    installed = copy_to(tmp_path / ".local" / "share" / "day-widget" / "app")
+    for folder, repair in ((installed, "install.sh"), (ROOT, "pip install")):
+        for args in ((), ("--new",), ("--snapshot", "x.png")):
+            out = run(folder, *args, home=tmp_path, PATH=str(tmp_path))     # no notify-send either
+            assert out.returncode == 1 and out.stderr.count("\n") == 1, out.stderr
+            assert repair in out.stderr
+
+
+def test_it_uses_the_libraries_of_its_own_requirements(tmp_path):
+    """Not those of another version that is still there, and not the system's."""
+    app = tmp_path / "app"
+    copy_to(app)
     (app / "day" / "qt" / "app.py").write_text(
         "import sys, PySide6\ndef main(args):\n    print(PySide6.__file__, args)\n    return 1\n")
     libs = updates.library_folder(str(app))
