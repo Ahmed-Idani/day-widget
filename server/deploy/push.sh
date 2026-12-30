@@ -7,7 +7,7 @@ cd "$(git rev-parse --show-toplevel)"
 SSH=(ssh -o BatchMode=yes); [[ -n "${DAY_KEY:-}" ]] && SSH+=(-i "$DAY_KEY" -o IdentitiesOnly=yes)
 version="$(git rev-parse --short HEAD)"
 git diff --quiet HEAD -- server || { echo "error: commit your changes in server/ first" >&2; exit 1; }
-git archive HEAD server | "${SSH[@]}" "$DAY_SSH" "
+git archive HEAD server site docs assets pixel.py | "${SSH[@]}" "$DAY_SSH" "
   set -e; mkdir -p -m 700 ~/day; cd ~/day; rm -rf src; mkdir src; tar -x -C src
   install -m 755 src/server/deploy/day day; install -m 644 src/server/deploy/compose.yml compose.yml
   mkdir -p monitoring; cp -r src/server/deploy/monitoring/. monitoring/
