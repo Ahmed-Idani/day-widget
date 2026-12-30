@@ -13,11 +13,13 @@ import pytest
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, ROOT)
 from day.repaint import Recording, changed  # noqa: E402
-from day.scenes import digits, figures, places  # noqa: E402
+from day.scenes import digits, figures  # noqa: E402
 from day.scenes.cells import Sheet, dither_row, rects  # noqa: E402
 from day.scenes.hours import AMBER, STEPS, TEAL, colours, step_of  # noqa: E402
 from day.scenes.journey import (BUSY_MS, FIRES_S, REST_AFTER, RUKH_S, STATES,  # noqa: E402
                                 JourneyScene, Layout, MiniJourney, Moment, tidy)
+from day.scenes.pen import WIDE  # noqa: E402
+from day.scenes.places import PLACES  # noqa: E402
 from day.scenes.plates import fit_text, plate  # noqa: E402
 from scene_pictures import PICTURES, Bitmap, Host, picture  # noqa: E402
 from scenes import DRAW_CALLS  # noqa: E402
@@ -202,20 +204,20 @@ def test_progress_moves_the_caravan_to_the_right():
     grid = made()[0]._grid()
     at = [Layout(*grid, tidy(replace(NOW, progress=p / 50))).leader for p in range(51)]
     assert at == sorted(at) and at[-1] - at[0] > 30
-    assert at[-1] + 15 <= grid[0] - places.WIDE             # it stops before the place
+    assert at[-1] + 15 <= grid[0] - WIDE             # it stops before the place
 
 
 def test_the_places_are_those_of_the_story():
     with open(os.path.join(ROOT, "docs", "design", "story.md"), encoding="utf-8") as f:
         names = re.findall(r"^\| (\d+) \| \d+ \| ([^|]+) \|", f.read(), re.M)
-    assert len(names) == len(places.PLACES) == 20
+    assert len(names) == len(PLACES.all) == 20
     for number, name in names:
-        assert places.number(name) == places.number(int(number)) == int(number), name
+        assert PLACES.number(name) == PLACES.number(int(number)) == int(number), name
 
 
 @pytest.mark.parametrize("place", ["", "nowhere", 0, 21, -1, 1.5, True, None, [], "tisarahla\0"])
 def test_an_unknown_place_is_only_sand(place):
-    assert places.number(place) is None
+    assert PLACES.number(place) is None
     scene, _host = made(replace(NOW, place=place))
     assert drawing(scene) == drawing(made(replace(NOW, place=None))[0])
 
@@ -224,10 +226,10 @@ def test_every_place_looks_different_and_stays_in_its_box():
     seen = set()
     for place in range(1, 21):
         sheet = Sheet(80, 80, 1)
-        places.draw(sheet, colours(step_of(12)), place, 25, 60)
+        PLACES.draw(sheet, colours(step_of(12)), place, 25, 60)
         cells = [r for _c, rs in sheet.close().steps for r in rs]
         assert min(y for _x, y, _w, _h in cells) >= 61 - 28, place          # under the digits
-        assert max(x + w for x, _y, w, _h in cells) <= 25 + places.WIDE + 1, place
+        assert max(x + w for x, _y, w, _h in cells) <= 25 + WIDE + 1, place
         assert min(x for x, _y, _w, _h in cells) >= 25 - 6, place
         assert sum(w * h for _x, _y, w, h in cells) > 60, place
         seen.add(tuple(cells))

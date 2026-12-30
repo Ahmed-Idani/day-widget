@@ -7,69 +7,44 @@ import math
 import random
 from functools import partial
 
-import pixel
-from day.scenes import digits, figures, land, places, stage
+from day.scenes import digits, figures, land, stage
 from day.scenes.cells import blank, box, halo, join
 from day.scenes.hours import FIRE, GLOW, TEAL, colours, mix, rgb, step_of
-from day.scenes.plates import fit_text, write
+from day.scenes.pen import WIDE
+from day.scenes.places import PLACES
 from day.scenes.stage import (BUSY_MS, REST_AFTER, STATES, WALK_MS, MiniStage, Moment, Stage)
 
 __all__ = ["BUSY_MS", "FIRES_S", "REST_AFTER", "RUKH_S", "STATES", "WALK_MS", "JourneyScene",
            "Layout", "MiniJourney", "Moment", "tidy"]
 FIRES_S, RUKH_S = stage.GOAL_S, stage.RARE_S
-tidy = partial(stage.tidy, place_number=places.number)
+tidy = partial(stage.tidy, place_number=PLACES.number)
 
 
-class Layout:
-    """Where things are, in art pixels."""
+class Layout(stage.Layout):
+    """Where things are in the desert, in art pixels."""
 
-    def __init__(self, w, h, s, m):
-        self.w, self.h, self.s = w, h, s
-        foot = round(h * 0.24) if m.foot is None else round(m.foot / s)
-        self.road = max(1, h - min(foot, h * 2 // 3))
+    def rooms(self, m):
+        room = 48 if m.state in ("break", "rest") else 31       # a low card has no pool,
+        return ((room, True, True), (30, True, True), (24, True, True),    # then no caravan,
+                (6, False, True), (3, False, False), (0, False, False))    # then no name
+
+    def more(self, m):
         by_fire = m.state in ("break", "rest")
-        self.name, self.name_k = fit_text(m.name, w - 16, 2)
-        self.name_h = 7 * self.name_k if self.name else 0
-        room = 48 if by_fire else 31                    # between the digits and the road
-        top = 6 + self.name_h + 8
-        want = digits.fit(m.time if m.state != "done" else "00:00", w - 10, max(5, h * 3 // 10))
-        # A low card: no pool, then no caravan, then no name. The time stays.
-        for room, self.people, top in ((room, True, top), (30, True, top), (24, True, top),
-                                       (6, False, top), (3, False, 4), (0, False, 1)):
-            if not self.people:                 # the digits may have that room
-                want = digits.fit(m.time if m.state != "done" else "00:00", w - 10, h)
-            k = min(want, (self.road - room - top) // 5)
-            if k >= want * 0.75:
-                break
-        if top <= 4:
-            self.name = ""
-        self.k = max(1, k)
-        self.bottom = self.road - room                  # the first row under the digits
-        self.top = self.bottom - 5 * self.k
-        self.wide = digits.width(m.time, self.k) if m.state != "done" else 0
-        self.x = max(0, (w - self.wide - digits.gap(self.k)) // 2 + (1 if self.k > 5 else 0))
-        self.name_y = max(6, min(self.top - 69, h // 3)) if self.name else 0
-        if self.name and self.top - 8 - self.name_h < self.name_y:
-            self.name_y = max(1, self.top - 8 - self.name_h)
-        self.pool = by_fire and room >= 40
-        self.water = self.bottom + 6, self.road - 4, round(w * 0.47)    # from, to, half its width
+        self.pool = by_fire and self.room >= 40
+        self.water = self.bottom + 6, self.road - 4, round(self.w * 0.47)   # from, to, half its width
         self.horizon = max(4, self.bottom - 12)
-        self.landmark = (self.people and m.place is not None and not by_fire
-                         and m.state != "done" and w >= 90)
-        end = w - (places.WIDE + 4 if self.landmark else 4)
+        self.landmark = self.with_landmark(m) and not by_fire
+        end = self.w - (WIDE + 4 if self.landmark else 4)
         self.walkers = next((n for n in (4, 3, 2) if figures.LENGTH[n - 1] + 16 <= end), 1)
         first = min(end - 15, figures.LENGTH[self.walkers - 1] - 11)
         self.leader = first + round((end - 15 - first) * m.progress)
-
-    def key(self):
-        return self.w, self.h, self.s, self.road, self.bottom, self.k
 
 
 class JourneyScene(Stage):
     """The desert for the timer page."""
 
     colours = staticmethod(colours)
-    place_number = staticmethod(places.number)
+    place_number = staticmethod(PLACES.number)
 
     def rukh(self):
         """The Rukh flies across the moon. False when there is no moon, or no animations."""
@@ -116,9 +91,9 @@ class JourneyScene(Stage):
             out += self._people(c, lay)
         if lay.name:
             out.append(self._keep("name", (lay.name, lay.name_y, m.state == "break", step_of(c.hour)),
-                                  lambda sheet: _name(sheet, c, lay, m.state == "break")))
+                                  lambda sheet: stage.name_on(sheet, c, lay, m.state == "break")))
         if town and m.time:
-            out.append(self._keep("sum", (m.time, lay.road), lambda sheet: _sum(sheet, c, lay, m.time)))
+            out.append(self._keep("sum", (m.time, lay.road), lambda sheet: stage.sum_on(sheet, c, lay, m.time)))
         return out
 
     def _people(self, c, lay):
@@ -144,25 +119,8 @@ class JourneyScene(Stage):
 # ───────────────────────── the parts of the picture ─────────────────────────
 
 def moon_place(c, lay):
-    """(x, y, r) of the moon, from the right side of the sky to the left, or None."""
-    return None if c.moon_at is None else _in_the_sky(c.moon_at, lay, 0.066)
-
-
-def _in_the_sky(t, lay, size):
-    r = max(3, min(14, round(lay.w * size)))
-    under = lay.name_y + lay.name_h + r + 3 if lay.name else r + 6
-    y = max(round(lay.h * 0.16), under)
-    if lay.name and lay.name_y > 2 * r + 12:            # a tall card: above the name
-        y = min(round(lay.h * 0.16), lay.name_y - r - 6)
-    if y + r > lay.top - 6:                 # no room between the name and the digits
-        x, y = lay.w * (0.88 - 0.06 * t), r + 4
-        if lay.name:                        # beside the name
-            end = (lay.w + pixel.text_size(lay.name, lay.name_k)[0]) // 2
-            x = min(max(x, end + r + 3), lay.w - 2)
-    else:
-        x = lay.w * (0.86 - 0.72 * t)
-    y += (lay.horizon - y) * abs(2 * t - 1) ** 12
-    return round(x), round(y), r
+    """(x, y, r) of the moon, or None."""
+    return None if c.moon_at is None else land.in_the_sky(c.moon_at, lay, 0.066)
 
 
 def _back(sheet, c, lay):
@@ -173,23 +131,10 @@ def _back(sheet, c, lay):
     if c.moon_at is not None:
         land.moon(sheet, c, *moon_place(c, lay))
     if c.sun_at is not None:
-        land.sun(sheet, c, *_in_the_sky(c.sun_at, lay, 0.078))
+        land.sun(sheet, c, *land.in_the_sky(c.sun_at, lay, 0.078))
     far = [mix(d, s, 0.35) for d, s in zip(c.dune[0], (c.sky[5], c.sky[4]))]
     land.dunes(sheet, 6, hz + 3, 13, 62, *far)
     land.dunes(sheet, 11, hz + 8, 9, 80, *c.dune[1])
-
-
-def _name(sheet, c, lay, resting):
-    ink = mix(TEAL, (1, 1, 1), 0.7) if resting else c.ink
-    x = (sheet.w - pixel.text_size(lay.name, lay.name_k)[0]) // 2
-    write(sheet, lay.name, x, lay.name_y, lay.name_k, ink, c.shadow)
-
-
-def _sum(sheet, c, lay, text):
-    """What was reached, in big letters under the road."""
-    text, k = fit_text(text, sheet.w - 12, 3)
-    y = min(sheet.h - 8 * k, lay.road + (sheet.h - lay.road - 7 * k) // 2 + 4)
-    write(sheet, text, (sheet.w - pixel.text_size(text, k)[0]) // 2, y, k, c.ink, c.shadow)
 
 
 def _road_line(lay):
@@ -228,8 +173,8 @@ def _road(sheet, c, lay, place):
         figures.palm(sheet, c, 12, lay.road - 8, 28)
         figures.palm(sheet, c, 27, lay.road - 5, 19)
     if lay.landmark:
-        x = sheet.w - places.WIDE - 3
-        places.draw(sheet, c, place, x, min(_road_line(lay)[x:x + places.WIDE]) + 1)
+        x = sheet.w - WIDE - 3
+        PLACES.draw(sheet, c, place, x, min(_road_line(lay)[x:x + WIDE]) + 1)
     land.dunes(sheet, 31, lay.road, 6, 110, *c.dune[2], rim=c.rim)
     sheet.cells([(x - 12, y, n, 1) for x, y, n in
                  land.ripples(lay.road + 12, min(sheet.h, lay.road + 34), sheet.w + 16)],
@@ -326,7 +271,7 @@ def _come_to_meet(sheet, c, lay, t):
     r = random.Random(9)
     room = max(1, min(12, lay.road - lay.bottom - 14))
     spots = sorted((min(sheet.w - 1, i * 9 + r.randrange(7)), lay.bottom + 9 + r.randrange(room))
-                   for i in range(max(3, (sheet.w - lay.landmark * (places.WIDE + 10)) // 9)))[::-1]
+                   for i in range(max(3, (sheet.w - lay.landmark * (WIDE + 10)) // 9)))[::-1]
     spots = spots[:math.ceil(len(spots) * min(1.0, t * 2))]
     a = min(1.0, (1 - t) * 5)
     sheet.cells([(x + 2, y - 2, 2, 4) for x, y in spots[::2]], c.robe, a)

@@ -5,6 +5,7 @@ All shapes come from fixed seeds, so the same size and hour give the same pictur
 import math
 import random
 
+import pixel
 from day.scenes.cells import blank, both, below, cut, disc, dither_row, halo, join, soft, span
 from day.scenes.hours import AMBER, mix, rgb
 
@@ -76,6 +77,25 @@ def sun(sheet, c, x, y, r):
     face = mix(rgb("FFFBE4"), rgb("FFC88A"), min(1.0, max(0.0, abs(c.hour - 12.4) - 3.6) / 2))
     _glow(sheet, x, y, r, face, 0.5, 6)
     sheet.mask(disc(sheet.h, x, y, r), face)
+
+
+def in_the_sky(t, lay, size):
+    """(x, y, r) of a sun or moon that is t (0..1) of its way over the sky, from left to
+    right as seen when looking south. It keeps away from the name; the digits stand in front."""
+    r = max(3, min(14, round(lay.w * size)))
+    under = lay.name_y + lay.name_h + r + 7 if lay.name else r + 6
+    y = max(round(lay.h * 0.16), under)
+    if lay.name and lay.name_y > 2 * r + 12:            # a tall card: above the name
+        y = min(round(lay.h * 0.16), lay.name_y - r - 6)
+    if y + r > lay.top - 6:                 # no room between the name and the digits
+        x, y = lay.w * (0.82 + 0.06 * t), r + 4
+        if lay.name:                        # beside the name
+            end = (lay.w + pixel.text_size(lay.name, lay.name_k)[0]) // 2
+            x = min(max(x, end + r + 4), lay.w - 2)
+    else:
+        x = lay.w * (0.14 + 0.72 * t)
+    y += (lay.horizon - y) * abs(2 * t - 1) ** 12
+    return round(x), round(y), r
 
 
 def ridge(w, seed, base, amp, wave):

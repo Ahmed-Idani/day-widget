@@ -69,6 +69,69 @@ def tidy(m, place_number):
                    foot=None if foot is None else max(0, int(foot)))
 
 
+class Layout:
+    """Where things are, in art pixels. A theme says in rooms() how much it needs under the
+    digits, and works out the rest in more()."""
+
+    head = 0                            # what stands above the digits: masts, tree tops
+    under_name = 69                     # from the top of the name to the digits, if there is room
+
+    def __init__(self, w, h, s, m):
+        self.w, self.h, self.s = w, h, s
+        foot = round(h * 0.24) if m.foot is None else round(m.foot / s)
+        self.road = max(1, h - min(foot, h * 2 // 3))   # where the travellers walk
+        self.name, self.name_k = fit_text(m.name, w - 16, 2)
+        self.name_h = 7 * self.name_k if self.name else 0
+        time = m.time if m.state != "done" else "00:00"
+        top = 6 + self.name_h + 8 + self.head
+        want = digits.fit(time, w - 10, max(5, h * 3 // 10))
+        for self.room, self.people, named in self.rooms(m):
+            if not self.people:                 # the digits may have that room
+                want = digits.fit(time, w - 10, h)
+            above = top if named else 1 + 3 * (self.room > 0)
+            k = min(want, (self.road - self.room - above) // 5)
+            if k >= want * 0.75:
+                break
+        if not named:
+            self.name = ""
+        self.k = max(1, k)
+        self.bottom = self.road - self.room             # the first row under the digits
+        self.top = self.bottom - 5 * self.k
+        self.wide = digits.width(m.time, self.k) if m.state != "done" else 0
+        self.x = max(0, (w - self.wide - digits.gap(self.k)) // 2 + (1 if self.k > 5 else 0))
+        self.name_y = max(6, min(self.top - self.under_name, h // 3)) if self.name else 0
+        if self.name and self.top - self.head - 8 - self.name_h < self.name_y:
+            self.name_y = max(1, self.top - self.head - 8 - self.name_h)
+        self.more(m)
+
+    def rooms(self, m):
+        """[(rows between the digits and the road, room for people?, room for the name?)],
+        the best first. A low card takes a later one; the time stays."""
+        raise NotImplementedError
+
+    def more(self, m):
+        """Whatever else this theme has to place."""
+
+    def with_landmark(self, m):
+        return self.people and m.place is not None and m.state != "done" and self.w >= 90
+
+    def key(self):
+        return self.w, self.h, self.s, self.road, self.bottom, self.k
+
+
+def name_on(sheet, c, lay, resting):
+    ink = mix(TEAL, (1, 1, 1), 0.7) if resting else c.ink
+    x = (sheet.w - pixel.text_size(lay.name, lay.name_k)[0]) // 2
+    write(sheet, lay.name, x, lay.name_y, lay.name_k, ink, c.shadow)
+
+
+def sum_on(sheet, c, lay, text):
+    """What was reached, in big letters under the road."""
+    text, k = fit_text(text, sheet.w - 12, 3)
+    y = min(sheet.h - 8 * k, lay.road + (sheet.h - lay.road - 7 * k) // 2 + 4)
+    write(sheet, text, (sheet.w - pixel.text_size(text, k)[0]) // 2, y, k, c.ink, c.shadow)
+
+
 class Stage:
     """What every scene for the timer page has: the Moment, the frames, the two events and
     the parts that are kept. The interface is the one in scenes.py, plus show().
