@@ -37,6 +37,9 @@ import zipfile
 import updates
 from day.platform import data_path
 
+START_SCRIPT = "start.sh"            # both only in a release, not in app/
+ICON = "assets/logo/icon.svg"
+
 PYPI = "https://pypi.org/pypi"
 GLIBC = {"x86_64": (2, 34), "aarch64": (2, 39)}     # what the pinned PySide6 is built for
 SPACE = 450                         # MB: PySide6 takes 250, its download 85
@@ -101,7 +104,7 @@ def get_libraries(root, source, progress, opener=None):
     if os.path.isdir(folder):
         return folder
     opener = opener or urllib.request.build_opener(updates._HttpsOnly)
-    version = updates.read_version(os.path.join(source, updates.MAIN))
+    version = updates.version_in(source)
     part = folder + ".part"
     os.makedirs(part)
     wheels = []
@@ -198,7 +201,7 @@ def try_it(app, libraries):
         env = {k: v for k, v in os.environ.items() if not k.startswith("DAY_WIDGET_")}
         env["DAY_WIDGET_DATA"] = os.path.join(tmp, os.path.basename(data_path()))
         picture = os.path.join(tmp, "picture.png")
-        tries = [[sys.executable, os.path.join(app, updates.MAIN), "--snapshot", picture]]
+        tries = [[sys.executable, updates.main_file(app), "--snapshot", picture]]
         if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
             env.setdefault("QT_QPA_PLATFORM", "xcb")            # as day/qt/app.py: XWayland
             tries.append([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]);"
@@ -292,11 +295,13 @@ def login_entry(old, entry):
 
 def write_places(root, source, first_time):
     where = places()
-    with open(os.path.join(source, "start.sh"), encoding="utf-8") as f:
+    with open(os.path.join(source, START_SCRIPT), encoding="utf-8") as f:
         script = f.read()
     write(where["start"], script.replace("@ROOT@", shlex.quote(root))
-          .replace("@PYTHON@", shlex.quote(sys.executable)), 0o755)
-    with open(os.path.join(source, "assets", "logo", "icon.svg"), encoding="utf-8") as f:
+          .replace("@PYTHON@", shlex.quote(sys.executable))
+          .replace("@MAIN@", shlex.quote(updates.MAIN))
+          .replace("@OLD_MAIN@", shlex.quote(updates.OLD_MAIN)), 0o755)
+    with open(os.path.join(source, *ICON.split("/")), encoding="utf-8") as f:
         write(where["icon"], f.read())
     entry = desktop_entry(where["start"])
     write(where["menu"], entry)
@@ -317,7 +322,8 @@ def write_places(root, source, first_time):
 
 def running(root):
     """Process ids of the installed Parasang, or Day, whichever version."""
-    main, found = os.path.join(root, "app", updates.MAIN), []
+    mains = {os.fsencode(os.path.join(root, "app", name)) for name in (updates.MAIN, updates.OLD_MAIN)}
+    found = []
     for pid in filter(str.isdigit, os.listdir("/proc")):
         try:
             if os.stat(f"/proc/{pid}").st_uid != os.getuid():
@@ -327,7 +333,7 @@ def running(root):
         except OSError:
             continue
         if len(words) > 1 and b"python" in os.path.basename(words[0]) \
-                and words[1] == os.fsencode(main) and int(pid) != os.getpid():
+                and words[1] in mains and int(pid) != os.getpid():
             found.append(int(pid))
     return found
 
@@ -352,7 +358,7 @@ def close_running(root):
 def complete(app):
     """Whether a version can be started. The installers up to 0.4.1 deleted app/ first and
     copied MANIFEST.txt last, so a copy that was cut short has none (0.2.0 never had one)."""
-    version = updates.parse_version(updates.read_version(os.path.join(app, updates.MAIN)))
+    version = updates.parse_version(updates.version_in(app))
     return version is not None and (version < (0, 3, 0)
                                     or os.path.isfile(os.path.join(app, updates.MANIFEST)))
 
@@ -414,7 +420,7 @@ def clean(root, previous=False):
 
 def install(source, say, progress, from_app=False, launch=True):
     """Steps 1 to 6 for the release in `source`. Raises Stop; nothing was changed then."""
-    version = updates.read_version(os.path.join(source, updates.MAIN))
+    version = updates.version_in(source)
     app = updates.default_app_dir()
     root = os.path.dirname(app)
     new = app + ".new"
@@ -425,7 +431,7 @@ def install(source, say, progress, from_app=False, launch=True):
         if os.path.realpath(data_path()).startswith(os.path.realpath(app) + os.sep):
             raise Stop(f"Your data is inside the app's folder ({app}). Move it first. {UNCHANGED}")
         with updates.only_one(root):
-            old = updates.read_version(os.path.join(app, updates.MAIN))
+            old = updates.version_in(app)
             first_time = not (os.path.lexists(app) or os.path.lexists(app + ".previous"))
             clean(root)
             look(root, source)
@@ -469,7 +475,7 @@ def install(source, say, progress, from_app=False, launch=True):
     start()
     for _ in range(12):                     # a version that crashes does it in the first seconds
         time.sleep(0.5)
-        if updates.read_version(os.path.join(app, updates.MAIN)) != version:
+        if updates.version_in(app) != version:
             raise Stop("The new Parasang did not start, so the old one is back. Nothing is lost.")
 
 

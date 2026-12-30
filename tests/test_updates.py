@@ -230,6 +230,37 @@ def test_latest_release_passes_the_timeout():
     assert seen == [3]
 
 
+NEW_HOME = "https://github.com/Ahmed-Idani/parasang/releases"
+
+
+def test_latest_release_after_the_repository_was_renamed():
+    """GitHub sends the old name to the new one first."""
+    net = Opener({LATEST: redirect(f"{NEW_HOME}/latest", 301),
+                  f"{NEW_HOME}/latest": redirect(f"{NEW_HOME}/tag/v1.2.0")})
+    assert latest_release(opener=net) == "v1.2.0"
+    assert [r.get_method() for r in net.requests] == ["HEAD", "HEAD"]
+    assert latest_release(opener=Opener({LATEST: redirect(f"{NEW_HOME}/tag/v1.2.0")})) == "v1.2.0"
+
+
+@pytest.mark.parametrize("there", [
+    "http://github.com/Ahmed-Idani/parasang/releases/latest", "https://github.com.evil.example/Ahmed-Idani/b/releases/latest",
+    "https://evil.example/Ahmed-Idani/parasang/releases/tag/v9.0.0", "https://github.com/else/day-widget/releases/latest", "https://github.com/Ahmed-Idani/b/c/releases/latest",
+    "https://github.com.evil.example/Ahmed-Idani/b/releases/latest", "https://github.com/login", LATEST])
+def test_latest_release_goes_nowhere_else(there):
+    net = Opener({LATEST: redirect(there, 301)})
+    assert latest_release(opener=net) is None
+    assert {r.full_url for r in net.requests} == {LATEST} and len(net.requests) <= 4     # no endless circle
+
+
+def test_the_archive_may_have_another_name(tmp_path):
+    """After the app or the repository was renamed: only SHA256SUMS says what the file is called."""
+    data = tar_bytes([dir_entry("parasang"), file_entry("parasang/day_widget.py", b'__version__ = "1.2.0"\n')])
+    sums = f"{hashlib.sha256(data).hexdigest()}  parasang-v1.2.0.tar.gz\n".encode()
+    r = download_and_verify("v1.2.0", str(tmp_path), opener=Opener({
+        f"{DL}/v1.2.0/SHA256SUMS": sums, f"{DL}/v1.2.0/parasang-v1.2.0.tar.gz": data}))
+    assert r.ok and updates.version_in(r.value) == "1.2.0"
+
+
 def test_no_redirect_handler_hands_back_the_redirect():
     # the real opener must not follow /releases/latest (it would fetch a whole page)
     h = updates._NoRedirect()
@@ -615,21 +646,21 @@ def home(tmp_path, monkeypatch):
 
 
 def test_can_self_update_from_the_installed_copy(home):
-    assert can_self_update(str(home / "app" / "day_widget.py")) is True
+    assert can_self_update(str(home / "app")) is True
 
 
 def test_cannot_self_update_from_a_clone():
-    assert can_self_update(os.path.join(ROOT, "day_widget.py")) is False
+    assert can_self_update(ROOT) is False
 
 
 def test_cannot_self_update_from_another_folder(tmp_path, home):
     make_tree(str(tmp_path / "elsewhere"), "0.3.0")
-    assert can_self_update(str(tmp_path / "elsewhere" / "day_widget.py")) is False
+    assert can_self_update(str(tmp_path / "elsewhere")) is False
 
 
 def test_cannot_self_update_with_git_in_the_app_folder(home):
     os.makedirs(home / "app" / ".git")
-    assert can_self_update(str(home / "app" / "day_widget.py")) is False
+    assert can_self_update(str(home / "app")) is False
 
 
 @pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root can write anywhere")
@@ -638,19 +669,19 @@ def test_cannot_self_update_a_read_only_install(home, which):
     folder = home / "app" if which == "app" else home
     os.chmod(folder, 0o555)
     try:
-        assert can_self_update(str(home / "app" / "day_widget.py")) is False
+        assert can_self_update(str(home / "app")) is False
     finally:
         os.chmod(folder, 0o755)
 
 
-@pytest.mark.parametrize("bad", [None, "", 5, "/nonexistent/day-widget/app/day_widget.py"])
+@pytest.mark.parametrize("bad", [None, "", 5, "/nonexistent/day-widget/app"])
 def test_can_self_update_never_raises(bad):
     assert can_self_update(bad) is False
 
 
-def test_can_self_update_through_a_symlinked_launcher(home, tmp_path):
-    link = tmp_path / "day_widget.py"
-    os.symlink(home / "app" / "day_widget.py", link)
+def test_can_self_update_through_a_link(home, tmp_path):
+    link = tmp_path / "app"
+    os.symlink(home / "app", link)
     assert can_self_update(str(link)) is True
 
 
@@ -662,7 +693,7 @@ class Updater(updates.Updater):
     def __init__(self, home, tag="v1.1.0", routes=None):
         self.net = Opener({LATEST: redirect(f"/Ahmed-Idani/day-widget/releases/tag/{tag}"),
                            **(routes or {})})
-        super().__init__(str(home / "app" / "day_widget.py"), self.net)
+        super().__init__(str(home / "app"), self.net)
 
 
 def test_check_tells_the_newer_version_and_asks_once_a_day(home):
@@ -686,7 +717,7 @@ def test_check_offers_nothing_that_is_not_newer(home, tag):
 def test_check_asks_nobody_when_it_is_off_or_a_clone(home, tmp_path):
     off = Updater(home)
     assert off.check(False) is None and off.check(None) is None and not off.net.requests
-    clone = updates.Updater(os.path.join(ROOT, "day_widget.py"), opener := Opener({}))
+    clone = updates.Updater(ROOT, opener := Opener({}))
     assert clone.check() is None and not opener.requests
 
 

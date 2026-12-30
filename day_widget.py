@@ -5,7 +5,6 @@ Entry point only: it finds the libraries that were installed for this version
 and starts day/qt/app.py. Launchers and login entries of every version since
 0.2.0 run a file with this name, and updates.py reads the version from it.
 """
-import os
 import subprocess
 import sys
 import threading
@@ -18,7 +17,6 @@ USAGE = """usage: day_widget.py [--version]
 Env: DAY_WIDGET_DATA=path/to/data.json  another file for the data
      DAY_WIDGET_THEME, DAY_WIDGET_SIZE=s|m|l, DAY_WIDGET_TODAY=YYYY-MM-DD: snapshots only"""
 
-HERE = os.path.dirname(os.path.abspath(__file__))
 ON_TRIAL = 60                       # seconds a new version has to run until it stays
 ANSWERED = 75                       # start.sh: it ended, but not because it is broken
 
@@ -26,7 +24,7 @@ ANSWERED = 75                       # start.sh: it ended, but not because it is 
 def settle_later():
     """After an update: once this version ran for a minute and still answers, it stays."""
     import updates
-    if not updates.can_self_update(__file__):
+    if not updates.can_self_update():
         return
     from day.install import settle
 
@@ -53,7 +51,7 @@ def main(args):
     if args[:1] == ["--new"]:       # opened the preview in 0.4
         args = args[1:]
     import updates
-    sys.path.insert(1, updates.library_folder(HERE))        # a clone uses its own .venv
+    sys.path.insert(1, updates.library_folder(updates.HERE))        # a clone uses its own .venv
     try:
         __import__("PySide6.QtCore")
     except ImportError:

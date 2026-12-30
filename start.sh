@@ -10,13 +10,21 @@ app="$root/app"
 previous="$root/app.previous"
 [ -x "$python" ] || python=python3
 
+# The file that starts the version in a folder. Versions may keep it in other places.
+main_in() {
+  for name in @MAIN@ @OLD_MAIN@; do
+    if [ -f "$1/$name" ]; then echo "$1/$name"; return 0; fi
+  done
+  return 1
+}
+
 tell() {
   echo "$1" >&2
   if command -v notify-send >/dev/null; then notify-send -a Parasang Parasang "$1" || true; fi
 }
 
 go_back() {
-  [ -f "$previous/day_widget.py" ] || return 1
+  main_in "$previous" >/dev/null || return 1
   if [ -e "$app" ]; then
     rm -rf "$root/app.failed"
     mv "$app" "$root/app.failed" || return 1
@@ -33,18 +41,18 @@ screen_is_gone() {
   esac
 }
 
-if [ ! -f "$app/day_widget.py" ] && ! go_back; then
+if ! main_in "$app" >/dev/null && ! go_back; then
   tell "Parasang is not completely installed. Run the install command again."
   exit 1
 fi
 
-if [ -f "$app/trial" ] && [ -f "$previous/day_widget.py" ] && { [ $# -eq 0 ] || [ "$1" = --new ]; }; then
+if [ -f "$app/trial" ] && main_in "$previous" >/dev/null && { [ $# -eq 0 ] || [ "$1" = --new ]; }; then
   starts="$(cat "$app/trial")"
   case "$starts" in [0-9]) ;; *) starts=0 ;; esac
   if [ "$starts" -lt 3 ]; then
     echo $((starts + 1)) > "$app/trial"
     code=0
-    "$python" "$app/day_widget.py" "$@" 2> "$app/errors.txt" || code=$?
+    "$python" "$(main_in "$app")" "$@" 2> "$app/errors.txt" || code=$?
     case "$code" in
       0 | 75)               # closed, or another one is open: says nothing about this version
         [ ! -f "$app/trial" ] || echo "$starts" > "$app/trial"
@@ -58,4 +66,4 @@ if [ -f "$app/trial" ] && [ -f "$previous/day_widget.py" ] && { [ $# -eq 0 ] || 
   if go_back; then tell "The new Parasang did not start, so the old one is back. Nothing is lost."; fi
 fi
 
-exec "$python" "$app/day_widget.py" "$@"
+exec "$python" "$(main_in "$app")" "$@"

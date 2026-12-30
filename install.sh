@@ -23,6 +23,8 @@ BRANCH="${DAY_WIDGET_BRANCH:-}"
 VERSION="${DAY_WIDGET_VERSION:-}"
 APP_ID="io.github.ahmed_idani.DayWidget"
 UNCHANGED="Nothing was changed."
+MAIN="day_widget.py"                            # what starts a release (MAIN in updates.py)
+OLD_MAIN="day_widget.py"                        # the same up to 0.4.1
 
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -36,14 +38,15 @@ fail() { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
 # ── removing it ────────────────────────────────────────────────────────
 
-# The process ids of the installed program: "python… APP_DIR/day_widget.py", nothing else.
+# The process ids of the installed program: "python… APP_DIR/MAIN", nothing else.
 running() {
   local p words
   for p in /proc/[0-9]*; do
     [[ -O "$p" ]] || continue
     words=()
     { mapfile -d '' -t words < "$p/cmdline"; } 2>/dev/null || continue
-    if [[ "${words[0]:-}" == *python* && "${words[1]:-}" == "$APP_DIR/day_widget.py" ]]; then
+    if [[ "${words[0]:-}" == *python* \
+          && ( "${words[1]:-}" == "$APP_DIR/$MAIN" || "${words[1]:-}" == "$APP_DIR/$OLD_MAIN" ) ]]; then
       echo "${p#/proc/}"
     fi
   done
@@ -143,7 +146,7 @@ SELF_DIR=""
 if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
   SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 fi
-if [[ -n "$SELF_DIR" && -f "$SELF_DIR/day_widget.py" && ( -e "$SELF_DIR/.git" || -n "${DAY_WIDGET_LOCAL:-}" ) ]]; then
+if [[ -n "$SELF_DIR" && -f "$SELF_DIR/$MAIN" && ( -e "$SELF_DIR/.git" || -n "${DAY_WIDGET_LOCAL:-}" ) ]]; then
   SRC="$SELF_DIR"                         # running from a git clone
   info "Using the files in $SRC"
 else
@@ -158,13 +161,13 @@ else
   if [[ -n "$VERSION" ]]; then
     info "Downloading $VERSION"
     # The very archive the release was tested with, and its checksum, as in updates.py.
-    NAME="day-widget-$VERSION.tar.gz"
     URL="https://github.com/$REPO/releases/download/$VERSION"
-    for f in "$NAME" SHA256SUMS; do
-      get -o "$TMP/$f" "$URL/$f" || fail "Could not download $URL/$f. $UNCHANGED"
-    done
-    SUM="$(sha256sum "$TMP/$NAME" | cut -d' ' -f1)"
-    grep -qFx "$SUM  $NAME" "$TMP/SHA256SUMS" \
+    get -o "$TMP/SHA256SUMS" "$URL/SHA256SUMS" || fail "Could not download $URL/SHA256SUMS. $UNCHANGED"
+    LINE="$(grep -E -- "^[0-9a-f]{64}  [A-Za-z0-9._-]+-${VERSION//./[.]}[.]tar[.]gz\$" "$TMP/SHA256SUMS" | head -1)" \
+      || fail "the release has no checksum for its files. $UNCHANGED"
+    NAME="${LINE:66}"
+    get -o "$TMP/$NAME" "$URL/$NAME" || fail "Could not download $URL/$NAME. $UNCHANGED"
+    (cd "$TMP" && sha256sum --check --status <<< "$LINE") \
       || fail "the download is damaged: its checksum is wrong. $UNCHANGED Try again."
     tar -xzf "$TMP/$NAME" -C "$TMP" || fail "could not unpack $NAME. $UNCHANGED"
   else
@@ -173,11 +176,11 @@ else
     get "$URL" | tar -xz -C "$TMP" || fail "Could not download $URL. $UNCHANGED"
   fi
   SRC="$(find "$TMP" -mindepth 1 -maxdepth 1 -type d | head -1)"
-  [[ -f "$SRC/day_widget.py" ]] || fail "the download looks wrong (no day_widget.py). $UNCHANGED"
+  [[ -n "$SRC" && ( -f "$SRC/$MAIN" || -f "$SRC/$OLD_MAIN" ) ]] || fail "the download looks wrong. $UNCHANGED"
 fi
 
 # Versions before 1.0 had another way to install, and bring it along.
-if [[ ! -f "$SRC/day/install.py" ]]; then
+if grep -qs '^__version__ = "0[.]' "$SRC/$OLD_MAIN"; then
   DAY_WIDGET_LOCAL=1 bash "$SRC/install.sh" ${START[@]+"${START[@]}"}
   exit 0
 fi
@@ -205,7 +208,7 @@ install_packages() {
   fi
 }
 
-run_release() { "$PYTHON" "$SRC/day_widget.py" --install ${START[@]+"${START[@]}"} </dev/null; }
+run_release() { "$PYTHON" "$SRC/$MAIN" --install ${START[@]+"${START[@]}"} </dev/null; }
 
 code=0
 run_release || code=$?
