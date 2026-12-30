@@ -1,14 +1,15 @@
-"""What the focus sessions add up to: today, the week, the daily goal and the story. No UI.
+"""What the focus sessions add up to: today, the week, the daily goal. No UI.
 
 Everything is counted from the time entries each time, nothing is added up in a file, so it
 is the same on all computers in sync and right after an entry is corrected.
 
-The story (docs/design/story.md)
+The story (docs/design/story.md). The app tells none for now, people found it confusing; the
+landmarks at the edge of the picture and the rare sights still come from it.
     - The place comes from all hours ever, each minute once. Sync can only add minutes, so the
       caravan never goes back by it. A day without focus costs nothing.
     - Whoever deletes an entry, or makes it shorter, has fewer hours, and the caravan stands
       where those hours lead. Keeping the place would need a second, hidden sum that nobody
-      could check. It is never explained as a loss: the page simply shows the place.
+      could check.
     - A goal is reached if the day had as many minutes as its goal was then (Store.goal_on), so
       a higher goal takes nothing away. Days are cut at the midnight of the place where the
       entry was made: a journey to another time zone, or another computer, moves no minute to

@@ -23,7 +23,7 @@ from PySide6.QtGui import QImage, QPainter, QRegion  # noqa: E402
 from PySide6.QtWidgets import QWidget  # noqa: E402
 
 FPS = 10
-SIZE = (760, 464)
+SIZE = (760, 478)
 CARD = (20, 20)
 BACK, INK, SOFT = (0x15, 0x0C, 0x15), (0xFF, 0xD9, 0x9A), (0xB0, 0x8A, 0x78)
 WORLDS = (("desert", "DESERT"), ("sea", "SEA"), ("forest", "FOREST"), ("wonders", "BOOK OF WONDERS"),
@@ -59,7 +59,7 @@ class Film:
             im = Image.new("RGB", SIZE, BACK)
             im.paste(self.card(), CARD)
             big, small = self.words
-            y = 232 - (28 + 26 * len(small)) // 2
+            y = 239 - (28 + 26 * len(small)) // 2
             write(im, big, 416, y, 3 if len(big) > 11 else 5, INK)
             for i, line in enumerate(small):
                 write(im, line, 416, y + 52 + 26 * i, 2, SOFT)
@@ -100,7 +100,7 @@ def film():
         it = Film(day)
         it.words = ("PRESS START", ("a focus timer", "in pixel art"))
         it.shoot(1.2)
-        it.click("main", "AND WALK", ("an hour of focus", "is an hour of road"))
+        it.click("main", "AND FOCUS", ("the time runs", "until you stop it"))
         it.shoot(3.6)
         for theme, name in WORLDS[1:]:
             day.win.set_setting("theme", theme)
@@ -111,7 +111,7 @@ def film():
         day.settle(120)
         it.words = ("DESERT", ("six worlds,", "every pixel is code"))
         it.shoot(0.4)
-        it.click("time", "YOUR WEEK", ("every day", "becomes a tower"))
+        it.click("time", "YOUR WEEK", ("every day is a tower,", "and below is", "all you did"))
         it.shoot(1.8)
         it.click("groups", "TOGETHER", ("one goal for the group.", "nobody sees what", "you worked on"))
         it.shoot(2.2)

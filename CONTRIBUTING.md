@@ -25,7 +25,7 @@ On Windows, write `py` instead of `python3`.
 
 ```
 src/parasang/
-  timer/     the clock, what counts as focus, the week, the story
+  timer/     the clock, what counts as focus, the week
   pages/     what each page shows and what a click does
   scenes/    the themes
   art/       the pixel font, colours, drawing
@@ -41,12 +41,11 @@ One rule holds it together: **everything outside `qt/` works without a window.**
 
 ## Draw a theme
 
-A theme is one file in `src/parasang/scenes/`. It gets a moment, say *24:13, running, a quarter to seven in the evening, near the third place*, and draws it with rectangles.
+A theme is one file in `src/parasang/scenes/`. It gets a moment, say *24:13, running, a quarter to seven in the evening*, and draws it with rectangles.
 
 1. Read `scenes/journey.py`, the desert. Then copy it and change one thing.
 2. Add it to `THEMES` in `scenes/__init__.py`. Now you can pick it in the settings.
-3. Give it a story: twenty places with one line each, in `timer/stories.py`.
-4. Look at it at every hour, paused, on a break and at the goal: `python3 tests/scene_pictures.py out/ yourtheme`.
+3. Look at it at every hour, paused, on a break and at the goal: `python3 tests/scene_pictures.py out/ yourtheme`.
 
 Three things to keep:
 - The time can be read at a glance.

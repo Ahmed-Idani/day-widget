@@ -11,7 +11,7 @@ For AI coding agents and the people driving them. People who want to read about 
 | any code | [docs/agents/architecture.md](docs/agents/architecture.md): modules, interfaces, contracts |
 | the window, the icon, sync, time, the installer | [docs/agents/pitfalls.md](docs/agents/pitfalls.md) |
 | `server/` | [docs/agents/server.md](docs/agents/server.md), then `server/README.md` |
-| a theme or a story | "Draw a theme" in `CONTRIBUTING.md`, and `docs/design/` |
+| a theme | "Draw a theme" in `CONTRIBUTING.md`, and `docs/design/` |
 
 ## Commands
 

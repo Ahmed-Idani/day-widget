@@ -6,7 +6,7 @@ All notable changes to Parasang, which was called Day up to 0.4.1. The format fo
 
 ### Changed
 - Day is called **Parasang** now. Your history, your settings and the place of the window stay.
-- It is a **focus timer** now. One big time, one big START, and a break when it is over: 25, 50, 90 or your own number of minutes, or counting up. Name what you do, also while it runs.
+- It is a **focus timer** now: one big time and one big START. It counts up. If you like an end, choose 25, 50, 90 or your own number of minutes, and a break follows. Name what you do, before or while it runs.
 - The tasks are gone from the window. They stay in your file, untouched, and you can export them.
 - Groups show everybody's hours, no longer finished tasks.
 - A pause survives a restart.
@@ -19,8 +19,8 @@ All notable changes to Parasang, which was called Day up to 0.4.1. The format fo
 
 ### Added
 - **Windows 10 and 11.** One command in PowerShell, no administrator. It is in the Start menu, starts at login, updates itself, and goes away in Settings, under Apps.
-- Six themes: Desert, Sea, Forest, Wonders, Night rain and Robot. The sky follows your clock, and all but Robot tell a journey in 20 places: one hour of focus is one hour of road.
-- My time: the last seven days as towers, the share of each thing, a daily goal. Click a time to correct it. Export it all as CSV.
+- Six themes: Desert, Sea, Forest, Wonders, Night rain and Robot. The sky follows your clock.
+- My time: the last seven days as towers, and below them everything you did, day after day, in one list you can scroll. A daily goal. Click a time to correct it. Export it all as CSV.
 - "You were away 40 min. Keep it or remove it?", as a small question, never a window.
 - A small window with only the name, the time and a pause button.
 - Quiet sounds, off until you want them, and a switch for the start at login.

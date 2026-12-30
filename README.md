@@ -36,11 +36,11 @@ It updates itself, and [goes away cleanly](docs/guide.md#uninstall). macOS and A
 
 ## What it does
 
-- **One button.** 25, 50 or 90 minutes, or count up. The break comes by itself.
-- **A journey.** An hour of focus is one *parasang*, an old Persian hour of road. Twenty places wait on the way Ibn Battuta took in 1352.
-- **Six worlds.** Desert, Sea, Forest, Book of Wonders, Night Rain, Night Shift. All drawn by code.
+- **One button.** Press START and the time counts up. Prefer an end? Choose 25, 50 or 90 minutes, and a break follows.
+- **See what you did.** Every day and every session in one list, and your week as seven towers.
+- **Six worlds.** Desert, Sea, Forest, Book of Wonders, Night Rain, Night Shift. All drawn by code, and the sky follows your clock.
 - **Honest time.** You left for a while? It asks whether to keep those minutes.
-- **Your week** as seven towers, a daily goal, and a CSV for your spreadsheet.
+- **A daily goal**, and a CSV for your spreadsheet.
 - **Groups**, if you like: a common goal, and nobody sees what you worked on.
 
 ## Private by default

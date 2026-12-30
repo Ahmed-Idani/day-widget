@@ -21,8 +21,8 @@ THEMES = {"desert": "desert", "sea": "sea", "forest": "forest", "wonders": "wond
 
 def art(path):
     """The card without the desktop around it, one pixel for each two of the picture."""
-    im = Image.open(path).convert("RGB").crop((40, 40, 400, 464))
-    return im.resize((180, 212), Image.Resampling.NEAREST)
+    im = Image.open(path).convert("RGB").crop((40, 40, 400, 478))
+    return im.resize((180, 219), Image.Resampling.NEAREST)
 
 
 def save(im, name):
@@ -35,8 +35,8 @@ def main():
             view, hour, before, _ = make.PICTURES["running"]
             make.PICTURES["theme"] = (view, hour, before, {"PARASANG_THEME": theme})
             make.make("theme", tmp)
-            top = 40 if name == "wonders" else 26       # below the name of what is running
-            save(art(os.path.join(tmp, "theme.png")).crop((0, top, 180, top + 128)), f"theme-{name}.png")
+            top = 34 if name == "wonders" else 26       # below the name of what is running
+            save(art(os.path.join(tmp, "theme.png")).crop((0, top, 180, top + 118)), f"theme-{name}.png")
         for name, picture in APP.items():
             if picture == "groups":
                 make.deeper("groups", tmp, clicks=("groups",))
@@ -44,7 +44,7 @@ def main():
                 make.make(picture, tmp)
             im = art(os.path.join(tmp, f"{picture}.png"))
             for x, y in ((x, y) for x in range(4) for y in range(4 - x)):   # the cut corners
-                for at in ((x, y), (179 - x, y), (x, 211 - y), (179 - x, 211 - y)):
+                for at in ((x, y), (179 - x, y), (x, 218 - y), (179 - x, 218 - y)):
                     if im.getpixel(at)[0] > 90:                             # the desktop behind it
                         im.putpixel(at, PAGE)
             save(im, f"app-{name}.png")

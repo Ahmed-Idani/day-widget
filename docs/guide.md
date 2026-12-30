@@ -48,8 +48,8 @@ Parasang is the next version of Day. Run the install command above once.
 ## Your first session
 
 1. Show your desktop (<kbd>Super</kbd>+<kbd>D</kbd>, on Windows <kbd>Windows</kbd>+<kbd>D</kbd>). Parasang sits there, behind your apps.
-2. Click **START**. That's it: 25 minutes, and then a break.
-3. Want to give it a name? Click the name at the top and type. You can do that while the time runs.
+2. Click the line at the top, type what you'll do, and press <kbd>Enter</kbd>. The time runs. Or just click **START** and give it a name later, or never.
+3. Click **■** when you are done. It says what was saved, and you find it under **MY TIME**.
 4. Drag the window by any empty spot to where you want it. It remembers.
 
 ## The timer
@@ -57,13 +57,14 @@ Parasang is the next version of Day. Run the install command above once.
 | To… | Do this |
 |---|---|
 | Start something you did before | Click its name under **START**. |
-| Choose 25, 50 or 90 minutes | Click the hourglass next to **START**. |
+| Name it, or change the name | Click the name with the pencil at the top. It works at any time. |
+| Let it end after 25, 50 or 90 minutes | Click the hourglass next to **START**. |
 | Choose another number | The hourglass, then **..**, and type it. |
-| Count up, without an end | The hourglass, then the arrow up. |
+| Count up again | The hourglass, then the arrow up. |
 | Pause, go on, stop | The two buttons under the time. |
 | Skip the break | Click **▶** during the break. |
 
-- **After the time is over** a break starts by itself: 5 minutes after 25, 10 after 50, 20 after 90. Counting up has no break.
+- **It counts up** until you stop it. If you chose an end, a break starts by itself after it: 5 minutes after 25, 10 after 50, 20 after 90.
 - **Were you away?** After ten minutes without mouse or keyboard Parasang asks: keep this time, or remove it? You don't have to answer; then it is kept. It only knows how many seconds nothing was touched, never what you type. You can switch the question off.
 - **The computer slept or was off** in the middle of a session: it waits, and asks the same.
 - **A pause survives a restart** of Parasang or of the computer.
@@ -73,14 +74,13 @@ Parasang is the next version of Day. Run the install command above once.
 
 ## My time
 
-The second sign at the bottom. Seven towers are your last seven days, and the line across them is your daily goal. A tower that reached it has a flag.
+Seven towers are your last seven days, and the line across them is your daily goal. A tower that reached it has a flag. Below is one list of everything you did, the newest first.
 
-- **Click a tower** to see that day, and **a name** to see when you did it.
-- **Correct a time:** click it, and change the name or the times, like `9:00-10:30`. **DELETE** throws it away.
+- **Scroll** with the wheel, or pull the slider at the right.
+- **Click a tower** and the list goes to that day. The big number at the top is the time of the day you are looking at.
+- **Correct something:** click it (there is a pencil beside it), and change the name or the times, like `9:00-10:30`. **DELETE** throws it away.
 - **Did you forget to start?** Start and stop once, then correct the times of that entry.
 - Two times at once count once in the total.
-
-**The story.** Each theme except Robot tells a journey in 20 places. One hour of focus is one *parasang*, an old measure for an hour of road. When you reach a new place, it tells you one line, once. Read it again with the last line of this page. Nothing is ever taken away, and on a day off the travellers rest, too.
 
 **The daily goal** is two hours at first. When you reach it, there is something to see. After seven goals, not in a row, something rare may pass by in the evening.
 
@@ -98,7 +98,7 @@ A small camel beside the icons of your other apps, in the top bar on Linux and i
 
 Study or work next to each other: a private group sees how long everybody focused this week. You need an account for this and for [sync](#sync), and for nothing else.
 
-- **Sign in with Google** on the third page. Your browser opens. Parasang learns neither your email nor your name; you start as "Nomad 1234" and can change that in the settings, under **Account**.
+- **Sign in with Google** on the **GROUPS** page. Your browser opens. Parasang learns neither your email nor your name; you start as "Nomad 1234" and can change that in the settings, under **Account**.
 - **NEW** makes a group. While you're alone in it, it shows its code: press **COPY** and send it to your friends.
 - **JOIN** if you got a code. Type or paste it; the code you just copied is already filled in.
 - **The three dots** at the top right have the rest: the code, the goal, another group, and leaving. You can be in 3 groups, with up to 20 people each.
@@ -124,7 +124,7 @@ The last sign at the bottom. A click takes the next choice, a right click the on
 
 | Setting | Choices | Default | What it does |
 |---|---|---|---|
-| Theme | Desert, Sea, Forest, Wonders, Night rain, Robot | Desert | The picture, and its story. The sky follows your clock. |
+| Theme | Desert, Sea, Forest, Wonders, Night rain, Robot | Desert | The picture. The sky follows your clock. |
 | Size | S, M, L | M | How big the window is. |
 | Animations | on, off | on | Off stops all movement. |
 | Sounds | on, off | off | A quiet sound at the end of a session, of a break, and at your goal. |

@@ -12,7 +12,7 @@ src/parasang/
   qt/                  the window: the only code that imports PySide6
   pages/               what each page shows and what a click does
   scenes/   online/    the themes   |   account, groups, sync
-  art/      timer/     font, look, drawing   |   the clock, the entries, the story
+  art/      timer/     font, look, drawing   |   the clock, the entries
   system/              per system: paths, login, install, updates, sound, icon
 ```
 
@@ -42,11 +42,11 @@ src/parasang/
 | `src/parasang/pages/desk.py` | `Desk`: what the timer page shows and what a click does, around `Focus`. Also the notes (away, a new place, old tasks, a full disk), of which there is one at a time, and the goal of the day. Page, small window and icon all use this one. | `focus`, `progress`, `scenes` |
 | `src/parasang/pages/` | One module per page, and `paper.py`, on which they write. A page paints itself in art pixels and says where something can be clicked, what that does and what a screen reader says. No Qt. | `desk`, `scenes`, the view models |
 | `src/parasang/pages/choices.py` | The lines of the settings, and what a click on each does. | `progress`, `scenes` |
-| `src/parasang/timer/stories.py` | The story of each theme: hours, name and line of 20 places. A test compares it with `docs/design/story*.md`. | nothing |
+| `src/parasang/timer/stories.py` | The story of each theme: hours, name and line of 20 places. **Not told in the app for now**; only the landmarks and the rare sights still use it. A test compares it with `docs/design/story*.md`. | nothing |
 | `src/parasang/timer/idle.py` | For how many seconds nobody touched the computer (X11, Windows; GNOME is in `src/parasang/qt/idle.py`), or nobody knows. Never which key. | stdlib |
 | `src/parasang/system/sound.py` | Playing one of our own sounds, if the system can. They are made by `assets/sounds/make.py`. | stdlib |
 | `src/parasang/system/assets.py` | `asset(...)`: where a file of `assets/` is. The only place that knows. | stdlib |
-| `src/parasang/timer/progress.py` | What focus adds up to: today, seven days, share of each name, daily goal, place in the story. Counted from the entries every time. | `analytics`, `tracking` |
+| `src/parasang/timer/progress.py` | What focus adds up to: today, seven days, share of each name, daily goal, and `diary()`: every day with its entries, for the list. Counted from the entries every time. | `analytics`, `tracking` |
 | `src/parasang/timer/export.py` | The entries as a CSV file for spreadsheet programs. | stdlib |
 | `src/parasang/online/account.py` | The optional account: signing in through the browser, calls to the server. Blocking; the UI runs it on a thread. | stdlib |
 | `src/parasang/online/teams.py` | What a group gets to know, and the view model of the GROUPS page. | `analytics`, `timelog`, `tracking` |
@@ -100,7 +100,7 @@ They pick the size of their art pixels themselves (about 180 across) and keep th
 
 **The icon in the bar.** `Window.changed` is emitted when the timer, a setting or the window's visibility changed, and with the beat once a minute; `src/parasang/qt/tray.py` then asks `src/parasang/system/tray.py` what to show and changes only what differs. It has no timer of its own, and brings the menu up to date when it opens. Another timer engine replaces `tray.Timer` (`now`, `recent`, `start`, `pause`, `resume`, `stop`) and nothing else. **A hidden window always has a way back:** only the menu hides it (`put_away()`); removing the icon shows it, starting it again shows it, and when the bar is gone for five seconds it shows itself, unless the screen is locked, when GNOME takes its extensions away for a while. The pictures are `assets/logo/tray-STATE-INK-SIZE.png`; another logo only replaces the files.
 
-**View models** say what to show, a page only where: `DeskView` (`desk.py`), `GroupsView` (`teams.py`), `choices()`, `Progress` and `story()` (`progress.py`). They are tested without a screen.
+**View models** say what to show, a page only where: `DeskView` (`desk.py`), `GroupsView` (`teams.py`), `choices()`, `Progress` and `diary()` (`progress.py`). They are tested without a screen.
 
 **`Store`**: the only way to read or change user data. The UI never touches `store.data`. Besides `Store` itself only `src/parasang/online/sync.py` writes the lists, after a merge. Anything that reads today's list goes through `Store.tasks` / `ensure_today()` so carry-over runs first.
 

@@ -187,7 +187,7 @@ summary:hover { text-decoration: underline; text-decoration-color: var(--amber);
 .steps li > div, .steps > p { padding: 0 16px; }
 .steps > p.small { max-width: none; text-wrap: balance; font-size: 15px; text-align: center; }
 .steps li { display: grid; gap: 18px; justify-items: center; text-align: center; margin-bottom: 72px; }
-.steps img { width: calc(180 * var(--s)); height: calc(212 * var(--s)); clip-path: var(--cut); max-width: none; }
+.steps img { width: calc(180 * var(--s)); height: calc(219 * var(--s)); clip-path: var(--cut); max-width: none; }
 .steps p { max-width: 19em; font-size: 19px; }
 .steps h3 { font-size: 30px; line-height: 44px; }
 
@@ -198,7 +198,7 @@ summary:hover { text-decoration: underline; text-decoration-color: var(--amber);
 .themes > p { max-width: 34em; margin: 6px auto 26px; padding: 0 16px; }
 .themes ul { --s: 1px; max-width: 364px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 34px 4px; }
 .themes li { width: min(180 * var(--s), 50% - 2px); overflow: hidden; }
-.themes img { width: calc(180 * var(--s)); height: calc(128 * var(--s)); max-width: none; margin-left: calc(50% - 90 * var(--s)); }
+.themes img { width: calc(180 * var(--s)); height: calc(118 * var(--s)); max-width: none; margin-left: calc(50% - 90 * var(--s)); }
 .themes h3 { margin-top: 10px; }
 .themes li p { padding: 0 6px; font-size: 15px; text-wrap: balance; }
 

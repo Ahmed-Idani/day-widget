@@ -1,6 +1,6 @@
 # Where Parasang is going
 
-**The idea.** A timer you like to look at, so you start it. One click to begin, and nothing to keep in order. The hours you put in become a journey.
+**The idea.** A timer you like to look at, so you start it. One click to begin, nothing to keep in order, and in the evening you see where the time went.
 
 ## The way
 

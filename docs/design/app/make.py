@@ -34,7 +34,7 @@ def today(pc):
     pc.did("Email", 0, 15, 13)
 
 
-def running(pc, name="Thesis", secs=1447, minutes=0):
+def running(pc, name="Thesis", secs=1453, minutes=0):
     pc.do("length", minutes)
     pc.do("start", name)
     pc.wait(secs)
@@ -66,7 +66,7 @@ PICTURES = {
     "start": ("timer", 6.3, usual, {}),
     "running": ("timer", 18.4, lambda pc: (usual(pc), running(pc)), {}),
     "paused": ("timer", 18.4, lambda pc: (usual(pc), running(pc, secs=500), pc.do("main")), {}),
-    "break": ("timer", 21.5, lambda pc: (usual(pc), running(pc, secs=25 * 60 + 22)), {}),
+    "break": ("timer", 21.5, lambda pc: (usual(pc), running(pc, secs=25 * 60 + 22, minutes=25)), {}),
     "lengths": ("timer", 10, lambda pc: (usual(pc), pc.store.set("minutes", 0)), {"PARASANG_EVENT": "choose"}),
     "away": ("timer", 15, away, {}),
     "goal": ("timer", 20, goal, {}),
