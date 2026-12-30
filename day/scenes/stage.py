@@ -149,6 +149,9 @@ class Stage:
     colours = None                      # step of the day → everything that has a colour
     place_number = None                 # 1..20, a name from the story → number, else None
     done_at = NIGHT                     # the goal is a picture of the night
+    solid = False                       # True: by day the line in the digits is not lit until
+    #                                     the time runs, if c.dark does not say otherwise
+    tint = AMBER                        # the light in the digits
     keep = 48                           # parts of the picture that are kept, all ten last digits too
 
     def __init__(self, host):
@@ -327,10 +330,11 @@ class Stage:
         return name, gone / (GOAL_S if name == "goal" else RARE_S)
 
     def _tint(self):
-        """(the light in the digits, how strong it is)"""
+        """(the light in the digits, how strong it is: 0 when it is not lit)"""
         state = self.moment.state
-        return TEAL if state == "break" else AMBER, \
-            1.0 if state in ("running", "break", "done") else 0.6
+        dim = 0 if self.solid and not self._light().dark else 0.6
+        return TEAL if state == "break" else self.tint, \
+            1.0 if state in ("running", "break", "done") else dim
 
 
 def put(cr, sheet):
