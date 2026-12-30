@@ -2,7 +2,7 @@
 
 All notable changes to Parasang, which was called Day up to 0.4.1. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [1.0.0] - unreleased
+## [1.0.0] - 2026-12-31
 
 ### Changed
 - Day is called **Parasang** now. Your history, your settings and the place of the window stay.
