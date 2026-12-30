@@ -205,7 +205,10 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
                          time.perf_counter() - began)
 
     async def answer(request, call_next):
-        if limiter.full(f"all {ip(request)}", 1200):
+        # Kubernetes asks if Day is well, straight and not through the proxy. It must hear the truth also
+        # when somebody with the same address asks too much: "429" would get a healthy copy restarted.
+        probe = request.url.path == "/health" and "x-forwarded-for" not in request.headers
+        if not probe and limiter.full(f"all {ip(request)}", 1200):
             return JSONResponse({"detail": "Too many requests. Wait a minute."}, 429, {"Retry-After": "60"})
         length = request.headers.get("content-length", "0")
         if "transfer-encoding" in request.headers or not length.isdigit() \
