@@ -14,12 +14,14 @@ import os
 import signal
 import time
 
+from day import NAME
+
 try:
     import fcntl
 except ImportError:                 # Windows: only the Qt interface exists there
     fcntl = None
 
-BUSY = "Another Day is using your tasks and did not close. Close it and start again."
+BUSY = f"Another {NAME} is using your data and did not close. Close it and start again."
 PROGRAMS = (b"day_widget.py", b"day.qt.app", b"day/qt/app.py")
 _held = {}                          # path of a lock -> its open file, until this program ends
 

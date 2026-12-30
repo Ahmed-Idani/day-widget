@@ -1,36 +1,48 @@
-"""The widget's window: a frameless card with the scene behind the page.
+"""The widget's window: a frameless card that stays on the desktop, and everything around the pages.
 
-It places itself (where it was left, or top centre), remembers where it is
-moved to, stays behind other windows and runs the scene's frames. The scene
-says how often it wants a frame and whether a frame changed the picture
-(scenes.py); the window owns the timer, so with animations off no timer runs.
+It is the `app` that the pages in day/pages/ talk to. It asks the desk (day/desk.py) once a second
+while time runs and twice a minute else, passes the news on, and runs the frames of the scene. It
+places itself (where it was left, or top centre) and stays behind other windows.
 """
 import os
 import sys
 import time
+from dataclasses import replace
 
-from PySide6.QtCore import QEvent, QPoint, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QDesktopServices, QGuiApplication, QPainter, QRegion
-from PySide6.QtWidgets import QLayout, QVBoxLayout, QWidget
+import updates
+from PySide6.QtCore import QEvent, QLocale, QPoint, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QGuiApplication
+from PySide6.QtWidgets import QFileDialog, QLayout, QVBoxLayout, QWidget
 
-from look import DEFAULT_PIXEL, look_from_settings
-from scenes import SCENES
-from day import teams
+from day import NAME, choices, export, sound, teams
 from day.account import Account
-from day.qt.groups import GroupsPage, Net
-from day.qt.painter import Picture
-from day.qt.settings import SettingsPage
+from day.desk import Desk
+from day.idle import Idle, source
+from day.look import look_of
+from day.pages.groups import GroupsPage
+from day.pages.mytime import TimePage
+from day.pages.settings import SettingsPage
+from day.pages.timer import BELOW, MiniPage, TimerPage
+from day.platform import Login
+from day.progress import rare_shown
+from day.qt.card import Card
+from day.qt.idle import mutter
+from day.qt.net import Net
 from day.qt.syncing import Syncing
-from day.qt.timer import TimePage
-from day.qt.today import TodayPage
-from day.timelog import BEAT_EVERY, TimeLog, path_beside
+from day.scenes import THEMES
+from day.timelog import TimeLog, path_beside
+from day.tracking import tz_of
 
-PAGES = {page.name: page for page in (TodayPage, TimePage, GroupsPage, SettingsPage)}
-SHARE_EVERY = 10 * 60 * 1000        # a signed-in Day tells its groups this often
+PAGES = {page.name: page for page in (TimerPage, TimePage, GroupsPage, SettingsPage)}
+SHARE_EVERY = 10 * 60 * 1000        # someone signed in tells the groups this often
+UPDATES_EVERY = 60 * 60 * 1000      # the Updater itself asks GitHub once a day
+SLOWLY = 30_000                     # ms between two looks at the clock while no time runs
+UNSEEN = 15_000                     # the same while it runs and nobody can see it
+SAID_MS = 5000
 
 
 class SceneHost:
-    """What a scene may ask the window (the host in scenes.py)."""
+    """What a scene may ask the window."""
 
     def __init__(self, win):
         self.win = win
@@ -40,12 +52,6 @@ class SceneHost:
 
     def size(self):
         return self.win.card.width(), self.win.card.height()
-
-    def horizon(self):
-        return self.win.page.horizon(self.win.card)
-
-    def ring_center(self):
-        return self.win.page.ring_center(self.win.card)
 
     def now(self):
         return time.monotonic()
@@ -94,50 +100,6 @@ class SceneFrames:
         self._set(self.scene.interval())
 
 
-class Card(QWidget):
-    """The widget's body: the scene paints it; grabbing an empty spot moves the window."""
-
-    def __init__(self, win):
-        super().__init__()
-        self.win = win
-        self._grab = None
-        self.picture = Picture()
-
-    def next_frame(self):
-        """The scene moved on: repaint what changed, and nothing else."""
-        region = self.picture.record(self.win.scene.draw)
-        if region is None:
-            self.update()
-        elif not region.isEmpty():
-            self.update(region)
-
-    def paintEvent(self, e):
-        region = e.region()
-        if self.picture.now is None or region == QRegion(self.rect()):
-            self.picture.record(self.win.scene.draw)
-        p = QPainter(self)
-        self.picture.paint(p, region)
-        p.end()
-
-    def enterEvent(self, _e):
-        self.win.scene.noticed()        # the scene rests while nobody looks
-        self.win.frames.wake()
-
-    def mousePressEvent(self, e):
-        if e.button() != Qt.MouseButton.LeftButton:
-            return
-        handle = self.window().windowHandle()
-        if handle is None or not handle.startSystemMove():
-            self._grab = e.globalPosition().toPoint() - self.window().pos()
-
-    def mouseMoveEvent(self, e):
-        if self._grab is not None:
-            self.window().move(e.globalPosition().toPoint() - self._grab)
-
-    def mouseReleaseEvent(self, _e):
-        self._grab = None
-
-
 def window_flags(system=None):
     system = sys.platform if system is None else system
     flags = Qt.WindowType.FramelessWindowHint
@@ -176,136 +138,370 @@ def keep_on_desktop(win):
 
 
 class DayWindow(QWidget):
-    """preview: rendering a picture (--snapshot), not running for real."""
+    """preview: rendering a picture (--snapshot), not running for real. log, updater: for tests."""
     changed = Signal()                  # the timer, a setting, or whether it is on the desktop
 
-    def __init__(self, store, preview=False):
+    def __init__(self, store, preview=False, log=None, updater=None):
         super().__init__(None, window_flags())
-        self.store = store
-        self.log = TimeLog(path_beside(store.path))
-        self.preview = preview
-        self.account = Account(os.path.join(os.path.dirname(os.path.abspath(store.path)),
-                                            "account.json"))
-        self.net = Net(self)
-        self.club = None                # what the server said last: me and the groups' boards
+        self.store, self.preview = store, preview
+        self.log = log or TimeLog(path_beside(store.path))
+        self.desk = Desk(store, self.log)
+        self.view = self.desk.view()
+        self.account = Account(os.path.join(os.path.dirname(os.path.abspath(store.path)), "account.json"))
+        self.club, self.wrong = None, ""    # what the server said last: the groups, or what is wrong
         self.signing_in = False
-        self.syncing = Syncing(self)
-        self.page_name = "today"
-        self._day = store.key
+        self.said, self.awake = "", False   # said: a text to show for a moment
+        self.net, self.other_net = Net(self), Net(self)     # the server; updates
+        if updater is None and not preview:
+            updater = getattr(updates, "Updater", lambda: None)()
+        self.updater, self.newer, self.updating = updater, "", False
+        self.login_switch = Login()
+        self.login = self.login_switch.on
+        self.idle = Idle(None if preview else source(mutter(self)))
         self._owned = False
         self._sink = True               # go behind the other windows once shown
+        self._drawn = self._shown = self._told = None       # what the page and the icon show
         self.left_at = float("-inf")    # when it was last in front (time.monotonic)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         # Qt does not count a Qt.Tool window as the last window: without this,
         # closing it (Alt+F4) would leave the program running unseen.
         self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose)
-        self.setWindowTitle("Day")
-
+        self.setWindowTitle(NAME)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
         self.card = Card(self)
         outer.addWidget(self.card)
-        self.card_layout = QVBoxLayout(self.card)
-        self.card_layout.setContentsMargins(0, 0, 0, 0)
+        self.card.setFocus()            # else the first button has it at the start
 
-        # Every scene is made once and keeps its state across settings changes.
-        self.look = self._look()
-        host = SceneHost(self)
-        self.scenes = {name: make(host) for name, make in SCENES.items()}
-        self.scene = self.scenes[self.look.theme["scene"]]
-        self.frames = SceneFrames(self.card)
-        self.page = None
-        self._beat = QTimer(self)       # runs only while something is tracked
-        self._beat.setInterval(BEAT_EVERY * 1000)
-        self._beat.timeout.connect(self._on_beat)
-        self.apply_settings()
-        self.watch_timer()
-
-        self._save_timer = QTimer(self)
-        self._save_timer.setSingleShot(True)
-        self._save_timer.setInterval(600)
-        self._save_timer.timeout.connect(self._save_pos)
-        self._midnight = QTimer(self)
-        self._midnight.timeout.connect(self._midnight_check)
-        self._midnight.start(30_000)
-        self._share = QTimer(self)
-        self._share.timeout.connect(self.share)
+        self.scenes, self.frames = {}, SceneFrames(self.card)
+        self.syncing = Syncing(self)
+        self._second = self._once(self.tick)            # the next look at the clock
+        self._save_timer = self._once(self._save_pos, 600)
+        self._quiet = self._once(lambda: self.say(""), SAID_MS)
+        self._share = self._every(SHARE_EVERY, self.share)
+        self._news = self._every(UPDATES_EVERY, self.look_for_updates)
+        self.page = MiniPage(self) if store.settings["mini"] else TimerPage(self)
+        self.apply_look()
         self._watch_account()
         self._place()
+        if not preview:
+            self._news.start()
+            QTimer.singleShot(5000, self, self.look_for_updates)
+        self.tick()
 
+    def _once(self, then, ms=0):
+        timer = QTimer(self)
+        timer.setSingleShot(True)
+        timer.setInterval(ms)
+        timer.timeout.connect(then)
+        return timer
+
+    def _every(self, ms, then):
+        timer = QTimer(self)
+        timer.setInterval(ms)
+        timer.setTimerType(Qt.TimerType.VeryCoarseTimer)
+        timer.timeout.connect(then)
+        return timer
+
+    # ── the look and the pages ──
     @property
-    def editing(self):
-        return self.page.editing if self.page else None
+    def page_name(self):
+        return self.page.name
 
-    def _look(self):
-        # The old interface has a setting for the size of the art's pixels; this one doesn't.
-        return look_from_settings({**self.store.settings, "pixel": DEFAULT_PIXEL})
+    def apply_look(self):
+        """The saved theme, size and animations, and the window for this page."""
+        look = self.look = look_of(self.store.settings)
+        small = self.page.name == "mini"
+        self.card.setFixedSize(*(look.size.mini if small else look.size.card))
+        self.layout().activate()            # the window follows at once, not after the next event
+        key = look.key, small
+        if key not in self.scenes:
+            theme = THEMES[look.key]
+            self.scenes[key] = (theme.mini if small else theme.scene)(SceneHost(self))
+        self.scene = self.scenes[key]
+        self._drawn = None
+        self.refresh()
+        self._run_frames()
 
-    def apply_settings(self, announce=False):
-        """Read the saved settings and build the widget to match."""
-        look = self.look = self._look()
-        self.card.setFixedWidth(look.card_w)
-        self._build_page()
-        self.frames.stop()
-        self.scene = self.scenes[look.theme["scene"]]
-        if look.anim:                       # animations off: no scene timer at all
-            self.frames.run(self.scene)
-            if announce:
-                self.scene.arrive()
+    def _run_frames(self):
+        """Frames only while the scene is seen, and none at all with animations off."""
+        if self.page.live and self.look.anim and self.isVisible():
+            if self.frames.scene is not self.scene:
+                self.frames.run(self.scene)
+            else:
                 self.frames.wake()
-        self.page.refresh(animate=False)
-        self.card.update()
+        elif self.frames.scene is not None:
+            self.frames.stop()
+            self.frames.scene = None
 
-    # ── pages and the timer ──
-    def _build_page(self):
-        if self.page is not None:
-            self.page.commit()          # what is being typed is not lost
-            self.card_layout.removeWidget(self.page)
-            self.page.hide()
-            self.page.deleteLater()
-        self.page = PAGES[self.page_name](self)
-        self.card_layout.addWidget(self.page)
-        self.page.show()
-
-    def show_page(self, name):
-        self.page_name = name
-        self._build_page()
-        self.page.refresh(animate=False)
-        self.page.arrive()
-
-    def set_setting(self, key, value):
-        if self.store.settings.get(key) == value and \
-                type(self.store.settings.get(key)) is type(value):
+    def go(self, name):
+        """Show a page. The timer page is the small window, if that is the choice."""
+        if name == self.page.name or name == "timer" and self.page.name == "mini":
             return
-        if self.store.set(key, value):
-            if key == "tz":
-                self._day = self.store.key
-            if key != "tray" or self.page_name == "settings":     # else nothing here shows it
-                self.apply_settings(announce=key == "theme")
-            self.changed.emit()
+        self.card.commit()
+        self.page.leave()
+        self.card.line.put_away()
+        self.card.forget()
+        self.page = PAGES[name](self)
+        self.said = ""
+        if name == "groups" and self.account.signed_in:
+            self.share()
+        if name == "settings":
+            self.login = self.login_switch.on
+        self.apply_look()
 
-    def watch_timer(self):
-        """Beat while something is tracked, and only then."""
-        if self.log.running and not self.preview:
-            if not self._beat.isActive():
-                self._beat.start()
+    def mini(self, on):
+        """The small window, or back."""
+        self.card.commit()
+        self.desk.saving(lambda: self.store.set("mini", on))
+        self.page.leave()
+        self.card.line.put_away()
+        self.card.forget()
+        self.page = MiniPage(self) if on else TimerPage(self)
+        self.apply_look()
+
+    def refresh(self):
+        """Draw the page with what is true now."""
+        self.view = self.desk.view()
+        self.scene.show(self._moment())
+        self._drawn = replace(self.view, moment=None), self.view.moment.state
+        self.card.redraw()
+        self.frames.wake()
+
+    def _moment(self):
+        moment = self.view.moment
+        return moment if self.page.name == "mini" else replace(moment, foot=BELOW * self.look.size.s)
+
+    def set_awake(self, awake):
+        if awake != self.awake:
+            self.awake = awake
+            if self.page.live:
+                self.refresh()
+
+    # what a page asks about the scene, in art pixels or pixels of the screen
+    def name_at(self):
+        return self.scene.name_at
+
+    def scene_button(self):
+        return self.scene.button()
+
+    # ── time ──
+    def tick(self):
+        """Look at the clocks. Runs once a second while time runs, else twice a minute."""
+        desk = self.desk
+        desk.tick(self.idle.seconds() if self.log.running and self.store.settings["away"] else 0)
+        news = desk.take_news()
+        for what in news:
+            self._happened(what)
+        self.view = desk.view()
+        seen = self.isVisible() or self.preview
+        if seen and self.page.live:
+            if self._drawn != (replace(self.view, moment=None), self.view.moment.state):
+                self.refresh()
+            elif self.scene.show(self._moment()):
+                self.card.next_frame()
+            self._rare()
+        elif seen and self.page.name == "time" and self._minute() != self._shown:
+            self.refresh()
+        self._shown = self._minute()
+        if news or self._icon() != self._told:
+            self._told = self._icon()
+            self.changed.emit()
+        self._plan()
+
+    def _minute(self):
+        return self.store.key, self.log.running and int(self.log.running_secs() // 60)
+
+    def _icon(self):
+        f = self.desk.focus.view()
+        return f.state, f.title, (f.left if f.state == "break" else f.worked) // 60
+
+    def _plan(self):
+        """When to look again: just after the digits change, or rarely if they don't or nobody sees them."""
+        if self.preview:
+            return
+        until, seen = self.desk.until_change(), self.isVisible() and self.page.live
+        if until is None:
+            ms, kind = SLOWLY, Qt.TimerType.CoarseTimer
+        elif seen:
+            ms, kind = int(until * 1000) + 15, Qt.TimerType.PreciseTimer
         else:
-            self._beat.stop()
+            left = self.desk.focus.view().left
+            ms, kind = min(UNSEEN, left * 1000 + 50 if left else UNSEEN), Qt.TimerType.CoarseTimer
+        self._second.setTimerType(kind)
+        self._second.start(max(20, ms))
+
+    def _happened(self, what):
+        if self.preview:
+            return
+        if what == "goal" and self.isVisible() and self.page.live and self.look.anim:
+            self.scene.goal_reached()
+            self.frames.wake()
+        if self.store.settings["sounds"]:
+            sound.play(what)
+
+    def _rare(self):
+        """The rare sight, when it is due and this is the hour for it."""
+        if self.desk.story.rare and self.view.moment.state == "running" and self.look.anim \
+                and not self.preview and self.scene.rare():
+            self.desk.saving(lambda: rare_shown(self.store, self.log))
+            self.desk.count()
+            self.frames.wake()
+
+    # ── what the pages ask for ──
+    def do(self, action, arg=None):
+        done = self.desk.do(action, arg)
+        self.tick()
         self.changed.emit()
+        return done
 
     def tracked(self):
-        """The timer or an entry changed."""
-        self._beat.stop()               # a new entry's minutes count from its own start
-        self.watch_timer()
-        self.page.commit()
-        self.page.refresh()
+        """The timer or an entry changed somewhere else: in the menu of the icon, or by sync."""
+        self.desk.count()
+        self.tick()
+        self.refresh()
+        self.changed.emit()
+
+    def saving(self, work):
+        """Change an entry: work() answers what is wrong, or ""."""
+        wrong = self.desk.saving(work)
+        self.desk.count()
+        self.tick()
+        return self.desk.problem if wrong is True else wrong or ""
+
+    def change(self, key, back=False):
+        """A click on a line of the settings."""
+        if key == "login":
+            try:
+                self.login_switch.set(not self.login)
+            except OSError:
+                self.say("Can't change that.")
+            self.login = self.login_switch.on
+            return
+        found = choices.change(self.store, key, back)
+        if found is None:
+            return
+        key, value = found
+        if key == "goal":
+            self.desk.saving(lambda: self.store.set_goal(value))
+            self.desk.count()
+        else:
+            self.set_setting(key, value)
+
+    def set_setting(self, key, value):
+        if self.store.settings.get(key) == value and type(self.store.settings.get(key)) is type(value):
+            return
+        self.desk.saving(lambda: self.store.set(key, value))
+        if key in ("theme", "size", "anim"):
+            self.desk.count()
+            self.apply_look()
+        elif key == "updates":
+            self.newer = ""
+            self.look_for_updates()
+        elif key == "sounds" and value and not self.preview:
+            sound.play("rested")            # so one knows how loud they are
+        self.changed.emit()
+        self.refresh()
+
+    def say(self, text):
+        """Show a text for a moment."""
+        self.said = text
+        if text:
+            self._quiet.start()
+        self.refresh()
+
+    def ask_path(self, name):
+        """Where to save a file, or "". Tests put their own here."""
+        folder = os.path.join(os.path.expanduser("~"), name)
+        return QFileDialog.getSaveFileName(self, "Save", folder, "CSV (*.csv)")[0]
+
+    def export(self, what):
+        """what: "time" or "tasks"."""
+        path = self.ask_path(f"parasang-{what}-{self.store.key}.csv")
+        if not path:
+            return
+        sep = export.separator(QLocale.system().decimalPoint())
+        text = export.tasks_text(self.store.data["days"], sep) if what == "tasks" else \
+            export.csv_text(self.log.entries, tz_of(self.store), sep)
+        try:
+            export.write(path, text)
+        except OSError:
+            self.say("Can't save it there.")
+            return
+        if what == "tasks":
+            self.desk.do("ok", "tasks")
+        self.say("Saved.")
+
+    def copy(self, text):
+        QGuiApplication.clipboard().setText(text)
+
+    def clipboard(self):
+        return QGuiApplication.clipboard().text()
+
+    # ── a new version ──
+    def look_for_updates(self):
+        if self.updater is None or self.preview or self.updating or not self.store.settings["updates"]:
+            return
+
+        def then(version, _wrong):
+            newer = version if self.store.settings["updates"] and version else ""
+            if newer != self.newer:
+                self.newer = newer
+                self.refresh()
+        self.other_net.run(lambda: self.updater.check(True), then)
+
+    def install_update(self):
+        if self.updating or not self.newer:
+            return
+        self.updating = True
+        steps = self.other_net
+
+        def progress(text):
+            steps._done.emit(lambda words, _wrong: self.updating and self._step(words), text, "")
+
+        def then(answer, wrong):
+            self.updating = False
+            self.say(answer or wrong or "Ready. It opens again in a moment.")
+        self._step("Getting it..")
+        steps.run(lambda: self.updater.install(progress), then)
+
+    def _step(self, text):
+        self._quiet.stop()
+        self.said = text
+        self.refresh()
 
     # ── the account: nothing here runs before the user signs in ──
+    @property
+    def signed_in(self):
+        return self.account.signed_in
+
+    @property
+    def sync_on(self):
+        return self.syncing.sync.on
+
+    @property
+    def sync_problem(self):
+        return self.syncing.sync.problem
+
+    @property
+    def copy_left(self):
+        return self.syncing.sync.copy_left
+
+    def call(self, *args):
+        """For run(): one call to the server, on the thread."""
+        return self.account.call(*args)
+
+    def run(self, work, then):
+        def done(answer, wrong):
+            then(answer, wrong)
+            self.refresh()
+        self.net.run(work, done)
+
     def _watch_account(self):
         if self.account.signed_in and not self.preview:
             if not self._share.isActive():
-                self._share.start(SHARE_EVERY)
+                self._share.start()
                 self.share()
         else:
             self._share.stop()
@@ -326,74 +522,58 @@ class DayWindow(QWidget):
         days, week = teams.totals(self.store, self.log), teams.week_of(self.store.clock())
         self.net.run(lambda: self.account.exchange(days, week), then)
 
-    def sign_in(self, open_browser):
+    def sign_in(self, open_browser=None):
+        """The button that signs in, or stops waiting for the browser."""
+        if self.signing_in:
+            self.signing_in = False
+            self.refresh()
+            return
+        open_browser = open_browser or (lambda url: QDesktopServices.openUrl(QUrl(url)))
+
         def then(_answer, problem):
             self.signing_in = False
             self._watch_account()
             self.show_problem("" if problem.endswith("cancelled.") else problem)
         self.signing_in = True
         self.net.run(lambda: self.account.sign_in(open_browser, lambda: not self.signing_in), then)
-
-    def toggle_sign_in(self):
-        """The button that signs in, stops waiting for the browser, or signs out."""
-        if self.signing_in:
-            self.signing_in = False
-        elif self.account.signed_in:
-            self.leave_account()
-        else:
-            self.sign_in(lambda url: QDesktopServices.openUrl(QUrl(url)))
         self.show_problem("")
 
-    def leave_account(self, delete=False):
+    def sign_out(self, delete=False):
         def then(_answer, problem):
             if delete and not problem:
                 self.syncing.sync.erased()
             self.share(problem)
         self.net.run(self.account.delete if delete else self.account.sign_out, then)
 
+    def delete_account(self):
+        self.sign_out(delete=True)
+
+    def sync_turn(self, on):
+        self.wrong = ""
+        self.syncing.turn_on() if on else self.syncing.turn_off()
+
+    def sync_erase(self):
+        self.syncing.erase(self.show_problem)
+
     def show_problem(self, wrong):
         """The answer to something the user did with the account; "" if all went well."""
-        if self.page_name in ("groups", "settings"):
-            self.page.wrong = wrong
-            self.page.refresh()
+        self.wrong = wrong
+        if self.page.name in ("groups", "settings"):
+            self.refresh()
 
-    def _on_beat(self):
-        if self.log.beat():
-            self.page.tick()
-            self.changed.emit()
-        else:                           # the computer slept: the entry has ended
-            self.tracked()
-
+    # ── the end ──
     def leave(self):
-        """Day ends: save what is not saved yet."""
+        """The app ends: save what is not saved yet."""
         if not self.preview and not self.net.closing:
-            self.page.commit()
-            self.log.beat()             # keep the last seconds; reopened soon, it goes on
+            self.card.commit()
+            self.desk.saving(self.log.beat)     # keep the last seconds; opened again soon, it goes on
             self.syncing.close()
-        self.net.closing, self.signing_in = True, False
+        self.net.closing = self.other_net.closing = True
+        self.signing_in = False
 
     def closeEvent(self, e):
         self.leave()
         super().closeEvent(e)
-
-    def celebrate(self, done, total, day_done):
-        """A task was ticked: the scene makes a show of it (only with animations on)."""
-        self.scene.progress = (done, total)
-        if not self.look.anim:
-            return
-        if day_done:
-            self.scene.day_done()
-        else:
-            self.scene.task_done()
-        self.frames.wake()
-
-    def _midnight_check(self):
-        if self.page.dragging:
-            return                      # rows must not be rebuilt mid-drag; next check then
-        if self.store.key != self._day:
-            self._day = self.store.key
-            self.store.ensure_today()
-            self.page.refresh()
 
     # ── staying on the desktop ──
     def _place(self):
@@ -403,7 +583,7 @@ class DayWindow(QWidget):
         else:
             # Top centre: desktop icons usually live along the edges.
             screen = QGuiApplication.primaryScreen().availableGeometry()
-            self.move(screen.x() + (screen.width() - self.look.card_w) // 2, screen.y() + 60)
+            self.move(screen.x() + (screen.width() - self.card.width()) // 2, screen.y() + 60)
 
     def moveEvent(self, e):
         super().moveEvent(e)
@@ -411,18 +591,19 @@ class DayWindow(QWidget):
             self._save_timer.start()
 
     def _save_pos(self):
-        self.store.set_position(self.x(), self.y())
+        self.desk.saving(lambda: self.store.set_position(self.x(), self.y()))
 
     def changeEvent(self, e):
         super().changeEvent(e)
         # Back behind the other windows once the user clicks elsewhere.
         if e.type() == QEvent.Type.ActivationChange and not self.isActiveWindow():
             self.left_at = time.monotonic()
-            if self.editing is None and not self.preview:
+            if not self.page.editing and not self.preview:
                 self.lower()
 
     def showEvent(self, e):
         super().showEvent(e)
+        self._run_frames()
         if self.preview:
             return
         if sys.platform == "win32" and os.environ.get("DAY_WIDGET_DESKTOP") == "owner" \
@@ -439,9 +620,8 @@ class DayWindow(QWidget):
         if not self.isVisible():
             self._sink = not front
             self._place()               # the screen may be another one by now
-            if self.look.anim:
-                self.frames.run(self.scene)
             self.show()
+            self.tick()
             self._sink = True
             self.changed.emit()
         if front:
@@ -449,14 +629,15 @@ class DayWindow(QWidget):
             self.activateWindow()
 
     def put_away(self):
-        """Take the widget off the desktop. Day goes on, and so does its timer.
+        """Take the widget off the desktop. The timer goes on.
 
         Only for who can bring it back: the menu of the icon (day/qt/tray.py).
         """
-        self.page.commit()
+        self.card.commit()
         if self._save_timer.isActive():
             self._save_timer.stop()
             self._save_pos()
-        self.frames.stop()              # nobody sees the scene
         self.hide()
+        self._run_frames()              # nobody sees the scene
+        self._plan()
         self.changed.emit()

@@ -22,7 +22,7 @@ TIMEOUT = 10
 SIGN_IN_SECS = 300
 MAX_ANSWER = 4 * 1024 * 1024
 OFFLINE = "Can't reach the server. Your time is safe here."
-PAGE = ("<!DOCTYPE html><meta charset=utf-8><title>Day</title><body style='background:#1b1210;"
+PAGE = ("<!DOCTYPE html><meta charset=utf-8><title>Parasang</title><body style='background:#1b1210;"
         "color:#f0c89a;font:18px monospace;text-align:center;padding-top:20vh'>{}")
 
 
@@ -149,7 +149,7 @@ class Account:
                     and _same_user(self.client_address, self.server.server_address)
                 if fine:
                     got["code"] = q["code"][0]
-                body = PAGE.format("You are signed in. Close this tab and go back to Day."
+                body = PAGE.format("You are signed in. Close this tab and go back to Parasang."
                                    if fine else "Nothing here.").encode()
                 self.send_response(200 if fine else 404)
                 self.send_header("Content-Type", "text/html")

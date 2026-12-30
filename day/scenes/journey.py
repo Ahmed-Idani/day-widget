@@ -56,6 +56,7 @@ class JourneyScene(Stage):
     def _sheets(self, w, h, s):
         m, c = self.moment, self._light()
         lay = Layout(w, h, s, m)
+        self.name_at = lay.name_y, lay.name_k
         base = (lay.key(), step_of(c.hour), m.state in ("break", "rest"), m.state == "done")
         (tint, light), (event, part) = self._tint(), self._event()
         town = m.state == "done"

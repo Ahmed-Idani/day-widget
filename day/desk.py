@@ -19,7 +19,7 @@ what a person sees of them, and when: one thing at a time, never twice, and neve
 from dataclasses import dataclass
 
 from day import NAME
-from day.focus import AWAY, BREAK, NO_DISK, NO_NAME, PAUSE, READY, RUN, Focus, digits
+from day.focus import AWAY, BREAK, NO_DISK, NO_NAME, PAUSE, READY, RETRY, RUN, Focus, digits
 from day.progress import progress, short, story
 from day.scenes import theme_of
 from day.scenes.stage import Moment
@@ -30,6 +30,7 @@ LENGTHS = (25, 50, 90, 0)           # 0 counts up
 NAMES = 3                           # things to start with one click
 TWICE = 0.4                         # seconds in which a second click is the same click
 EVENING = 18
+PARTY = 20                          # seconds the picture of the goal stays, if nobody clicks
 MOVED = f"{NAME} is a focus timer now. Your old tasks are still saved."
 DAMAGED = "Your data could not be read. A copy is kept beside it."
 
@@ -73,10 +74,11 @@ class Desk:
         self.damaged = bool(store.recovered_from or log.recovered_from)
         self.news = []
         self.party_day = None       # the day whose goal still gets its picture
+        self.party_since = None     # when it was shown first
         self._pressed = float("-inf")
         self._counted = None
         if not self.has_tasks():
-            self._save(lambda: store.note_seen("tasks"))
+            self.saving(lambda: store.note_seen("tasks"))
         self.count()
 
     # ── counting ──
@@ -94,17 +96,17 @@ class Desk:
         if self.sums.reached and self.store.seen("goal") != today:
             self.party_day = today
             self.news.append("goal")
-            self._save(lambda: self.store.note_seen("goal", today))
+            self.saving(lambda: self.store.note_seen("goal", today))
 
     def _when(self):
         return self.store.key, int(self.log.seconds() // 60) if self.log.running else None
 
-    def _save(self, work):
-        """Do something that saves. On a full disk it counts all the same, until the end."""
+    def saving(self, work):
+        """Do something that saves. On a full disk it counts all the same, and is saved later."""
         try:
             done = work()
         except OSError:
-            self.problem = NO_DISK
+            self.problem, self._again = NO_DISK, self.log.seconds() + RETRY
             return True
         self.problem = ""
         return done
@@ -112,11 +114,17 @@ class Desk:
     # ── time passes ──
     def tick(self, idle=0):
         """idle: seconds since somebody touched the computer, 0 if nobody knows."""
+        if self.problem and self.log.seconds() >= self._again:
+            self.saving(self.store.save)
         news = self.focus.tick(idle if self.store.settings["away"] else 0)
         if news:
             self.news.append(news)
         if news or self._when() != self._counted:
             self.count()
+        if self.party(self.focus.view().state):
+            self.party_since = self.party_since or self.log.seconds()
+            if self.log.seconds() - self.party_since >= PARTY:
+                self.end_party()
 
     def until_change(self):
         """Seconds until the time on the page is another one; None while it stands still."""
@@ -192,20 +200,20 @@ class Desk:
             return False
         self._pressed = self.log.seconds()
         self.choosing = False
-        return self._save(lambda: self.store.set("minutes", minutes))
+        return self.saving(lambda: self.store.set("minutes", minutes))
 
     def dismiss(self, what):
         """The note was read."""
         if what == "tasks":
-            self._save(lambda: self.store.note_seen("tasks"))
+            self.saving(lambda: self.store.note_seen("tasks"))
         elif what == "damaged":
             self.damaged = False
         elif what == "place" and self._new_place():
-            self._save(lambda: self.store.note_seen("place", self.story.place))
+            self.saving(lambda: self.store.note_seen("place", self.story.place))
         return True
 
     def end_party(self):
-        self.party_day = None
+        self.party_day = self.party_since = None
         return True
 
     # ── what is shown ──
@@ -237,7 +245,7 @@ class Desk:
         if not self.store.seen("tasks") and self.has_tasks():
             return Note("tasks", MOVED, (("EXPORT", "export"), ("OK", "ok")))
         if f.state in (READY, BREAK) and self._new_place():
-            return Note("place", self.story.line, (("OK", "ok"),), self.story.name)
+            return Note("place", self.story.line, (), self.story.name)
         return None
 
     def _moment(self, f, minutes):

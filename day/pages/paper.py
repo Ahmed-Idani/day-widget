@@ -64,6 +64,7 @@ class Field:
     most: int = 200                 # letters
     align: str = "center"
     typed: object = None            # typed(text) after each key; may answer with another text
+    keep: bool = False              # another click takes what was typed, too
 
 
 @dataclass(frozen=True)
@@ -127,6 +128,8 @@ class Paper:
 
     def plate(self, key, label, x, y, w, h, says, run, on=True, colour=AMBER, k=2):
         """A button. on: the lit one, of which a page has one at most."""
+        if not on:                      # by day the sand behind it is as bright as the letters
+            self.panel(x, y, w, h, 0.5 * (1 - self.c.stars) + 0.08)
         plate(self.sheet, x, y, w, h, label, colour if on else INK, on, k)
         self.spot(key, (x, y, w, h + (3 if on else 0)), says, run)
 
@@ -146,10 +149,10 @@ class Paper:
         return len(rows[0])
 
     def sign(self, key, name, x, y, says, run, colour=INK, a=1.0, room=6):
-        w = self.picture(name, x, y, colour, a)
+        w = self.picture(name, x, y, colour, min(1.0, a * (1.7 - 0.7 * self.c.stars)))
         self.spot(key, (x - room, y - room, w + 2 * room, 9 + 2 * room), says, run)
 
-    def panel(self, x, y, w, h, a=0.82):
+    def panel(self, x, y, w, h, a=0.88):
         """Something to read stands on this."""
         self.sheet.cells(((x + 1, y, w - 2, 1), (x, y + 1, w, h - 2), (x + 1, y + h - 1, w - 2, 1)), DARK, a)
 

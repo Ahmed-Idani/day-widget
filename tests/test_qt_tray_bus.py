@@ -109,7 +109,7 @@ class Desktop:
                     "--", str(self.lines()[text]), "clicked", "i", "0", "0")
 
     def on_screen(self):
-        done = subprocess.run(["xwininfo", "-name", "Day"], env=self.env, capture_output=True,
+        done = subprocess.run(["xwininfo", "-name", "Parasang"], env=self.env, capture_output=True,
                               text=True, timeout=20)
         return "IsViewable" in done.stdout
 
@@ -137,10 +137,10 @@ def test_the_icon_its_menu_and_a_click(desktop):
         {"title": "R&D of a_b", "start": "2026-01-02T10:00:00+00:00", "secs": 600}]}))
     desktop.bar()
     desktop.day()
-    assert desktop.get("Status") == "Active" and desktop.get("Id") == "Day"
+    assert desktop.get("Status") == "Active" and desktop.get("Id") == "Parasang"
     assert {(w, h) for w, h, _ in desktop.get("IconPixmap")} >= {(16, 16), (22, 22), (32, 32)}
     before = desktop.get("IconPixmap")
-    assert list(desktop.lines()) == ["▶ R&D of a_b", "Start…", "Show Day", "Hide Day", "Settings",
+    assert list(desktop.lines()) == ["Start", "▶ R&D of a_b", "Show Parasang", "Hide Parasang", "Settings",
                                      "Remove this icon", "Quit"]
     desktop.click("▶ R&D of a_b")
     until(lambda: "Pause" in desktop.lines())
@@ -155,18 +155,18 @@ def test_a_bar_that_comes_later_than_day(desktop):
     until((desktop.folder / "data.json").exists)
     time.sleep(1)
     desktop.bar()
-    assert "Show Day" in desktop.lines() and day.poll() is None
+    assert "Show Parasang" in desktop.lines() and day.poll() is None
 
 
 def test_hidden_it_goes_on_and_starting_it_again_shows_it(desktop):
     desktop.bar()
     day = desktop.day()
-    desktop.click("Hide Day")
-    until(lambda: "Hide Day" not in desktop.lines())
+    desktop.click("Hide Parasang")
+    until(lambda: "Hide Parasang" not in desktop.lines())
     time.sleep(1)
     assert day.poll() is None               # Qt does not take it for closed
     assert desktop.day().wait(20) == 0
-    until(lambda: "Hide Day" in desktop.lines())
+    until(lambda: "Hide Parasang" in desktop.lines())
 
 
 def test_quit_while_hidden_saves_the_time(desktop):
@@ -176,7 +176,7 @@ def test_quit_while_hidden_saves_the_time(desktop):
     day = desktop.day()
     desktop.click("▶ read")
     until(lambda: "Pause" in desktop.lines())
-    desktop.click("Hide Day")
+    desktop.click("Hide Parasang")
     time.sleep(1.5)
     desktop.click("Quit")
     assert day.wait(10) == 0
@@ -186,8 +186,8 @@ def test_quit_while_hidden_saves_the_time(desktop):
 def test_removed_while_hidden_it_shows_the_window_and_stays_away(desktop):
     desktop.bar()
     day, icon = desktop.day(), desktop.icon()
-    desktop.click("Hide Day")
-    until(lambda: "Hide Day" not in desktop.lines())
+    desktop.click("Hide Parasang")
+    until(lambda: "Hide Parasang" not in desktop.lines())
     desktop.click("Remove this icon")
     until(lambda: desktop.busctl("get-property", icon, "/StatusNotifierItem",
                                  "org.kde.StatusNotifierItem", "Status") is None)
@@ -205,19 +205,19 @@ def test_removed_while_hidden_it_shows_the_window_and_stays_away(desktop):
 def test_the_bar_goes_away_while_day_is_hidden(desktop):
     bar = desktop.bar()
     desktop.day()
-    desktop.click("Hide Day")
+    desktop.click("Hide Parasang")
     until(lambda: not desktop.on_screen())
     bar.terminate()
     bar.wait(10)
     time.sleep(1)
     bar = desktop.bar()                     # only a restart
-    assert "Hide Day" not in desktop.lines()
+    assert "Hide Parasang" not in desktop.lines()
     time.sleep(6)
     assert not desktop.on_screen()
     bar.terminate()
     until(desktop.on_screen)                # switched off: Day comes back
     desktop.bar()
-    assert "Hide Day" in desktop.lines()    # and so does the icon
+    assert "Hide Parasang" in desktop.lines()    # and so does the icon
 
 
 def test_a_locked_screen_does_not_bring_it_back(desktop):
@@ -225,7 +225,7 @@ def test_a_locked_screen_does_not_bring_it_back(desktop):
     bar = desktop.bar()
     desktop.run(sys.executable, "tests/fake_bar.py", "lock")
     desktop.day()
-    desktop.click("Hide Day")
+    desktop.click("Hide Parasang")
     until(lambda: not desktop.on_screen())
     bar.terminate()
     time.sleep(7)

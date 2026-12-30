@@ -108,6 +108,7 @@ class SeaScene(Stage):
     def _sheets(self, w, h, s):
         m, c = self.moment, self._light()
         lay = Layout(w, h, s, m)
+        self.name_at = lay.name_y, lay.name_k
         (tint, light), (event, part) = self._tint(), self._event()
         if event == "rare":
             return self._ship_of_lights(c, lay, part)

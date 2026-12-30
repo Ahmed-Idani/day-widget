@@ -54,6 +54,7 @@ class ShiftScene(Stage):
     colours = staticmethod(colours)
     place_number = staticmethod(lambda _place: None)
     room = None
+    name_at = 6, 2
 
     def __init__(self, host):
         super().__init__(host)

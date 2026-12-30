@@ -16,17 +16,20 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QWidget
 
 from day_core import Store
-from day import onlyone
+from day import NAME, onlyone
 from day.platform import data_path
 from day.qt.tray import Tray
 from day.qt.window import PAGES, DayWindow
+from day.scenes import THEMES
+from day.timelog import TimeLog, path_beside
 
-USAGE = """usage: python -m day.qt.app [--snapshot OUT.png [today|time|groups|settings]]
+VIEWS = ("timer", "mini", *(name for name in PAGES if name != "timer"))
+USAGE = f"""usage: python -m day.qt.app [--snapshot OUT.png [{'|'.join(VIEWS)}]]
 
-Env: DAY_WIDGET_DATA=path/to/data.json  DAY_WIDGET_THEME=desert|nightshift
-     DAY_WIDGET_SIZE=s|m|l  DAY_WIDGET_EVENT=worm|done
-     DAY_WIDGET_TODAY=YYYY-MM-DD
-     (these override the saved settings in snapshots only)"""
+Env: DAY_WIDGET_DATA=path/to/data.json
+for pictures only, over the saved settings:
+     DAY_WIDGET_THEME={'|'.join(THEMES)}  DAY_WIDGET_SIZE=s|m|l
+     DAY_WIDGET_EVENT=goal|rare|choose  DAY_WIDGET_NOW=2026-12-30T18:30"""
 
 
 def _server_name():
@@ -34,34 +37,38 @@ def _server_name():
     return f"day-widget-{user}"
 
 
-def snapshot(path, view="today"):
+def snapshot(path, view="timer"):
     """Render the widget over a wallpaper-like backdrop to a PNG (previews, tests).
 
-    The same environment overrides as day_widget.py --snapshot. Returns 0, or 2
-    for a view this UI does not have yet.
+    Nothing is saved. Returns 0, or 2 for a view there is not.
     """
-    if view not in PAGES:
-        print(f"the Qt UI can show {', '.join(PAGES)}, not {view!r}", file=sys.stderr)
+    view = {"today": "timer"}.get(view, view)           # its name in older versions
+    if view not in VIEWS:
+        print(f"there is {', '.join(VIEWS)}, not {view!r}", file=sys.stderr)
         return 2
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
-    clock = None
-    if os.environ.get("DAY_WIDGET_TODAY"):
-        today = dt.date.fromisoformat(os.environ["DAY_WIDGET_TODAY"])
-        clock = lambda: today      # noqa: E731
+    now = clock = None
+    if os.environ.get("DAY_WIDGET_NOW"):
+        at = dt.datetime.fromisoformat(os.environ["DAY_WIDGET_NOW"]).astimezone()
+        now, clock = (lambda: at), at.date
     app = QApplication.instance() or QApplication(sys.argv[:1])
     store = Store(data_path(), clock=clock)
+    log = TimeLog(path_beside(store.path), **({"now": now} if now else {}))
+    store.save = log.save = lambda *_a, **_k: None
     for key, env in (("theme", "DAY_WIDGET_THEME"), ("size", "DAY_WIDGET_SIZE")):
         if os.environ.get(env):
-            store.settings[key] = os.environ[env]       # preview only: not validated or saved
-    win = DayWindow(store, preview=True)
+            store.settings[key] = os.environ[env]
+    store.settings["mini"] = view == "mini"
+    win = DayWindow(store, preview=True, log=log)
     win.show()
-    win.show_page(view)
+    win.go("timer" if view == "mini" else view)
     event = os.environ.get("DAY_WIDGET_EVENT")
-    if event == "worm":
-        QTimer.singleShot(300, win, lambda: (win.scene.task_done(), win.frames.wake()))
-    elif event == "done":
-        QTimer.singleShot(300, win, lambda: (win.scene.day_done(), win.page.ring.pulse(),
-                                        win.frames.wake()))
+    if event == "choose":
+        win.do("choose")
+        win.refresh()
+    if event in ("goal", "rare"):
+        QTimer.singleShot(200, win, lambda: (
+            win.scene.goal_reached() if event == "goal" else win.scene.rare(), win.frames.wake()))
 
     def shoot():
         w, h = win.card.width() + 80, win.card.height() + 80
@@ -76,7 +83,7 @@ def snapshot(path, view="today"):
         p.end()
         img.save(path)
         app.quit()
-    QTimer.singleShot(1150 if event else 900, win, shoot)
+    QTimer.singleShot(4000 if event in ("goal", "rare") else 400, win, shoot)
     app.exec()
     return 0
 
@@ -122,13 +129,13 @@ def main(args):
         print(USAGE)
         return 0
     if len(args) >= 2 and args[0] == "--snapshot":
-        return snapshot(args[1], args[2] if len(args) > 2 else "today")
+        return snapshot(args[1], args[2] if len(args) > 2 else "timer")
     if sys.platform.startswith("linux") and os.environ.get("WAYLAND_DISPLAY"):
-        # As in GTK: Wayland does not let a window place itself, and Day must
+        # As in GTK: Wayland does not let a window place itself, and it must
         # remember where it was put. XWayland does.
         os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
     app = QApplication(sys.argv[:1])
-    app.setApplicationName("Day")
+    app.setApplicationName(NAME)
 
     # One Day at a time: starting it again brings the running one forward.
     name = _server_name()

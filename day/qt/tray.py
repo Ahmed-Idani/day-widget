@@ -96,7 +96,7 @@ class Tray(QObject):
 
     def __init__(self, win, system=None):
         super().__init__(win)
-        self.win, self.timer = win, tray.Timer(win.store, win.log)
+        self.win, self.timer = win, tray.Timer(win.desk)
         self.icon = self.shown = None       # shown: (state, ink) of its picture
         self.items = ()
         self.menu = QMenu()
@@ -181,7 +181,7 @@ class Tray(QObject):
     def do(self, action, arg=""):
         win = self.win
         if action in ("pause", "resume", "stop", "start"):
-            win.page.commit()               # a name that is being typed counts
+            win.card.commit()               # a name that is being typed counts
             getattr(self.timer, action)(*[arg] if action == "start" else [])
             win.tracked()
         elif action == "hide":
@@ -194,11 +194,9 @@ class Tray(QObject):
         else:
             win.present()
             if action == "settings":
-                win.show_page("settings")
-            elif action in ("time", "new"):
-                win.show_page("time")
-                if action == "new":
-                    win.page.entry.setFocus()
+                win.go("settings")
+            elif action == "time":
+                win.go("timer")
 
     # ── the bar can go away: switched off, restarted, or the screen is locked ──
     def _bar_changed(self):

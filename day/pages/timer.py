@@ -69,7 +69,7 @@ class TimerPage(Page):
         self.tabs(p, faint=not resting)
         a = 0.45 if p.awake else 0.16
         p.sign("mini", "small", p.w - 16, 7, "Small window", lambda: self.app.mini(True), a=a, room=5)
-        if v.note or self.app.update_text:
+        if v.note or self.app.said:
             self._note(p, v.note)
         elif self.app.newer:
             p.sign("update", "down", 8, 7, f"Version {self.app.newer} is there. Click to update",
@@ -84,7 +84,7 @@ class TimerPage(Page):
         if self.typing == "name":
             p.entry("name", box, "" if v.unnamed else v.name, "What are you doing?", "Name",
                     lambda text: self.do("rename", text) if text.strip() else self._stop_typing(),
-                    self._stop_typing)
+                    self._stop_typing, keep=True)
             return
         if odd(v.name):
             p.text(v.name, p.w // 2, y, k, INK, "center", p.w - 40)
@@ -111,7 +111,7 @@ class TimerPage(Page):
             p.sheet.cells([(x, y + 1 + j, len(r), 1) for j, r in enumerate(("#", "##", "###", "##", "#"))],
                           AMBER, 0.9)
             p.text(name, x + 6, y, 1, INK, room=w)
-            p.spot(f"start {name}", (x - 3, y - 4, w + 12, 15), f"Start {name}",
+            p.spot(f"start {name}", (x - 3, y - 4, w + 12, 13), f"Start {name}",
                    lambda n=name: self.do("start", n))
             x += w + 6 + gap
 
@@ -126,7 +126,7 @@ class TimerPage(Page):
             if one is None and self.typing == "length":
                 p.entry("length", (x, y, w, 21), str(own or ""), "", "Minutes",
                         lambda text: self.do("length", text) if text.strip() else self._stop_typing(),
-                        self._stop_typing, most=3)
+                        self._stop_typing, most=3, keep=True)
             elif one is None:
                 p.plate("own", str(own) if own else "..", x, y, w, 21, "Another number of minutes",
                         lambda: self._type("length"), on=bool(own))
@@ -143,17 +143,21 @@ class TimerPage(Page):
 
     def _note(self, p, note):
         """One thing said, over the sky: never a window, and nothing waits for it."""
-        text = self.app.update_text or note.text
-        title = "" if self.app.update_text else note.title
-        buttons = () if self.app.update_text else note.buttons
+        text = self.app.said or note.text
+        title = "" if self.app.said else note.title
+        buttons = () if self.app.said else note.buttons
         room = p.w - 26
-        h = 9 + p.height(text, room) + (12 if title else 0) + (17 if buttons else 0)
-        p.panel(6, 4, p.w - 12, h)
-        y = 10
+        step = 9 if title else 11
+        h = 9 + p.height(text, room, step) + (12 if title else 0) + (17 if buttons else 0)
+        p.panel(6, 3, p.w - 12, h)
+        y = 9
         if title:
             p.text(title, p.w // 2, y, 1, AMBER, "center", room)
             y += 12
-        y = p.lines(text, p.w // 2, y, room)
+        y = p.lines(text, p.w // 2, y, room, step=step)
+        if note and note.what == "place" and not self.app.said:
+            p.spot("note ok", (6, 4, p.w - 12, h), f"{title}. {text} Click to put it away",
+                   lambda: self._answer("ok", "place"))
         if buttons:
             what = None if note.what == "away" else note.what
             p.pair(y + 1, *((f"note {action}", word, word.capitalize(),
@@ -193,10 +197,10 @@ class MiniPage(Page):
             return
         p.spot("main", (x, y, w, h), "Your goal is reached. Go on" if v.party else v.says,
                lambda: self.app.do("party" if v.party else "main"))
-        nx, ny, room = self.app.name_at() or (0, 0, 0)
+        nx, ny, room = (v // p.s for v in self.app.name_at())
         if v.name and odd(v.name) and room:
             p.text(v.name, nx, ny, 1, INK, room=room)
-        if v.note and v.note.what == "problem":
+        if v.note and v.note.what == "problem" and p.w > 100:
             p.panel(p.w // 3, 1, x - p.w // 3 - 4, 11)
             p.text("Can't save", p.w // 3 + 3, 3, 1, AMBER, room=x - p.w // 3 - 8)
         p.sign("big", "big", 4, 4, "Big window", lambda: self.app.mini(False),

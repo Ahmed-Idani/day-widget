@@ -28,6 +28,10 @@ class Look:
     anim: bool
     theme: dict                     # the colours of the robot's room
 
+    @property
+    def px(self):
+        return self.size.s
+
 
 def look_of(settings):
     """Missing or unknown values are the usual ones."""

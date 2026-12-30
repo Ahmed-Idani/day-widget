@@ -1,4 +1,5 @@
 """When the Qt window syncs, and that it never disturbs the user. Skipped without PySide6."""
+import datetime as dt
 import os
 import sys
 import time
@@ -15,7 +16,6 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, os.path.dirname(__file__))
 from day import sync  # noqa: E402
 from day.qt import syncing  # noqa: E402
-from day.qt.widgets import TaskRow  # noqa: E402
 from day.qt.window import DayWindow  # noqa: E402
 from day_core import Store  # noqa: E402
 from sync_world import PretendServer, Session  # noqa: E402
@@ -89,131 +89,105 @@ def settle(ms=60):
 
 
 def add(win, title):
-    win.page.entry.setText(title)
-    QTest.keyClick(win.page.entry, Qt.Key.Key_Return)
+    """Half an hour for `title`, and a task of an older version."""
+    now = dt.datetime.now().astimezone()
+    win.log.add(title, now - dt.timedelta(hours=2), 1800)
+    win.store.add(title)
 
 
 def titles(win):
-    return [r.r.title for r in win.page.list.findChildren(TaskRow) if r.isVisible()]
+    assert sorted({e.title for e in win.log.entries}) == sorted(t["title"] for t in win.store.tasks)
+    return sorted({e.title for e in win.log.entries})
 
 
-def click(widget):
-    QTest.mouseClick(widget, Qt.MouseButton.LeftButton)
+def click(win, key):
+    win.card.hots[key].click()
     settle()
 
 
-def switch(win, on):
-    click(win.page.chips["sync", on])
+def account_page(win):
+    win.go("settings")
+    click(win, "account")
 
 
 def test_a_change_reaches_the_other_window(make, server):
     home, uni = make("home"), make("uni")
+    uni.go("time")
     add(home, "from home")
     settle()
-    assert len(server.items()) == 1
+    assert len(server.items()) == 2
     uni.syncing.go()
     settle()
-    assert titles(uni) == ["from home"]
+    assert titles(uni) == ["from home"] and uni.desk.sums.today == 1800
     sent = len(home.account.sent)
     settle(400)
     assert len(home.account.sent) == sent               # and then it is quiet
     assert home.syncing.regular.isActive() and home.syncing.regular.interval() == syncing.EVERY_MS
 
 
-@pytest.mark.parametrize("busy", ["editing", "dragging"])
-def test_the_page_is_left_alone_while_the_user_is_busy(make, busy):
+def test_the_page_is_left_alone_while_the_user_types(make):
     home, uni = make("home"), make("uni")
     add(uni, "mine")
     add(home, "news")
     settle()
-    row = uni.page.list.findChildren(TaskRow)[0]
-    if busy == "editing":
-        uni.page.editing = row.r.id
-        uni.page.refresh()
-        field = uni.page.list.findChildren(TaskRow)[-1].edit
-    else:
-        uni.page.dragging = True
+    uni.do("start", "writing")
+    uni.refresh()
+    click(uni, "name")
+    uni.card.line.setText("mine, renamed")
     uni.syncing.go()
     QTest.qWait(400)
-    assert [t["title"] for t in uni.store.tasks] == ["mine"]
-    if busy == "editing":
-        field.setText("mine, renamed")
-        QTest.keyClick(field, Qt.Key.Key_Return)
-    else:
-        uni.page.dragging = False
+    assert titles(uni) == ["mine"] and uni.card.line.text() == "mine, renamed"
+    QTest.keyClick(uni.card.line, Qt.Key.Key_Return)
     settle()
-    assert sorted(titles(uni)) == ["mine, renamed" if busy == "editing" else "mine", "news"]
+    assert titles(uni) == ["mine", "news"] and uni.log.running["title"] == "mine, renamed"
 
 
 def test_nothing_is_sent_until_the_second_click(make, server):
     win = make("home", on=False)
     add(win, "secret")
     settle()
-    win.show_page("settings")
-    settle()
-    assert win.page.text.isHidden() and win.page.erase.isHidden()
-    switch(win, True)
-    assert win.page.text.text() == sync.ASK and win.page.text.isVisible()
-    click(win.page.no)
-    assert not win.syncing.sync.on and win.page.text.isHidden() and win.page.choice.isHidden()
-    switch(win, True)
-    win.show_page("today")                              # neither yes nor no: no
-    win.show_page("settings")
-    settle()
-    assert win.page.choice.isHidden() and not win.syncing.sync.on
+    account_page(win)
+    assert "erase" not in win.card.hots or not win.card.hots["erase"].isVisible()
+    click(win, "sync")
+    assert win.page.where == "sync" and not win.syncing.sync.on
+    click(win, "no")
+    assert not win.syncing.sync.on and win.page.where == "account"
+    click(win, "sync")
+    win.go("time")                                      # neither yes nor no: no
+    assert not win.syncing.sync.on
     assert not any(path == "/sync" for _m, path, _b in win.account.sent)
-    switch(win, True)
-    click(win.page.yes)
-    assert win.syncing.sync.on and len(server.items()) == 1
-    assert win.page.chips["sync", True].kind == "strong" and win.page.text.isHidden()
+    account_page(win)
+    click(win, "sync")
+    click(win, "yes")
+    assert win.syncing.sync.on and len(server.items()) == 2 and win.page.where == "account"
 
 
 def test_turning_it_off_and_erasing(make, server):
     win = make("home")
     add(win, "a")
     settle()
-    win.show_page("settings")
-    settle()
-    switch(win, False)
-    assert not win.syncing.sync.on and len(server.items()) == 1 and not win.syncing.regular.isActive()
+    account_page(win)
+    click(win, "sync")
+    assert not win.syncing.sync.on and len(server.items()) == 2 and not win.syncing.regular.isActive()
     win.account.online = False
-    click(win.page.erase)
-    assert win.page.erase.text().startswith("sure?") and len(server.items()) == 1
-    click(win.page.erase)
-    assert "still on the server" in win.page.text.text() and win.page.erase.isVisible()
+    click(win, "erase")
+    assert "still on the server" in win.wrong and win.card.hots["erase"].isVisible()
     win.account.online = True
-    click(win.page.erase)
-    click(win.page.erase)
-    assert server.items() == {} and win.page.erase.isHidden() and win.page.text.isHidden()
-    assert [t["title"] for t in win.store.tasks] == ["a"]
+    click(win, "erase")
+    assert server.items() == {} and not win.card.hots["erase"].isVisible() and not win.wrong
+    assert titles(win) == ["a"]
 
 
 def test_deleting_the_account_turns_it_off(make, server):
     win = make("home")
     add(win, "a")
     settle()
-    win.show_page("settings")
-    settle()
-    click(win.page.delete)
-    assert server.users and win.page.delete.text().startswith("sure?")
-    click(win.page.delete)
+    account_page(win)
+    click(win, "delete")
+    assert server.users
+    click(win, "yes")
     assert not win.syncing.sync.on and not win.syncing.sync.copy_left and server.users == {}
-    assert [t["title"] for t in win.store.tasks] == ["a"] and win.page.delete.isHidden()
-
-
-def test_done_elsewhere_stops_the_timer_here(make):
-    home, uni = make("home"), make("uni")
-    add(home, "write")
-    settle()
-    uni.syncing.go()
-    settle()
-    uni.page.track(uni.store.tasks[0]["id"])
-    assert uni._beat.isActive()
-    home.store.toggle(home.store.tasks[0]["id"])
-    settle()
-    uni.syncing.go()
-    settle()
-    assert not uni.log.running and not uni._beat.isActive()
+    assert titles(win) == ["a"] and win.card.hots["google"].isVisible()
 
 
 def test_closing_notes_the_last_change(make, tmp_path):
@@ -240,14 +214,12 @@ def test_a_picture_never_syncs(tmp_path, server):
 
 def test_signed_out_by_the_server(make, server, monkeypatch):
     win = make("home")
-    win.show_page("settings")
-    settle()
+    account_page(win)
 
     def refuse(*_a):
         raise sync.AccountError("Sign in again.", 401)
     monkeypatch.setattr(server, "call", refuse)
     win.syncing.go()
     settle()
-    assert win.page.text.text() == "Sign in again." and win.page.text.isVisible()
-    assert win.page.chips["in"].text() == "SIGN IN"
+    assert win.wrong == "Sign in again." and win.card.hots["google"].isVisible()
     assert win.syncing.sync.on and not win.syncing.regular.isActive()

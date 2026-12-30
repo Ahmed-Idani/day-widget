@@ -96,11 +96,9 @@ def test_fast_job_runs_test_files_that_exist():
 # Test files that need a real window; every other test file runs in the fast job.
 NEEDS_A_SCREEN = {"tests/test_ui_smoke.py", "tests/test_golden.py"}
 # Test files that need PySide6: they run in the qt job (elsewhere they skip themselves).
-NEEDS_QT = {"tests/test_qt_painter.py", "tests/test_qt_ui.py", "tests/test_qt_time.py",
-            "tests/test_qt_groups.py", "tests/test_qt_settings.py",
-            "tests/test_qt_repaint.py",
-            "tests/test_qt_sync.py", "tests/test_qt_tray.py", "tests/test_qt_tray_bus.py",
-            "tests/test_qt_stage.py"}
+NEEDS_QT = {"tests/test_qt_painter.py", "tests/test_qt_ui.py", "tests/test_qt_pages.py",
+            "tests/test_qt_repaint.py", "tests/test_qt_sync.py", "tests/test_qt_tray.py",
+            "tests/test_qt_tray_bus.py", "tests/test_qt_stage.py"}
 
 
 def _test_files(job):

@@ -60,9 +60,7 @@ class Syncing(QObject):
                          lambda answer, wrong: self._answer(job, answer, wrong))
 
     def _hands_busy(self):
-        page = self.win.page
-        return page.dragging or page.editing is not None or getattr(page, "pending_drop", None) \
-            or QGuiApplication.mouseButtons() != Qt.MouseButton.NoButton
+        return self.win.page.editing or QGuiApplication.mouseButtons() != Qt.MouseButton.NoButton
 
     def _answer(self, job, answer, wrong):
         if self.win.net.closing:
@@ -76,8 +74,7 @@ class Syncing(QObject):
             return
         changed, after = self.sync.finish(answer)
         if changed:
-            self.win.watch_timer()              # a task done elsewhere pauses its timer
-            self.win.page.refresh(animate=False)
+            self.win.tracked()
         if after:
             self._run(after)
             return
@@ -89,7 +86,7 @@ class Syncing(QObject):
 
     def _show(self):
         if self.win.page_name == "settings":
-            self.win.page.refresh(animate=False)
+            self.win.refresh()
 
     # ── something changed here ──
     def _changed(self):

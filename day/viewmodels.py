@@ -6,11 +6,7 @@ and is tested without a screen. Both UIs build their first page from
 today_view(). The Qt one shows less of it: one mark for important tasks, and one
 line under the date.
 """
-import os
 from dataclasses import dataclass
-
-import updates
-from day import tray
 
 PRIO_MARK = {1: "!!!", 2: "!!", 3: "!"}
 PRIO_NAME = {1: "High", 2: "Medium", 3: "Low"}
@@ -132,17 +128,3 @@ def today_view(store, look):
     return TodayView(weekday=day.strftime("%A"), date=f"{day.day} {day:%B}", status=status,
                      streak=f"◆ {days} days" if days >= 2 else "", days=days, done=done, total=total,
                      rows=tuple(rows), empty=theme["empty"])
-
-
-# ── settings ──
-
-SETTINGS = (("size", "Size", (("s", "S"), ("m", "M"), ("l", "L"))),
-            ("anim", "Animations", ((True, "On"), (False, "Off"))),
-            ("tray", tray.setting_name(), ((True, "On"), (False, "Off"))))
-SAME_EVERYWHERE = "Same tasks on all\nmy computers"
-
-
-def version():
-    """'Day 0.4.0', or 'Day'."""
-    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    return f"Day {updates.read_version(os.path.join(here, updates.MAIN)) or ''}".strip()

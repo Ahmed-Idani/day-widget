@@ -151,6 +151,7 @@ class Stage:
     colours = None                      # step of the day → everything that has a colour
     place_number = None                 # 1..20, a name from the story → number, else None
     done_at = NIGHT                     # the goal is a picture of the night
+    name_at = None                      # (y, size) of the name in art pixels, once drawn
     keep = 48                           # parts of the picture that are kept, all ten last digits too
 
     def __init__(self, host):

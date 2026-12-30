@@ -33,7 +33,7 @@ def week(sheet, c, foot, top, days, goal, picked):
     """Seven towers with their feet at `foot`. days: [(share of the highest place 0..1, whether the
     goal was reached)]; goal: the same share for the goal; picked: the one with the lights on.
     Returns [(x, y, w, h)] of the towers with the sky above them."""
-    _sky(sheet, c, foot + 6, moon=(sheet.w - 20, 17, 6))
+    _sky(sheet, c, foot + 6, moon=(sheet.w - 20, 17, 6) if sheet.w > 170 else None)
     land.dunes(sheet, 11, foot - 4, 10, 80, *c.dune[0])
     land.dunes(sheet, 6, foot + 3, 7, 62, *c.dune[1])
     wide, high = min(14, sheet.w // 13), foot - top

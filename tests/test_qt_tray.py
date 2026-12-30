@@ -3,6 +3,7 @@
 tests/test_qt_tray_bus.py has the real thing on Linux. Windows can only be pretended here.
 """
 import ctypes
+import datetime as dt
 import json
 import os
 import subprocess
@@ -82,7 +83,7 @@ def make(tmp_path, monkeypatch):
     def make(settings=None, entries=(), system="win32"):
         (tmp_path / "data.json").write_text(json.dumps({"days": {}, "settings": settings or {}}))
         (tmp_path / "time.json").write_text(json.dumps({"entries": [
-            {"id": name, "title": name, "start": f"2026-01-0{i}T09:00:00+00:00", "secs": 600}
+            {"id": name, "title": name, "start": (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=9 - i)).isoformat(), "secs": 600}
             for i, name in enumerate(entries, 1)]}))
         win = DayWindow(Store(str(tmp_path / "data.json")))
         win.show()
@@ -103,13 +104,14 @@ def lines(icon):
 
 
 def choose(icon, text):
+    icon.win.desk._pressed = float("-inf")          # long after the last click
     next(a for a in icon.menu.actions() if a.text() == text).trigger()
     QTest.qWait(20)
 
 
 def test_the_timer_from_the_menu(make):
     win, icon = make(entries=["read", "R&D"])
-    assert icon.icon.shown and icon.icon.tip == "Day" and lines(icon)[:2] == ["▶ R&&D", "▶ read"]
+    assert icon.icon.shown and icon.icon.tip == "Parasang" and lines(icon)[:3] == ["Start", "▶ R&&D", "▶ read"]
     choose(icon, "▶ read")
     assert win.log.running["title"] == "read" and "Pause" in lines(icon)
     assert icon.icon.tip == "read · <1m"
@@ -119,59 +121,69 @@ def test_the_timer_from_the_menu(make):
     choose(icon, "Resume")
     win.log.running["secs"] = 600.0
     choose(icon, "Stop")
-    assert not win.log.running and icon.icon.tip == "Day"
+    assert not win.log.running and icon.icon.tip == "Parasang"
     assert len(icon.icon.pictures) == 5             # one per change of state
 
 
 def test_what_happens_in_the_window_shows_in_the_bar(make):
     win, icon = make()
-    win.show_page("time")
-    win.page.entry.setText("write")
-    win.page._on_enter()
+    win.card.hots["main"].click()
     assert icon.shown == ("running", "light")
     win.log.running["secs"] = 600.0
-    win.page._pause()
+    win.desk._pressed = float("-inf")               # not a double click
+    win.card.hots["main"].click()
     assert icon.shown == ("paused", "light")
+
+
+def test_the_break_shows_too(make):
+    win, icon = make()
+    win.do("start", "write")
+    win.log.running["secs"] = 25 * 60.0
+    win.tick()
+    assert icon.shown == ("break", "light") and icon.icon.tip == "Break · 5m"
+    choose(icon, "Stop")
+    assert icon.shown == ("idle", "light")
 
 
 def test_a_passed_minute_changes_the_time_and_nothing_else(make):
     win, icon = make()
-    win.log.start("write")
-    win.tracked()
+    win.do("start", "write")
     menu, pictures = icon.menu.actions(), len(icon.icon.pictures)
     win.log.running["secs"] = 300.0
-    win._on_beat()
+    win.tick()
     assert icon.icon.tip == "write · 5m" and lines(icon)[0] == "write · 5m"
     assert icon.menu.actions() == menu and len(icon.icon.pictures) == pictures
 
 
 def test_the_time_is_right_when_the_menu_opens(make):
     win, icon = make()
-    win.log.start("write")
-    win.tracked()
+    win.do("start", "write")
+    win.go("settings")
     win.log.running["secs"] = 120.0
     icon.menu.aboutToShow.emit()
     assert lines(icon)[0] == "write · 2m"
     choose(icon, "write · 2m")
-    assert win.page_name == "time" and win.log.running
+    assert win.page.name == "timer" and win.log.running
 
 
-def test_start_something_new_and_the_settings(make):
+def test_start_while_it_is_hidden_and_the_settings(make):
     win, icon = make()
-    choose(icon, "Hide Day")
-    choose(icon, "Start…")
-    assert win.isVisible() and win.page_name == "time" and win.page.entry.hasFocus()
+    choose(icon, "Hide Parasang")
+    choose(icon, "Start")
+    assert not win.isVisible() and win.log.running
     choose(icon, "Settings")
-    assert win.page_name == "settings"
+    assert win.isVisible() and win.page.name == "settings"
 
 
 def test_hiding_rests_the_scene_and_showing_wakes_it(make):
     win, icon = make()
+    assert win.frames.interval is None              # nothing moves before you start
+    win.do("start", "write")
     assert win.frames.interval is not None
-    choose(icon, "Hide Day")
-    assert not win.isVisible() and win.frames.interval is None and "Hide Day" not in lines(icon)
-    choose(icon, "Show Day")
-    assert win.isVisible() and win.frames.interval is not None and "Hide Day" in lines(icon)
+    choose(icon, "Hide Parasang")
+    assert not win.isVisible() and win.frames.interval is None and "Hide Parasang" not in lines(icon)
+    choose(icon, "Show Parasang")
+    assert win.isVisible() and win.frames.interval is not None and "Hide Parasang" in lines(icon)
 
 
 def test_a_click_on_windows(make):
@@ -190,16 +202,24 @@ def test_a_click_on_windows(make):
 def test_remove_it_and_get_it_back(make):
     win, icon = make()
     old = icon.icon
-    win.page.entry.setText("half a ta")
-    choose(icon, "Hide Day")
-    choose(icon, "Remove this icon")
+    win.do("start", "write")
+    win.refresh()
+    win.card.hots["name"].click()
+    win.card.line.setText("half a na")
+    icon.do("remove")
     assert icon.icon is None and not old.shown and win.isVisible()
-    assert win.page.entry.text() == "half a ta"     # the page was not built anew
+    assert win.card.line.text() == "half a na"      # what is being typed is still there
     assert Store(win.store.path).settings["tray"] is False
-    win.show_page("settings")
-    assert win.page.chips["tray", False].kind == "strong"
-    win.set_setting("tray", True)
-    assert icon.icon.shown and win.page.chips["tray", True].kind == "strong"
+    win.go("settings")
+    win.card.hots["tray"].click()
+    assert icon.icon.shown and win.store.settings["tray"] is True
+
+
+def test_removed_while_hidden_the_window_comes_back(make):
+    win, icon = make()
+    choose(icon, "Hide Parasang")
+    choose(icon, "Remove this icon")
+    assert icon.icon is None and win.isVisible()
 
 
 def test_removed_last_time_it_does_not_come(make):
@@ -227,12 +247,11 @@ def test_a_bar_that_comes_and_goes(make, monkeypatch):
     monkeypatch.setattr(tray, "Bar", FakeBar)
     monkeypatch.setattr(rules, "GONE_AFTER", 0)
     win, icon = make(system="linux")
-    win.log.start("write")
-    win.tracked()
+    win.do("start", "write")
     assert icon.icon is None and win.isVisible()
     icon.bar.turn(True)
     assert icon.icon.shown and icon.shown == ("running", "light")
-    choose(icon, "&Hide Day")
+    choose(icon, "&Hide Parasang")
     icon.bar.lock = True
     icon.bar.turn(False)
     assert not win.isVisible() and icon.lost.isActive()     # nobody is looking: later

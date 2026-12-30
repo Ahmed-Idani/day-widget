@@ -178,7 +178,7 @@ class TimePage(Page):
         """The way back from the entries of a name, or the way to the story."""
         pictures.layer(p.sheet, p.c, y, mix(colour, DARK, 0.35), 47)
         if self.inside is not None:
-            p.sign("back", "back", 13, y + 4, "Back to the day", lambda: self.key("escape"), a=0.8)
+            p.sign("back", "back", 13, y + 3, "Back to the day", lambda: self.key("escape"), a=0.8, room=4)
             p.text(self.inside, 28, y + 5, 1, AMBER, room=p.w - 42)
             return
         story = self.desk.story
@@ -197,7 +197,7 @@ class TimePage(Page):
             box = (14, y + 11, p.w - 28, 19)
             if self.typing == what:
                 p.entry(what, box, self.typed[what], "", says, lambda t, w=what: self._take(w, t),
-                        lambda: setattr(self, "typing", None))
+                        lambda: setattr(self, "typing", None), keep=True)
             else:
                 p.panel(*box, a=0.5)
                 p.text(self.typed[what], p.w // 2, y + 17, 1, INK, "center", p.w - 40)
