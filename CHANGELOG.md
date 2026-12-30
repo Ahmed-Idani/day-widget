@@ -91,6 +91,7 @@ First public version. It was never tagged as a release.
 - The cursor no longer twitches when moving over tasks.
 - The window comes to the front without GNOME warnings.
 
+[1.0.0]: https://github.com/Ahmed-Idani/parasang/releases/tag/v1.0.0
 [0.4.1]: https://github.com/Ahmed-Idani/day-widget/releases/tag/v0.4.1
 [0.4.0]: https://github.com/Ahmed-Idani/day-widget/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Ahmed-Idani/day-widget/releases/tag/v0.3.0
