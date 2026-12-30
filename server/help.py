@@ -70,23 +70,20 @@ class Pages:
         await self.app(scope, receive, out)
 
 
-def mount(app, *, url, secret, client, callback, now, ip, who_signed_in, user_for, export, forget):
+def mount(app, *, con, url, secret, client, callback, now, ip, who_signed_in, user_for, export, forget):
     """Adds /help to the server. Returns what /auth/callback calls for a sign-in that began here.
 
-    client: Google's client id, or "" if signing in is not set up. The functions are the server's own:
+    con: the server's own way to the database, for Depends. client: Google's client id, or "" if
+    signing in is not set up. The functions are the server's own too:
     who_signed_in(code, nonce), user_for(c, subject), export(user, c), forget(c, id).
     """
     from server.app import clean_name, looks, sha       # here, because app.py imports this file
 
-    pool, limiter = app.state.pool, app.state.limiter
+    limiter = app.state.limiter
     parts = urllib.parse.urlsplit(url)
     origin = f"{parts.scheme}://{parts.netloc}"
 
     # ── who is it ──
-    def con():
-        with pool.connection() as c:
-            yield c
-
     def viewer(request: Request, c=Depends(con)):
         """Who is signed in in this browser, or None."""
         cookie = request.cookies.get(COOKIE)
@@ -229,12 +226,11 @@ def mount(app, *, url, secret, client, callback, now, ip, who_signed_in, user_fo
     def cookie(response, name, value, secs):
         response.set_cookie(name, value, max_age=secs, secure=True, httponly=True, samesite="lax", path="/")
 
-    def finish(request, state, code):
+    def finish(request, state, code, c):
         """Back from Google. Its own little answer for everything that goes wrong: try again."""
         failed = go("/help", "failed")
         cookie(failed, LOGIN_COOKIE, "", 0)
-        with pool.connection() as c:                    # not kept while Google takes its time
-            login = c.execute("DELETE FROM web_logins WHERE state = %s RETURNING *", (sha(state),)).fetchone()
+        login = c.execute("DELETE FROM web_logins WHERE state = %s RETURNING *", (sha(state),)).fetchone()
         if login is None or login["created"] < now() - LOGIN_SECS \
                 or not same(request.cookies.get(LOGIN_COOKIE, ""), state):
             return failed
@@ -245,7 +241,7 @@ def mount(app, *, url, secret, client, callback, now, ip, who_signed_in, user_fo
         if subject is None:                             # too many at once
             return failed
         token = secrets.token_urlsafe(32)
-        with pool.connection() as c, db.writing(c):
+        with db.writing(c):
             uid = user_for(c, subject)
             c.execute("DELETE FROM web_sessions WHERE created <= %s OR token = %s",
                       (now() - SESSION_DAYS * 86400, sha(request.cookies.get(COOKIE, ""))))

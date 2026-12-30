@@ -314,6 +314,17 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
             "ON CONFLICT (google) DO UPDATE SET google = excluded.google RETURNING id",
             (secrets.token_hex(12), key, f"Nomad {secrets.randbelow(9000) + 1000}", now())).fetchone()["id"]
 
+    def who_signed_in(code, nonce):
+        """Google's id for the person. None: too many are asking right now."""
+        if not asking.acquire(blocking=False):          # Google is slow: keep threads for the others
+            return None
+        try:
+            if not code:
+                raise google.SignInError("cancelled")
+            return google.subject(exchange(client, client_secret, callback, code), client, nonce, clock())
+        finally:
+            asking.release()
+
     # ── signing in ──
     # The app makes a random verifier, opens the browser on /auth/start with its
     # SHA-256 (the challenge) and listens on 127.0.0.1. It gets a one-time code
@@ -345,28 +356,15 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
                             samesite="lax", path="/")
         return response
 
-    def who_signed_in(code, nonce):
-        """Google's id for the person. None: too many are asking right now."""
-        if not asking.acquire(blocking=False):          # Google is slow: keep threads for the others
-            return None
-        try:
-            if not code:
-                raise google.SignInError("cancelled")
-            return google.subject(exchange(client, client_secret, callback, code), client, nonce, clock())
-        finally:
-            asking.release()
-
     @app.get("/auth/callback")
-    def auth_callback(request: Request, state: str = "", code: str = ""):
+    def auth_callback(request: Request, state: str = "", code: str = "", c=Depends(con)):
         limiter.check(f"auth {ip(request)}", 20)
-        if state.startswith(help.STATE):                # it began on the help pages, not in the app
-            return help_signed_in(request, state, code)
         cookie = request.cookies.get("__Host-day", "")
-        with pool.connection() as c:                    # not kept while Google takes its time
-            login = c.execute("DELETE FROM logins WHERE state = %s RETURNING *",
-                              (sha(state),)).fetchone()
+        login = c.execute("DELETE FROM logins WHERE state = %s RETURNING *", (sha(state),)).fetchone()
         if login is None or login["created"] < now() - LOGIN_SECS \
                 or not hmac.compare_digest(cookie.encode(), state.encode()):
+            if state.startswith(help.STATE):            # it began on the help pages, not in the app
+                return help_signed_in(request, state, code, c)
             return HTMLResponse("<p>This sign-in has expired. Start again from Day.</p>", 400)
         try:
             subject = who_signed_in(code, login["nonce"])
@@ -375,7 +373,7 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
         if subject is None:
             return HTMLResponse("<p>Too many people are signing in. Try again from Day.</p>", 503)
         once = secrets.token_urlsafe(32)
-        with pool.connection() as c, db.writing(c):
+        with db.writing(c):
             c.execute("DELETE FROM codes WHERE created < %s", (now() - CODE_SECS,))
             c.execute("INSERT INTO codes VALUES (%s, %s, %s, %s)",
                       (sha(once), user_for(c, subject), login["challenge"], now()))
@@ -706,7 +704,7 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
     def privacy():
         return HTMLResponse(pages.PRIVACY)
 
-    help_signed_in = help.mount(app, url=url, secret=secret, client=client_secret and client, callback=callback,
-                                now=now, ip=ip, who_signed_in=who_signed_in, user_for=user_for,
+    help_signed_in = help.mount(app, con=con, url=url, secret=secret, client=client_secret and client,
+                                callback=callback, now=now, ip=ip, who_signed_in=who_signed_in, user_for=user_for,
                                 export=export, forget=forget)
     return app
