@@ -1,0 +1,321 @@
+"""The desert of Ibn Battuta: the time stands in the sand, and a caravan walks by.
+
+What a page needs to know is in stage.py. The rare sight is the Rukh, which
+flies across the moon; when the goal is reached people come with fires.
+"""
+import math
+import random
+from functools import partial
+
+from day.scenes import digits, figures, land, stage
+from day.scenes.cells import blank, box, halo, join
+from day.scenes.hours import FIRE, GLOW, TEAL, colours, mix, rgb, step_of
+from day.scenes.pen import WIDE
+from day.scenes.places import PLACES
+from day.scenes.stage import (BUSY_MS, REST_AFTER, STATES, WALK_MS, MiniStage, Moment, Stage)
+
+__all__ = ["BUSY_MS", "FIRES_S", "REST_AFTER", "RUKH_S", "STATES", "WALK_MS", "JourneyScene",
+           "Layout", "MiniJourney", "Moment", "tidy"]
+FIRES_S, RUKH_S = stage.GOAL_S, stage.RARE_S
+tidy = partial(stage.tidy, place_number=PLACES.number)
+
+
+class Layout(stage.Layout):
+    """Where things are in the desert, in art pixels."""
+
+    def rooms(self, m):
+        room = 48 if m.state in ("break", "rest") else 31       # a low card has no pool,
+        return ((room, True, True), (30, True, True), (24, True, True),    # then no caravan,
+                (6, False, True), (3, False, False), (0, False, False))    # then no name
+
+    def more(self, m):
+        by_fire = m.state in ("break", "rest")
+        self.pool = by_fire and self.room >= 40
+        self.water = self.bottom + 6, self.road - 4, round(self.w * 0.47)   # from, to, half its width
+        self.horizon = max(4, self.bottom - 12)
+        self.landmark = self.with_landmark(m) and not by_fire
+        end = self.w - (WIDE + 4 if self.landmark else 4)
+        self.walkers = next((n for n in (4, 3, 2) if figures.LENGTH[n - 1] + 16 <= end), 1)
+        first = min(end - 15, figures.LENGTH[self.walkers - 1] - 11)
+        self.leader = first + round((end - 15 - first) * m.progress)
+
+
+class JourneyScene(Stage):
+    """The desert for the timer page."""
+
+    colours = staticmethod(colours)
+    place_number = staticmethod(PLACES.number)
+
+    def rukh(self):
+        """The Rukh flies across the moon. False when there is no moon, or no animations."""
+        return self.rare()
+
+    def _rare_now(self):
+        return self._light().moon_at is not None
+
+    def _sheets(self, w, h, s):
+        m, c = self.moment, self._light()
+        lay = Layout(w, h, s, m)
+        base = (lay.key(), step_of(c.hour), m.state in ("break", "rest"), m.state == "done")
+        (tint, light), (event, part) = self._tint(), self._event()
+        town = m.state == "done"
+        road = self._keep("road", (base, m.place if lay.landmark else None),
+                          lambda sheet: _road(sheet, c, lay, m.place))
+        near = self._keep("near", (base, m.state, tint, light, lay.x, [ch == ":" for ch in m.time]),
+                          lambda sheet: _near(sheet, c, lay, m, tint, light), road.cover)
+        out = [self._keep("sky", (base, lay.name_y, lay.name_h),
+                          lambda sheet: _back(sheet, c, lay), near.cover)]
+        if event == "rare":
+            out.append(self._keep("rukh", part, lambda sheet: _fly(sheet, c, lay, part)))
+        if town:
+            out.append(self._keep("town", base, lambda sheet: _town(sheet, c, lay), near.cover))
+            lit = min(1.0, part * 1.4) if event == "goal" else 1.0
+            out.append(self._keep("fires", (base, lit), lambda sheet: _fires(sheet, lay, lit)))
+        else:
+            spots = digits.spots(m.time, lay.x, lay.k)          # each one apart: most of them
+            key, at = (base, tint, light), (lay.top, lay.k)     # stay the same every second
+            out += [self._keep(("shine", ch, x), key, lambda sheet: digits.shine(
+                sheet, m.time, i, lay.x, *at, tint, light), near.cover)
+                for i, (ch, x) in enumerate(spots)]
+            out += [self._keep(("time", ch, x), key, lambda sheet: digits.build(
+                sheet, ch, x, *at, c, tint, light), near.cover) for ch, x in spots]
+        out.append(near)
+        if lay.pool:
+            out.append(self._keep("mirror", (base, m.time, tint, lay.x),
+                                  lambda sheet: _mirror(sheet, c, lay, m.time, tint)))
+        out.append(road)
+        if event == "goal" and not town:
+            out.append(self._keep("meet", part,
+                                  lambda sheet: _come_to_meet(sheet, c, lay, part)))
+        if lay.people:
+            out += self._people(c, lay)
+        if lay.name:
+            out.append(self._keep("name", (lay.name, lay.name_y, m.state == "break", step_of(c.hour)),
+                                  lambda sheet: stage.name_on(sheet, c, lay, m.state == "break")))
+        if town and m.time:
+            out.append(self._keep("sum", (m.time, lay.road), lambda sheet: stage.sum_on(sheet, c, lay, m.time)))
+        return out
+
+    def _people(self, c, lay):
+        m = self.moment
+        beat = self._frame()[1]
+        if m.state in ("break", "rest"):
+            flicker = 0 if beat is None else beat % 3
+            return [self._keep(("camp", flicker), (lay.key(), step_of(c.hour)),
+                               lambda sheet: _camp(sheet, c, self._ground(lay), flicker))]
+        pose = 0 if beat is None else beat % 4 + 1
+        return [self._keep("marks", (lay.key(), step_of(c.hour), self.steps),
+                           lambda sheet: _marks(sheet, c, lay, self._ground(lay), self.steps)),
+                self._keep(("walk", pose), (lay.key(), step_of(c.hour), lay.leader, lay.walkers),
+                           lambda sheet: _walk(sheet, c, self._ground(lay), lay, pose))]
+
+    def _ground(self, lay):
+        """Where feet stand, by column."""
+        if self._line[0] != lay.key():
+            self._line = lay.key(), _road_line(lay)
+        return self._line[1]
+
+
+# ───────────────────────── the parts of the picture ─────────────────────────
+
+def moon_place(c, lay):
+    """(x, y, r) of the moon, or None."""
+    return None if c.moon_at is None else land.in_the_sky(c.moon_at, lay, 0.066)
+
+
+def _back(sheet, c, lay):
+    """The sky, and the dunes far away."""
+    hz = lay.horizon
+    land.sky(sheet, c, hz + 4)
+    land.stars(sheet, c, max(1, round(hz * 0.8)))
+    if c.moon_at is not None:
+        land.moon(sheet, c, *moon_place(c, lay))
+    if c.sun_at is not None:
+        land.sun(sheet, c, *land.in_the_sky(c.sun_at, lay, 0.078))
+    far = [mix(d, s, 0.35) for d, s in zip(c.dune[0], (c.sky[5], c.sky[4]))]
+    land.dunes(sheet, 6, hz + 3, 13, 62, *far)
+    land.dunes(sheet, 11, hz + 8, 9, 80, *c.dune[1])
+
+
+def _road_line(lay):
+    return [round(y) for y in land.ridge(lay.w, 31, lay.road, 6, 110)[0]]
+
+
+def _near(sheet, c, lay, m, tint, light):
+    """The sand at the feet of the digits, and the pool."""
+    if m.state == "done":
+        return
+    lit, shade = c.dune[1]
+    w, h, k = sheet.w, sheet.h, lay.k
+    cover = (k - digits.lane_width(k)) // 2             # sand may lie on so many rows
+    land.dunes(sheet, 23, lay.bottom + 5, 7, 64, lit, shade, rim=c.rim, highest=lay.bottom - cover)
+    keep = blank(h)
+    for ch, x in digits.spots(m.time, lay.x, k):
+        keep = join(keep, box(h, x, 0, digits.width(ch, k), lay.bottom - cover))
+    land.heaps(sheet, [(lay.x - 3, 13, 8), (lay.x + lay.wide * 0.31, 9, 6),
+                       (lay.x + lay.wide + 3, 12, 7)], lay.bottom + 1, lit, shade, keep)
+    if light > 0.9:
+        keep = join(keep, box(h, lay.x, 0, lay.wide, lay.bottom))
+        land.shine(sheet, w / 2, lay.bottom + 5, w / 2, 13, tint, 0.5, keep)
+    if lay.pool:
+        land.dunes(sheet, 33, lay.bottom + 5, 2, 60, lit, shade, highest=lay.bottom - cover,
+                   rim=mix(TEAL, c.rim, 0.4) if m.state == "break" else c.rim)
+        land.pool(sheet, c, *lay.water)
+
+
+def _mirror(sheet, c, lay, time, tint):
+    land.mirror(sheet, c, digits.shapes(sheet.h, time, lay.x, lay.top, lay.k), *lay.water, tint)
+
+
+def _road(sheet, c, lay, place):
+    """The place where the caravan goes, the road, and the dune in front of all."""
+    if lay.pool:
+        figures.palm(sheet, c, 12, lay.road - 8, 28)
+        figures.palm(sheet, c, 27, lay.road - 5, 19)
+    if lay.landmark:
+        x = sheet.w - WIDE - 3
+        PLACES.draw(sheet, c, place, x, min(_road_line(lay)[x:x + WIDE]) + 1)
+    land.dunes(sheet, 31, lay.road, 6, 110, *c.dune[2], rim=c.rim)
+    sheet.cells([(x - 12, y, n, 1) for x, y, n in
+                 land.ripples(lay.road + 12, min(sheet.h, lay.road + 34), sheet.w + 16)],
+                c.dune[1][0], 0.35)
+    foot = sheet.h - lay.road
+    if foot >= 16:
+        land.dunes(sheet, 47, lay.road + foot * 0.62, min(8, foot * 0.15), 120, *c.dune[3])
+
+
+def _marks(sheet, c, lay, ground, steps):
+    """A few lines in the sand at their feet, which move back while the caravan walks."""
+    wide, y = sheet.w + 16, max(ground) + 3
+    sheet.cells([((i * 23 - steps) % wide - 12, y + i % 3 * 2, 4 + i % 4, 1)
+                 for i in range(wide // 23)], c.dune[1][0], 0.6)
+
+
+def _walk(sheet, c, ground, lay, pose):
+    x, y = figures.lamp(ground, lay.leader)
+    land.lantern(sheet, x, y)
+    figures.caravan(sheet, c, lay.leader, ground, lay.walkers, pose)
+
+
+def _camp(sheet, c, ground, flicker):
+    """A camel, two travellers, a tent and a fire."""
+    w = sheet.w
+    x = round(w * 0.64) if w >= 150 else max(16, min(w // 2, w - 40))
+    at = ground[min(w - 1, x + 2)]
+    land.lantern(sheet, x + 2, at - 4, 38, (0.95, 0.88, 0.92)[flicker])
+    look = figures.palette(c)
+    look.update(c=mix(c.robe, rgb("C07A5E"), 0.55), b=mix(c.hide, rgb("9A6A5A"), 0.45),
+                n=mix(c.hide, rgb("9A6A5A"), 0.45))
+
+    def foot(col):
+        return ground[max(0, min(w - 1, col))]
+
+    def stand(lines, x0, a, flip=False):
+        y = foot(x0 + len(lines[0]) // 2) - len(lines) + 2
+        figures.sprite(sheet, lines, x0, y, look, flip)
+        if a:
+            figures.rim(sheet, lines, x0, y, a, flip)
+
+    if w >= 100:
+        stand(figures.rows(figures.TENT), x + 28, 0)
+        stand(figures.camel(), x - 58, 0.5)
+    stand(figures.rows(figures.SITTER), x - 17, 0.8)
+    stand(figures.rows(figures.SITTER), x + 12, 0, flip=True)
+    figures.fire(sheet, x, at, flicker)
+
+
+def _fly(sheet, c, lay, t):
+    """The Rukh, from right to left; half way it is in front of the moon."""
+    x, y, r = moon_place(c, lay)
+    big = min(1.0, max(0.35, r / 12))
+    way = sheet.w + 80 * big
+    if lay.name:                            # its head stays under the name
+        y = max(y, lay.name_y + lay.name_h + round(18 * big))
+    figures.rukh(sheet, round(x + (0.5 - t) * way * 1.15), round(y + math.sin(t * 9) * 2),
+                 round(math.sin(t * 2 * math.pi * 5), 1), big)
+
+
+def _town(sheet, c, lay):
+    """The town of the goal, on its hill."""
+    line = land.dunes(sheet, 26, lay.horizon + 10, 9, 70, *c.dune[1], rim=mix(c.rim, c.wall, 0.4))
+    x0 = sheet.w // 2 - 90
+    for x, w, tall in ((66, 10, 26), (78, 14, 44), (94, 11, 32), (108, 9, 22), (54, 9, 18)):
+        x += x0
+        if 0 <= x < sheet.w:
+            land.tower(sheet, c, x, line[x] + 3, w, min(tall, max(6, lay.horizon - 24)))
+
+
+def _flames(sheet, spots, a=1.0):
+    m = blank(sheet.h)
+    for x, y in spots:
+        if 0 <= y < sheet.h:
+            m[y] |= 1 << x
+    sheet.light(halo(m, sheet.w, lambda d: 0.6 * 0.78 ** d, 9, 5), GLOW, 0.55 * a)
+    sheet.cells([(x, y - 2, 1, 3) for x, y in spots], GLOW, a)
+    sheet.cells([(x, y - 1, 1, 2) for x, y in spots], mix(FIRE, (1, 1, 1), 0.4), a)
+
+
+def _fires(sheet, lay, share):
+    """Fires all over the hill; share: how many of them burn already."""
+    line, _peaks = land.ridge(sheet.w, 26, lay.horizon + 10, 9, 70)
+    r = random.Random(7)
+    spots = []
+    for _ in range(max(4, sheet.w * 46 // 180)):
+        x = r.randrange(min(4, sheet.w - 1), max(5, sheet.w - 4))
+        spots.append((min(x, sheet.w - 1), round(line[min(x, sheet.w - 1)]) + r.randrange(1, 13)))
+    _flames(sheet, spots[:round(len(spots) * min(1.0, share))])
+
+
+def _come_to_meet(sheet, c, lay, t):
+    """While the time runs: people with fires come over the sand, from the right, and go."""
+    r = random.Random(9)
+    room = max(1, min(12, lay.road - lay.bottom - 14))
+    spots = sorted((min(sheet.w - 1, i * 9 + r.randrange(7)), lay.bottom + 9 + r.randrange(room))
+                   for i in range(max(3, (sheet.w - lay.landmark * (WIDE + 10)) // 9)))[::-1]
+    spots = spots[:math.ceil(len(spots) * min(1.0, t * 2))]
+    a = min(1.0, (1 - t) * 5)
+    sheet.cells([(x + 2, y - 2, 2, 4) for x, y in spots[::2]], c.robe, a)
+    sheet.cells([(x + 2, y - 4, 2, 2) for x, y in spots[::2]], c.turban, a)
+    _flames(sheet, spots, a)
+    sheet.cells([(x - 1, y - 1, 3, 2) for x, y in spots], GLOW, a)
+    sheet.cells([(x, y - 1, 1, 2) for x, y in spots], FIRE, a)
+
+
+# ───────────────────────── the mini mode ─────────────────────────
+
+class MiniJourney(MiniStage, JourneyScene):
+    """The low window: who walks, the name, the time and a button."""
+
+    def _view(self, c, w, h, panel):
+        m = self.moment
+        ground = [round(y) for y in land.ridge(w, 12, h - 5, 3, 60)[0]]
+        n = 2 if panel >= 50 else 1
+        x = 34 + round(max(0, panel - 50) * m.progress) if n == 2 else \
+            round(max(0, panel - 16) * m.progress)
+
+        def back(sheet):
+            land.sky(sheet, c, h - 4)
+            land.stars(sheet, c, max(1, h - 8), seed=3)
+            land.dunes(sheet, 12, h - 5, 3, 60, *c.dune[1], rim=c.rim)
+        out = [self._keep("sky", step_of(c.hour), back)]
+        beat = self._frame()[1]
+
+        def people(sheet, pose):
+            if m.state in ("break", "rest"):
+                land.lantern(sheet, x + 10, ground[max(0, min(w - 1, x + 10))] - 3)
+                figures.sprite(sheet, figures.rows(figures.SITTER), x - 8,
+                               ground[max(0, min(w - 1, x))] - 9, figures.palette(c))
+                figures.fire(sheet, x + 8, ground[max(0, min(w - 1, x + 10))], pose)
+            else:
+                land.lantern(sheet, *figures.lamp(ground, x))
+                figures.caravan(sheet, c, x, ground, n, pose)
+        if panel >= 15:
+            pose = 0 if beat is None else beat % 3 if m.state != "running" else beat % 4 + 1
+            out.append(self._keep(("walk", pose), (step_of(c.hour), x, n,
+                                                   m.state in ("break", "rest")),
+                                  lambda sheet: people(sheet, pose)))
+        return out
+
+    def _behind_words(self, sheet, c, panel):
+        land.dunes(sheet, 14, sheet.h + 1, 2, 50, *c.dune[3])
+        super()._behind_words(sheet, c, panel)

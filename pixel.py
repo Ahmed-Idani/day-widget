@@ -55,21 +55,95 @@ Z ##### ....# ...#. ..#.. .#... #.... #####
 < ...#. ..#.. .#... #.... .#... ..#.. ...#.
 > .#... ..#.. ...#. ....# ...#. ..#.. .#...
 + ..... ..#.. ..#.. ##### ..#.. ..#.. .....
+' ..#.. ..#.. .#... ..... ..... ..... .....
+" .#.#. .#.#. ..... ..... ..... ..... .....
+, ..... ..... ..... ..... ..... ..#.. .#...
+; ..... ..#.. ..... ..... ..... ..#.. .#...
+( ...#. ..#.. .#... .#... .#... ..#.. ...#.
+) .#... ..#.. ...#. ...#. ...#. ..#.. .#...
+[ .###. .#... .#... .#... .#... .#... .###.
+] .###. ...#. ...#. ...#. ...#. ...#. .###.
+% ##..# ##..# ...#. ..#.. .#... #..## #..##
+& .##.. #..#. #.#.. .#... #.#.# #..#. .##.#
+= ..... ..... ##### ..... ##### ..... .....
+_ ..... ..... ..... ..... ..... ..... #####
+* ..... #.#.# .###. ##### .###. #.#.# .....
+# .#.#. .#.#. ##### .#.#. ##### .#.#. .#.#.
+@ .###. #...# #.### #.#.# #.### #.... .###.
+¿ ..#.. ..... ..#.. .#... #.... #...# .###.
+¡ ..#.. ..... ..#.. ..#.. ..#.. ..#.. ..#..
+€ ..### .#... ####. .#... ####. .#... ..###
+Ł .#... .#... .#.#. .##.. ##... .#... .####
+ẞ .###. #...# #..#. #.##. #...# #...# #.##.
+Œ .#### #.#.. #.#.. #.##. #.#.. #.#.. .####
+Æ .#### #.#.. #.#.. ####. #.#.. #.#.. #.###
 """
+
+# Letters that carry a mark are five rows high, so letter and mark fit into 5×7.
+_LOW = """
+A .###. #...# ##### #...# #...#
+C .#### #.... #.... #.... .####
+E ##### #.... ####. #.... #####
+G .#### #.... #..## #...# .####
+I .###. ..#.. ..#.. ..#.. .###.
+N #...# ##..# #.#.# #..## #...#
+O .###. #...# #...# #...# .###.
+S .#### #.... .###. ....# ####.
+U #...# #...# #...# #...# .###.
+Y #...# .#.#. ..#.. ..#.. ..#..
+Z ##### ...#. ..#.. .#... #####
+"""
+# (rows above the letter, rows below it, the letters)
+_MARKS = (
+    ("...#. ..#..", "", "A Á C Ć E É I Í N Ń O Ó S Ś U Ú Y Ý Z Ź"),
+    (".#... ..#..", "", "A À E È I Ì O Ò U Ù"),
+    ("..#.. .#.#.", "", "A Â E Ê I Î O Ô U Û"),
+    (".#.#. .....", "", "A Ä E Ë I Ï O Ö U Ü Y Ÿ"),
+    (".##.# #.##.", "", "A Ã N Ñ O Õ"),
+    ("..#.. .....", "", "I İ Z Ż"),
+    (".#.#. ..#..", "", "G Ğ"),
+    ("", "..#.. .##..", "C Ç S Ş"),
+    ("", "...#. ...##", "A Ą E Ę"),
+)
 
 FONT = {" ": ["....."] * 7}
 for _line in _GLYPHS.strip().splitlines():
     _ch, *_rows = _line.split()
     FONT[_ch] = _rows
+_low = {line.split()[0]: line.split()[1:] for line in _LOW.strip().splitlines()}
+for _above, _under, _pairs in _MARKS:
+    _pairs = _pairs.split()
+    for _base, _ch in zip(_pairs[::2], _pairs[1::2]):
+        FONT[_ch] = _above.split() + _low[_base] + _under.split()
+
+UNKNOWN = "\N{REPLACEMENT CHARACTER}"     # a letter the font does not have: an empty box
+FONT[UNKNOWN] = ["#####"] + ["#...#"] * 5 + ["#####"]
 
 GLYPH_W, GLYPH_H, ADVANCE = 5, 7, 6
 
+# Signs that phones and word processors put in, drawn as their plain cousins. ß would
+# become SS in capitals.
+_PLAIN = str.maketrans({"ß": "ẞ", "’": "'", "‘": "'", "“": '"', "”": '"', "„": '"', "«": '"',
+                        "»": '"', "–": "-", "—": "-", "−": "-", "·": "."})
+
 
 def normalize(text):
-    """Upper-case and strip accents so any locale's day names can be drawn."""
-    text = unicodedata.normalize("NFKD", text or "")
-    text = "".join(c for c in text if not unicodedata.combining(c)).upper()
-    return "".join(c if c in FONT else "?" for c in text)
+    """The text in the letters of the font: capitals, with the accents of French, Spanish,
+    German, Portuguese, Turkish and Polish. An accent the font lacks is left out (Č is C);
+    a letter it lacks (日, Arabic, an emoji) becomes UNKNOWN."""
+    out = []
+    text = "" if text is None else str(text)
+    for ch in unicodedata.normalize("NFC", text).translate(_PLAIN).upper():
+        if ch in FONT:
+            out.append(ch)
+        elif unicodedata.category(ch) in ("Mn", "Me", "Cf"):    # marks and joiners alone
+            continue
+        elif ch.isspace():
+            out.append(" ")
+        else:
+            plain = [c for c in unicodedata.normalize("NFKD", ch).upper() if c in FONT]
+            out += plain or [UNKNOWN]
+    return "".join(out)
 
 
 def text_size(text, s):
