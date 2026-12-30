@@ -145,6 +145,7 @@ summary:hover { text-decoration: underline; text-decoration-color: var(--amber);
 .way a { padding: 8px 0; color: var(--text); text-decoration: none; }
 .way a:hover, .way [aria-current] { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; text-decoration-color: var(--amber); }
 .page { max-width: calc(var(--wide) + 32px); margin: 0 auto; padding: 28px 16px 72px; }
+@media (max-width: 350px) { .way { gap: 0 14px; font-size: 15px; } .bar { gap: 8px; } }
 .foot { width: min(1240px, 100% - 32px); margin: 0 auto; padding: 24px 0 40px; color: var(--soft); font-size: 15px; }
 .foot a { color: inherit; }
 .foot a:hover { color: var(--text); }
