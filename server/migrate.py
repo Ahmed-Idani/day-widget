@@ -64,6 +64,17 @@ def migrate(con, folder=FOLDER):
         con.execute("SELECT pg_advisory_unlock(%s)", (LOCK,))
 
 
+def panel(con):
+    """What the login of the control panel may see. False: this database has no panel."""
+    if con.execute("SELECT 1 FROM pg_roles WHERE rolname = 'day_panel'").fetchone() is None:
+        return False
+    with con.transaction():
+        con.execute("SELECT pg_advisory_xact_lock(%s)", (LOCK,))
+        con.execute((FOLDER.parent / "panel" / "access.sql").read_text(encoding="utf-8"))
+    return True
+
+
 if __name__ == "__main__":
     with db.connect(os.environ["DAY_DB"]) as connection:
         print("ran:", ", ".join(migrate(connection)) or "nothing, all is up to date")
+        print("panel:", "may look" if panel(connection) else "none")

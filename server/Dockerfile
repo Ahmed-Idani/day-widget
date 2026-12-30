@@ -8,6 +8,7 @@ RUN pip install --no-cache-dir --require-hashes --only-binary :all: -r /tmp/requ
 COPY server/__init__.py server/app.py server/db.py server/google.py server/pages.py server/metrics.py \
      server/migrate.py server/from_sqlite.py /srv/server/
 COPY server/migrations /srv/server/migrations
+COPY server/panel /srv/server/panel
 WORKDIR /srv
 USER 10001
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DAY_METRICS_PORT=9000

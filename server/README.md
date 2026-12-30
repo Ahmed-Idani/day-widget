@@ -37,6 +37,16 @@ cosign verify ghcr.io/ahmed-idani/day-server:COMMIT \
   --certificate-identity https://github.com/Ahmed-Idani/day-widget/.github/workflows/image.yml@refs/heads/main
 ```
 
+## The control panel
+
+`server/panel/` is a small site for the person who runs the server: is all well, and who uses it. It only shows things. It ships in the same image (`uvicorn --factory server.panel.app:create_app`).
+
+- **Who gets in:** one address (`PANEL_EMAIL`). It checks Google's signature on the login itself, on every request, also behind a gate that did so already.
+- **Its own database login,** `day_panel`. `server/panel/access.sql` says what it may see, and `server.migrate` runs that after the migrations. Not the Google hashes, session tokens, sign-in codes or invite codes: Postgres refuses, and `server/tests/test_panel.py` checks.
+- **Synced tasks** only come out through the function `panel.show`, which first writes down who asks and whose they are (`panel.looked`).
+- **"Online"** means seen in the last 12 minutes. For that the server notes when a computer last asked for something, at most once a minute.
+- Try it with made-up people only. Never put a real nickname or task in a screenshot, a log or an issue.
+
 ## Running it
 
 **Moving.** What follows is how the SQLite versions run. `./day build` refuses newer ones: they run on the cluster, and the old containers stay as they are until everybody has moved.
