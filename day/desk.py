@@ -21,7 +21,9 @@ from dataclasses import dataclass
 from day import NAME
 from day.focus import AWAY, BREAK, NO_DISK, NO_NAME, PAUSE, READY, RUN, Focus, digits
 from day.progress import progress, short, story
+from day.scenes import theme_of
 from day.scenes.stage import Moment
+from day.stories import DESERT
 from day_core import MAX_MINUTES
 
 LENGTHS = (25, 50, 90, 0)           # 0 counts up
@@ -84,7 +86,9 @@ class Desk:
 
     def count(self):
         """Read every entry again: after a change, and once a minute while something runs."""
-        self.sums, self.story = progress(self.store, self.log), story(self.store, self.log)
+        self.places = theme_of(self.store.settings["theme"]).places
+        self.sums = progress(self.store, self.log)
+        self.story = story(self.store, self.log, self.places or DESERT)
         self._counted = self._when()
         today = self.store.key
         if self.sums.reached and self.store.seen("goal") != today:
@@ -209,7 +213,7 @@ class Desk:
         return self.party_day == self.store.key and state in (READY, BREAK)
 
     def _new_place(self):
-        return self.story.hours > 0 and self.story.place > (self.store.seen("place") or 0)
+        return bool(self.places) and self.story.hours > 0 and self.story.place > (self.store.seen("place") or 0)
 
     def hour(self):
         """The time of the day, 18.5 is half past six in the evening."""

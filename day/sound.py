@@ -8,7 +8,9 @@ import shutil
 import subprocess
 import sys
 
-FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "sounds")
+from day.assets import asset
+
+FOLDER = asset("sounds")
 PLAYERS = {"linux": (("pw-play",), ("paplay",), ("aplay", "-q")), "darwin": (("afplay",),)}
 NAMES = ("done", "rested", "goal")
 

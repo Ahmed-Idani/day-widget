@@ -63,7 +63,7 @@ from day import timelog, tracking
 from day.account import AccountError
 from day_core import MAX_TITLE, PRIORITIES, TASK_FIELDS, new_id, unknown
 
-ASK = ("Sync sends your tasks and your tracked time, with their names, to Day's server, "
+ASK = ("Sync sends your tasks and your tracked time, with their names, to our server, "
        "where whoever runs it can read them.")
 FULL = "Your sync space is full. Nothing is lost, but the newest changes stay on this computer."
 CLOCK = "The clock of this computer is wrong by more than a day. Set it right to sync."

@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass
 
 from day import analytics as an
+from day.progress import short
 from day.timelog import duration
 from day.tracking import tz_of
 
@@ -102,6 +103,7 @@ class Group:
     info: str                      # "4 people · 21h this week"
     members: tuple                 # Member, most time first; nobody while the user is alone
     owner: bool                    # may change the goal
+    minutes: int = 0               # of all together this week
 
 
 @dataclass(frozen=True)
@@ -137,4 +139,9 @@ def _group(board):
         members=() if alone else tuple(
             Member("You" if p["you"] else p["nickname"], _long(p["minutes"] * 60),
                    p["minutes"] / top if top else 0.0, p["you"]) for p in people),
-        owner=board["owner"])
+        owner=board["owner"], minutes=total)
+
+
+def hours(group):
+    """The big letters of a group: '38H'."""
+    return short(group.minutes * 60) if group.minutes < 600 else f"{group.minutes // 60}H"

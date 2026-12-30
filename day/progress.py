@@ -98,6 +98,12 @@ def progress(store, log):
                     tuple(Share(name, int(secs), secs / whole) for name, secs in an.per_name(parts)))
 
 
+def names_of(store, log, day):
+    """[(name, seconds)] of one day, the longest first."""
+    parts = an.between(an.pieces(once(log.everything()), tz_of(store)), day, day)
+    return [(name, int(secs)) for name, secs in an.per_name(parts)]
+
+
 def covered(spans):
     """Seconds in these (start, end), each moment once."""
     secs, last = 0.0, None

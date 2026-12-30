@@ -7,6 +7,7 @@ import os
 from dataclasses import dataclass
 
 from day import NAME, focus
+from day.assets import asset
 from day.timelog import duration
 
 IDLE, RUNNING, PAUSED, BREAK = "idle", "running", "paused", "break"     # also in the file names
@@ -15,7 +16,7 @@ LONGEST = 40                        # letters of a name in the menu
 FRONT_FOR = 1.0                     # a click on the bar has already taken the focus from Day
 GONE_AFTER = 5                      # seconds without a bar before Day comes back: panels restart
 LOCKED_AGAIN = 60                   # seconds until the next look while the screen is locked
-ICONS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "logo")
+ICONS = asset("logo")
 SIZES = (16, 20, 22, 24, 28, 32, 40, 44, 48)    # 16, 22 and 24 px bars at 100 to 200 %
 
 

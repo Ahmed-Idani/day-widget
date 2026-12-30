@@ -5,8 +5,8 @@ A click takes the next value and shows it at once, so nothing has to be opened o
 import sys
 from dataclasses import dataclass
 
-from day.scenes import THEMES
 from day.progress import short
+from day.scenes import THEMES
 
 GOALS = (30, 60, 90, 120, 180, 240, 300, 360, 480)         # minutes a day
 SIZES = ("s", "m", "l")
@@ -32,8 +32,9 @@ def after(values, now, back=False):
     return values[0]
 
 
-def choices(store, login, signed_in, system=None):
-    """The lines, top to bottom. login: whether it starts at login, None if that can't be set."""
+def choices(store, login, signed_in, tasks=False, system=None):
+    """The lines, top to bottom. login: whether it starts at login, None if that can't be set.
+    tasks: whether there are tasks of an older version."""
     system = sys.platform if system is None else system
     now = store.settings
     theme = THEMES.get(now["theme"], THEMES["desert"])
@@ -49,9 +50,12 @@ def choices(store, login, signed_in, system=None):
            switch("tray", "Icon in taskbar" if system == "win32" else "Icon in the bar")]
     if login is not None:
         out.append(Choice("login", "Start at login", "", login))
-    return tuple(out + [switch("updates", "Updates"),
-                        Choice("account", "Account", "" if signed_in else "sign in"),
-                        Choice("export", "Export", "CSV")])
+    out += [switch("updates", "Updates"),
+            Choice("account", "Account", "Google" if signed_in else "Sign in"),
+            Choice("export", "Export my time", "CSV")]
+    if tasks:
+        out.append(Choice("tasks", "Export old tasks", "CSV"))
+    return tuple(out)
 
 
 def change(store, key, back=False):

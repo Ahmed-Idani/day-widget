@@ -12,6 +12,7 @@ plates.py (names and buttons) and pages.py (the towers of the week, the road of 
 """
 from typing import NamedTuple
 
+from day.scenes import places, sea_places
 from day.scenes.journey import JourneyScene, MiniJourney
 from day.scenes.sea import MiniSea, SeaScene
 from day.scenes.shift import MiniShift, ShiftScene
@@ -22,12 +23,13 @@ class Theme(NamedTuple):
     name: str
     scene: type                     # a Stage
     mini: type                      # a MiniStage
-    places: tuple = DESERT          # its story: (hours, name, line)
+    places: tuple = ()              # its story: (hours, name, line)
+    sights: object = None           # its landmarks: draw(sheet, c, place, x, ground)
 
 
 THEMES = {
-    "desert": Theme("Desert", JourneyScene, MiniJourney),
-    "sea": Theme("Sea", SeaScene, MiniSea, SEA),
+    "desert": Theme("Desert", JourneyScene, MiniJourney, DESERT, places.PLACES),
+    "sea": Theme("Sea", SeaScene, MiniSea, SEA, sea_places.PLACES),
     "nightshift": Theme("Robot", ShiftScene, MiniShift),
 }
 
