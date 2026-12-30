@@ -20,27 +20,28 @@ from day.scenes.plates import write
 from day.scenes.stage import MiniStage, Stage
 from day.scenes.wonders_places import PLACES
 
-# paper: the page, its old spots, its ink. lapis: the blue of border and panel, lighter, lines.
+# paper: the page, its old spots, its ink, the frame of the picture. lapis: the blue of
+# border and panel, lighter, lines.
 # sky: of the small picture. hill, far: face, scales, rim. sea: the same.
 _HILL, _FAR = "C87A3A DC924A F4C27A", "7AB8A4 8CC8B2 B8E4C4"
 _LOOKS = table({
     "night": dict(
-        paper="0C1438 080E28 FFE9B8", lapis="0C1C50 122A68 3C6CB0", sky="0C1C50 0E2A64 14407A",
+        paper="0C1438 080E28 FFE9B8 E8B84A", lapis="0C1C50 122A68 3C6CB0", sky="0C1C50 0E2A64 14407A",
         hill="6E4A3C 825A48 C89870", far="1C4A5E 24586C 4C8C98", sea="0E3A64 1C6A8C 6CD8D0",
         ink="FFF0C4 080E28", cloth="C8502C 7A2A24 F4ECD8 8A5226 6A3E2A",
         moon="FFE9A8 E8B84A", air="A8B0D4", stars=1.0),
     "dawn": dict(
-        paper="F0D8BC DEBC9C 5A3424", lapis="1A2C74 34387C A8A0E0", sky="FAE4BC FADCB0 F8C8A0",
+        paper="F0D8BC DEBC9C 5A3424 8A5A2C", lapis="1A2C74 34387C A8A0E0", sky="FAE4BC FADCB0 F8C8A0",
         hill="C87A5A DC926A F4C28A", far="A8B0A0 B8C0AC E0DCC0", sea="5C8CA8 7CACC0 FFF0D8",
         ink="FFF0C4 2A0C10", cloth="1E3A8A 12205A FFE3C0 8A5226 6A3E2A",
         moon="FFE9A8 E8B84A", air="FFECDC", stars=0.2),
     "day": dict(
-        paper="F2E4C0 E2CCA0 5A3424", lapis="1C3C8C 2A54A8 6E94E0", sky="FAECC0 FCE4A8 F8D090",
+        paper="F2E4C0 E2CCA0 5A3424 8A5A2C", lapis="1C3C8C 2A54A8 6E94E0", sky="FAECC0 FCE4A8 F8D090",
         hill=_HILL, far=_FAR, sea="2E8CA0 4CA8B4 E8FFF0",
         ink="FFF0C4 2A0C10", cloth="1E3A8A 12205A FFF6E0 8A5226 7A4A30",
         moon="FFE9A8 E8B84A", air="FFFFFF", stars=0.0),
     "dusk": dict(
-        paper="141C50 0E143C FFE9B8", lapis="16246C 20368C 5C7CD8", sky="1A2C78 24409A 2E4CA0",
+        paper="141C50 0E143C FFE9B8 E8B84A", lapis="16246C 20368C 5C7CD8", sky="1A2C78 24409A 2E4CA0",
         hill=_HILL, far="2A6A78 347A84 6CB0A8", sea="12406C 2070A0 8CE0E0",
         ink="FFF0C4 0A1030", cloth="C8502C 7A2A24 FFF0D8 8A5226 6A3E2A",
         moon="FFE9A8 E8B84A", air="F0DCD0", stars=0.7),
@@ -53,12 +54,11 @@ TRAVELLERS = (("leader", 0, 0.35), ("camel", 30, 0.25), ("salt", 59, 0.2))
 def colours(step):
     """Everything in the book that has a colour in this step of the day."""
     c = mixed(_LOOKS, step)
-    c.paper, c.old, c.brown = c.look["paper"]
+    c.paper, c.old, c.brown, c.line = c.look["paper"]
     c.blue = c.look["lapis"][0]
     c.hill, c.far, c.sea, c.ground = c.look["hill"], c.look["far"], c.look["sea"], c.old
     # gold on this paper is hard to see: the time needs a blue field behind it
     c.light = contrast(GOLD[1], c.paper) < 5.5
-    c.line = rgb("8A5A2C") if c.light else LEAF_GOLD
     return c
 
 
@@ -67,6 +67,7 @@ class Layout(stage.Layout):
 
     name_room = 48
     under_name = 33
+    least = 0.9
 
     @property
     def edge(self):
@@ -110,6 +111,17 @@ class Layout(stage.Layout):
         first = x0 + figures.LENGTH[self.walkers - 1] - 15
         self.leader = first + round(max(0, x1 - 15 - first) * m.progress)
 
+    def in_the_sky(self, at, long=None):
+        """In the picture, from left to right, lower at both ends."""
+        x0, top, wide, high = self.frame
+        r = max(3, min(11, round(high * 0.13)))
+        x, y = wide * at, top + r + 5
+        if self.asleep:                                 # never behind those who drink tea
+            x = wide * (0.22 * at if at < 0.5 else 0.72 + 0.28 * at)
+        else:
+            y += round((high * 0.3) * abs(2 * at - 1) ** 3)
+        return round(x0 + min(wide - r - 6, max(r + 6, x))), y, r
+
     def key(self):
         return super().key() + (self.edge, self.frame, self.horizon)
 
@@ -119,6 +131,7 @@ class WondersScene(Stage):
 
     colours = staticmethod(colours)
     place_number = staticmethod(PLACES.number)
+    whole = True
     done_at = step_of(18.75)            # the page is blue then, and the hill golden
 
     def _sheets(self, w, h, s):
@@ -286,20 +299,16 @@ def _picture(sheet, c, lay, m):
     x1, foot = x0 + wide, top + high
     _sky(sheet, c, top, foot)
     tall = high >= 76
-    r = max(3, min(11, round(high * 0.13)))
     for at, draw in ((c.sun_at, painting.sun), (c.moon_at if c.stars > 0.5 else None,
                                                 painting.crescent)):
-        if at is not None:                              # from left to right, lower at both ends
-            x, y = wide * at, top + r + 5
-            if lay.asleep:                              # never behind those who drink tea
-                x = wide * (0.22 * at if at < 0.5 else 0.72 + 0.28 * at)
-            else:
-                y += round((high * 0.3) * abs(2 * at - 1) ** 3)
-            draw(sheet, round(x0 + min(wide - r - 6, max(r + 6, x))), y, r)
+        if at is not None:
+            draw(sheet, *lay.in_the_sky(at))
     if lay.asleep:
         s = min(1.0, wide / 150, high / 56)
         sea = foot - round(19 * s)
         painting.waves(sheet, sea, foot, c.sea, x0, x1)
+        if s < 0.3:
+            return
         painting.turtle(sheet, x0 + round(wide * 0.45), sea + 3, round(46 * s), round(20 * s),
                         box(sheet.h, *lay.frame))
         return

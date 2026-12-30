@@ -134,7 +134,7 @@ def plate(sheet, x, y, w, h, label, colour=LEAF_GOLD, on=True, k=2, light=False)
         sheet.mask(m, colour)
         sheet.mask(edge(m), mix(colour, (1, 1, 1), 0.65))
         warm = colour[0] > colour[2]
-        if w > 14 and h > 12:
+        if h >= 20:                                     # else it would touch the icon
             frame(sheet, x + 4, y + 3, w - 8, h - 6, mix(RED if warm else rgb("0A4A44"), colour, 0.1))
         ink = rgb("3A1410") if warm else rgb("06302C")
     else:

@@ -21,7 +21,7 @@ from dataclasses import dataclass, replace
 from itertools import starmap
 
 import pixel
-from day.scenes import digits
+from day.scenes import digits, land
 from day.scenes.cells import Sheet
 from day.scenes.hours import AMBER, TEAL, mix, rgb, step_of
 from day.scenes.plates import fit_text, plate, write
@@ -75,6 +75,7 @@ class Layout:
     first = 6                           # the highest row for the name
     head = 0                            # what stands above the digits: masts, tree tops
     side, name_room = 10, 16            # cells that the time and the name leave free
+    least = 0.75                        # how much smaller the time may get for the people's sake
     under_name = 69                     # from the top of the name to the digits, if there is room
 
     def __init__(self, w, h, s, m):
@@ -91,7 +92,7 @@ class Layout:
                 want = digits.fit(time, w - self.side, h)
             above = top if named else 1 + 3 * (self.room > 0)
             k = min(want, (self.road - self.room - above) // 5)
-            if k >= want * 0.75:
+            if k >= want * self.least:
                 break
         if not named:
             self.name = ""
@@ -112,6 +113,10 @@ class Layout:
 
     def more(self, m):
         """Whatever else this theme has to place."""
+
+    def in_the_sky(self, at, long):
+        """(x, y, radius) of the sun or the moon, at: its way over the sky, 0 to 1."""
+        return land.in_the_sky(at, self, long)
 
     def with_landmark(self, m):
         return self.people and m.place is not None and m.state != "done" and self.w >= 90
@@ -153,6 +158,7 @@ class Stage:
     done_at = NIGHT                     # the goal is a picture of the night
     solid = False                       # True: by day the line in the digits is not lit until
     #                                     the time runs, if c.dark does not say otherwise
+    whole = False                       # True: the whole digits shine, not only the line in them
     tint = AMBER                        # the light in the digits
     keep = 48                           # parts of the picture that are kept, all ten last digits too
 
