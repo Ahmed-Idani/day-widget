@@ -1,14 +1,14 @@
 name: Server image
 
-# The image of server/. A pull request builds and scans it. A merge to main also puts it on
+# The image of server/, with the install page in it. A pull request builds and scans it. A merge to main also puts it on
 # GHCR, named after its commit, and signs it. The cluster only runs what this workflow signed
 # on main, so an image pushed from anywhere else, by anybody, never starts.
 on:
   push:
     branches: [main]
-    paths: ["server/**", ".github/workflows/image.yml"]
+    paths: ["server/**", "site/**", "docs/**", "assets/**", "pixel.py", ".github/workflows/image.yml"]
   pull_request:
-    paths: ["server/**", ".github/workflows/image.yml"]
+    paths: ["server/**", "site/**", "docs/**", "assets/**", "pixel.py", ".github/workflows/image.yml"]
 
 permissions: {}
 
