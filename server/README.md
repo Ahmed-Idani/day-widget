@@ -65,7 +65,9 @@ cosign verify ghcr.io/ahmed-idani/day-server:COMMIT \
 
 ## Running it
 
-**Moving.** What follows is how the SQLite versions run. `./day build` refuses newer ones: they run on the cluster, and the old containers stay as they are until everybody has moved.
+This version needs Postgres and runs from the image that `Dockerfile` builds, for Parasang itself on a small Kubernetes cluster. The image has the website in it too (`server.site`).
+
+**The old way.** What follows only runs the SQLite versions, up to 0.4.1. `./day build` refuses newer ones.
 
 Three environments on one machine, each with its own database, secret and network. The image that passed on testing is the one that goes to staging, then to production; nothing is built twice.
 
