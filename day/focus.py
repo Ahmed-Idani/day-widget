@@ -212,6 +212,8 @@ class Focus:
                     e = log.add(s.title, a.missing, round((a.end - a.missing).total_seconds()))
                     if e:
                         s.ids.insert(0, e.id)
+            if log.running:
+                s.since = log.running["start"]      # cut() may have moved it
             if s.state == AWAY:
                 if s.target and self._worked() >= s.target:
                     self._done(asked[-1].end)

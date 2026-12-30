@@ -329,6 +329,20 @@ def test_a_countdown_goes_on_after_the_time_away_is_removed(pc):
     assert sum(e.secs for e in pc.log.entries) == 90 * 60
 
 
+def test_removed_time_does_not_come_back_with_the_next_question(pc):
+    """Found by the storm, seed 735: asleep seconds after the answer, the gap began too early."""
+    pc.focus.start("read", None)
+    pc.pass_(10 * MIN, step=1)
+    pc.pass_(20 * MIN, away=True)
+    pc.focus.remove_away()
+    pc.sleep(40 * MIN)
+    pc.focus.tick()
+    assert pc.view.away == "You were away 40m. Keep it or remove it?"
+    pc.focus.keep_away()
+    pc.focus.stop()
+    assert pc.times() == [("read", 0, 10), ("read", 30, 40)]
+
+
 def test_a_short_break_from_the_keyboard_asks_nothing(pc):
     pc.focus.start("read", None)
     pc.pass_(AWAY_AFTER - 20, away=True)
