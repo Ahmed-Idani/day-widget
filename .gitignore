@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 .venv/
+.dev/
 .pytest_cache/
 *.tmp
 .secrets/
