@@ -280,7 +280,7 @@ def create_app(env=None, clock=time.time, exchange=google.exchange):
             limiter.check(f"bad {ip(request)}", 30)
             raise HTTPException(401, "Sign in again.")
         limiter.check(f"user {row['id']}", 120)
-        if row["used"] < now() - 3600:
+        if row["used"] < now() - 60:                    # at most one write a minute per computer
             c.execute("UPDATE sessions SET used = %s WHERE token = %s", (now(), row["token"]))
         return row
 

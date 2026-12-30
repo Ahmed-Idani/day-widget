@@ -1,0 +1,188 @@
+"""The control panel: who gets in, what its database login can't do, and what it shows."""
+import json
+import time
+
+import pytest
+
+pytest.importorskip("fastapi")
+jwt = pytest.importorskip("jwt")
+import psycopg  # noqa: E402
+from cryptography.hazmat.primitives.asymmetric import rsa  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from server import db, migrate  # noqa: E402
+from server.panel import numbers  # noqa: E402
+from server.panel.app import create_app, read_links  # noqa: E402
+from server.tests import pg  # noqa: E402
+
+ME, CLIENT, NOW = "maker@example.com", "client-1", int(time.time())
+KEY, OTHER_KEY = (rsa.generate_private_key(public_exponent=65537, key_size=2048) for _ in range(2))
+TASK = json.dumps({"v": 1, "title": ["water <b>the</b> cactus", 1], "prio": [2, 1], "pos": [1, 1], "end": [None, 1], "days": ["2026-12-30", "1"]})
+ENTRY = json.dumps({"what": [["dig a well", None], 1], "when": [["2026-12-30T09:00:00", 5400], 1]})
+
+
+class Keys:
+    def get_signing_key_from_jwt(self, token):
+        jwt.get_unverified_header(token)
+        return type("Key", (), {"key": KEY.public_key()})
+
+
+class Quiet:
+    """A Prometheus that knows what it is told, and nothing else."""
+
+    def __init__(self, **known):
+        self.known = known
+
+    def everything(self, env, now):
+        return {**dict.fromkeys(numbers.queries(env)), "hours": None, **self.known}
+
+
+FINE = {"up": 2, "wanted": 2, "db": 1, "slow": 0.02, "failed": 0, "cpu": 0.2, "free": 4 * 2 ** 30, "memory": 8 * 2 ** 30,
+        "disk_free": 50 * 2 ** 30, "disk": 70 * 2 ** 30, "backup": NOW - 3600, "since": NOW - 7200}
+
+
+def fine(**other):
+    known = {k: [({}, float(v))] for k, v in FINE.items()}
+    return Quiet(**{**known, "alerts": [], "parts": [({"name": "day", "sync_status": "Synced", "health_status": "Healthy"}, 1.0)],
+                    "image": [({"image": "ghcr.io/x/day-server:abcdef1234@sha256:00"}, 1.0)],
+                    "hours": [(NOW, 12.0)], **other})
+
+
+def token(key=KEY, alg="RS256", **claims):
+    return jwt.encode({"iss": "https://accounts.google.com", "aud": CLIENT, "sub": "1", "email": ME, "email_verified": True,
+                       "iat": NOW - 5, "exp": NOW + 3000, **claims}, key, algorithm=alg)
+
+
+@pytest.fixture
+def where():
+    """A database with three made-up people."""
+    where = pg.fresh()
+    with db.connect(where) as con:
+        try:
+            con.execute("CREATE ROLE day_panel LOGIN")
+        except psycopg.errors.DuplicateObject:
+            pass
+        assert migrate.panel(con) and migrate.panel(con)            # twice: every release runs it again
+        for who, name, used in (("a", "Nomad 1", NOW - 60), ("b", "<script>x</script>", NOW - 9000), ("c", "Nomad 3", None)):
+            con.execute("INSERT INTO users (id, google, nickname, created) VALUES (%s, %s, %s, %s)", (who, "hash-" + who, name, NOW - 90000))
+            if used:
+                con.execute("INSERT INTO sessions (token, user_id, used) VALUES (%s, %s, %s)", ("token-" + who, who, used))
+        con.execute("INSERT INTO teams VALUES ('t', 'Oasis', 'SECRETINVITE', 'a', 0, %s)", (NOW,))
+        con.execute("INSERT INTO members (team, user_id, joined) VALUES ('t', 'a', %s), ('t', 'b', %s)", (NOW, NOW))
+        con.execute("INSERT INTO totals VALUES ('a', to_timestamp(%s)::date, 95, 4)", (NOW,))
+        con.execute("INSERT INTO items VALUES ('a', 'task', '1', 1, %s, %s), ('a', 'entry', '2', 2, %s, %s), ('a', 'task', '3', 3, 5, NULL)",
+                    (NOW * 1000, TASK, NOW * 1000, ENTRY))
+    return where
+
+
+def panel(where, prometheus=None, clock=lambda: NOW):
+    as_panel = where.replace("//postgres@", "//day_panel@")
+    assert as_panel != where
+    app = create_app({"DAY_ENV": "staging", "PANEL_DB": as_panel, "PANEL_EMAIL": ME, "GOOGLE_CLIENT_ID": CLIENT},
+                     clock, Keys(), prometheus or fine())
+    return TestClient(app, headers={"Authorization": f"Bearer {token()}", "Sec-Fetch-Site": "same-origin"})
+
+
+def test_nothing_is_shown_without_the_right_login(where):
+    with panel(where) as c:
+        paths = [r.path.replace("{who}", "a") for r in c.app.routes if r.path not in ("/health", "/static")]
+        assert len(paths) == 5
+        for path in paths + ["/static/panel.css", "/nothing", "/docs", "/openapi.json"]:
+            for method in ("GET", "POST"):
+                for bad in ("", "Bearer", "Basic abc", f"Bearer {token()}x"):
+                    r = c.request(method, path, headers={"Authorization": bad})
+                    assert (r.status_code, r.text) == (401, "Sign in first."), (method, path, bad)
+        assert c.get("/").status_code == c.get("/static/panel.css").status_code == 200
+
+
+@pytest.mark.parametrize("bad", [
+    lambda: token(email="somebody@example.com"), lambda: token(email=f"x{ME}"), lambda: token(email_verified=False),
+    lambda: token(email_verified="true"), lambda: token(aud="another-app"), lambda: token(iss="https://evil.example"),
+    lambda: token(exp=NOW - 60), lambda: token(key=OTHER_KEY), lambda: token(key="k" * 40, alg="HS256"),
+    lambda: jwt.encode({"email": ME, "aud": CLIENT}, None, algorithm="none")])
+def test_tokens_that_open_nothing(where, bad):
+    with panel(where) as c:
+        assert c.get("/people", headers={"Authorization": f"Bearer {bad()}"}).status_code == 401
+        # and a name in a header from outside is no login
+        assert c.get("/people", headers={"Authorization": "", "X-Forwarded-Email": ME, "X-Forwarded-User": ME}).status_code == 401
+
+
+def test_the_database_refuses_what_the_panel_should_not_see(where):
+    with psycopg.connect(where.replace("//postgres@", "//day_panel@"), autocommit=True) as con:
+        for sql in ("SELECT google FROM users", "SELECT * FROM users", "SELECT token FROM sessions", "SELECT * FROM sessions",
+                    "SELECT * FROM logins", "SELECT * FROM codes", "SELECT invite FROM teams", "SELECT * FROM teams",
+                    "SELECT body FROM items", "SELECT count(*) FROM items",
+                    "UPDATE users SET plan = 'plus'", "DELETE FROM users", "INSERT INTO members VALUES ('t', 'c', 1)",
+                    "DELETE FROM panel.looked", "UPDATE panel.looked SET who = 'x'", "INSERT INTO panel.looked (who) VALUES ('x')",
+                    "TRUNCATE totals", "DROP VIEW panel.stored", "CREATE TABLE panel.mine (a INT)", "CREATE TABLE public.mine (a INT)",
+                    "SELECT pg_read_file('/etc/passwd')", "SET ROLE postgres"):
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                con.execute(sql)
+        with pytest.raises(psycopg.errors.RaiseException):
+            con.execute("SELECT * FROM panel.show('', 'a')")
+
+
+def test_opening_tasks_is_written_down_and_only_the_button_does_it(where):
+    with panel(where) as c:
+        assert "cactus" not in c.get("/people/a").text and "Never opened" in c.get("/people/a").text
+        for site in ("cross-site", "none", "same-site", ""):
+            assert c.post("/people/a/tasks", headers={"Sec-Fetch-Site": site}).status_code == 403
+        assert c.get("/people/a/tasks").status_code == 405
+        with db.connect(where) as con:
+            assert con.execute("SELECT count(*) AS n FROM panel.looked").fetchone()["n"] == 0
+            page = c.post("/people/a/tasks").text
+            assert "water &lt;b&gt;the&lt;/b&gt; cactus" in page and "dig a well" in page and "1 h 30" in page
+            assert [(r["who"], r["person"]) for r in con.execute("SELECT * FROM panel.looked")] == [(ME, "a")]
+        assert f"Last opened just now by {ME}" in c.get("/people/a").text
+        assert c.post("/people/nobody/tasks").status_code == 404
+
+
+def test_somebody_who_deletes_the_account_is_gone_at_once(where):
+    with panel(where) as c, db.connect(where) as con:
+        c.post("/people/a/tasks")
+        assert "Nomad 1" in c.get("/people").text and "Nomad 1" in c.get("/live/online").text
+        con.execute("DELETE FROM users WHERE id = 'a'")
+        assert "Nomad 1" not in c.get("/people").text + c.get("/live/online").text + c.get("/").text
+        assert c.get("/people/a").status_code == 404
+        assert "an account that is gone" in c.get("/people").text
+
+
+def test_online_means_the_last_twelve_minutes(where):
+    clock = [NOW]
+    with panel(where, clock=lambda: clock[0]) as c:
+        assert '<p class="number">1</p>' in c.get("/live/online").text
+        clock[0] += 12 * 60
+        assert '<p class="number">0</p>' in c.get("/live/online").text
+
+
+def test_names_stay_text_and_pages_are_not_kept(where):
+    with panel(where) as c:
+        for path in ("/", "/people", "/people/b"):
+            r = c.get(path)
+            assert "<script>x" not in r.text and r.headers["cache-control"] == "no-store"
+            assert "noindex" in r.headers["x-robots-tag"] and "default-src 'none'" in r.headers["content-security-policy"]
+
+
+def test_what_cannot_be_seen_is_never_called_fine(where):
+    with panel(where) as c:
+        page = c.get("/").text
+        assert "All is well" in page and "abcdef1" in page
+    with panel(where, Quiet()) as c:
+        page = c.get("/").text
+        assert "All is well" not in page and "can&#x27;t see" in page and page.count("unknown") >= 8
+    with panel(where, fine(slow=None)) as c:
+        assert "Not everything can be seen" in c.get("/").text
+    with panel(where, fine(alerts=[({"alertname": "Disk almost full"}, 1.0)])) as c:
+        assert "1 thing needs a look" in c.get("/").text
+    assert numbers.one([({}, float("nan"))]) is None
+
+
+def test_links_carry_no_secrets(tmp_path):
+    file = tmp_path / "links.json"
+    for url in ("http://a.example", "https://user:pass@a.example", "https://a.example/?token=1", "javascript:alert(1)", "//a.example"):
+        file.write_text(json.dumps([{"name": "x", "url": url, "group": "g"}]))
+        with pytest.raises(RuntimeError):
+            read_links(file)
+    file.write_text(json.dumps([{"name": "x", "url": "https://a.example/b", "group": "g"}]))
+    assert len(read_links(file)) == 1
+    assert read_links(None) == []
