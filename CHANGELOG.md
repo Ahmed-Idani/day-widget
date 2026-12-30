@@ -10,9 +10,9 @@ All notable changes to Parasang, which was called Day up to 0.4.1. The format fo
 - The tasks are gone from the window. They stay in your file, untouched, and you can export them.
 - Groups show everybody's hours, no longer finished tasks.
 - A pause survives a restart.
-- One app instead of two: the new interface is the app, and **Day (new)** is gone from your menu. The old interface is removed.
+- One app instead of two: Parasang takes the place of Day and of **Day (new)**. Your history is copied to `~/.local/share/parasang`; Day's files stay where they were.
+- The license: [PolyForm Noncommercial](LICENSE) instead of MIT. Free for everybody, also at work, but nobody else may sell it. Versions up to 0.4.1 stay MIT.
 - Updating is safe at every moment. The new version is made ready beside the old one and tried on a copy of your data. Without a connection, with a full disk or if it does not start here, nothing changes. If it does not start later, the old one comes back by itself.
-- Updating no longer switches the start at login on again if you had switched it off or removed it.
 - The installer needs no GTK and no `python3-venv`. It asks for your password only if a system library is missing.
 - `--uninstall` asks whether your history should go too.
 

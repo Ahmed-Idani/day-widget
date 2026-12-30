@@ -39,12 +39,10 @@ It needs no administrator. It gets Python from python.org into a folder of its o
 
 ## If you had Day
 
-Parasang is the next version of Day. Run the install command above once: it finds your Day and updates it.
+Parasang is the next version of Day. Run the install command above once.
 
-- **Your history stays**, with your settings and the place of the window. A copy from before the update is in `~/.local/share/parasang/backup/`.
-- **One app.** **Day (new)** is gone from your menu, and `parasang --new` opens Parasang.
-- **At login** it opens if Day did. If you had switched that off or removed it, it stays so.
-- **If Parasang does not start** on your computer, Day comes back by itself.
+- **Your history comes along**, with your settings and your account. Day's own files stay untouched in `~/.local/share/day-widget`. Delete that folder when you like.
+- **Day itself is removed**, from your apps and from the login.
 - **The old system packages** (GTK for Python) stay, because other programs may use them.
 
 ## Your first session

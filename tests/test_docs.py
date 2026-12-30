@@ -7,6 +7,7 @@ import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 DOCS = ("AGENTS.md", "CONTRIBUTING.md", "ROADMAP.md", "README.md", "docs/architecture.md", "docs/guide.md",
+        "docs/agents/architecture.md", "docs/agents/pitfalls.md", "docs/agents/server.md",
         ".github/CODEOWNERS", ".github/pull_request_template.md")
 PLACES = ("", "src", "src/parasang", "docs", "tests", "server", ".github",
           *(f"src/parasang/{f}" for f in ("timer", "pages", "scenes", "art", "online", "system", "qt")))
@@ -32,3 +33,12 @@ def test_no_join_is_left_half_done():
     left = [f for f in texts if os.path.isfile(os.path.join(ROOT, f))
             and re.search(r"^(<<<<<<< |>>>>>>> )", read(f), re.M)]
     assert left == []
+
+
+@pytest.mark.parametrize("doc", [d for d in DOCS if d.endswith(".md")])
+def test_links_inside_the_repository_lead_somewhere(doc):
+    text = read(doc)
+    links = re.findall(r"\]\(([^)#\s]+)", text) + re.findall(r'<img src="([^"]+)"', text)
+    gone = [x for x in links if "://" not in x
+            and not os.path.exists(os.path.join(ROOT, os.path.dirname(doc), x))]
+    assert gone == []

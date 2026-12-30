@@ -530,7 +530,7 @@ def test_snapshot(tmp_path, theme, event):
 
 
 def test_snapshot_of_every_page_and_of_none(tmp_path):
-    for view in ("mini", "time", "groups", "settings", "today"):
+    for view in ("mini", "time", "groups", "settings"):
         out = tmp_path / f"{view}.png"
         assert run(["--snapshot", str(out), view], tmp_path).returncode == 0 and png_size(out)
     done = run(["--snapshot", str(tmp_path / "x.png"), "history"], tmp_path)
@@ -641,7 +641,8 @@ def test_asked_to_close_it_saves_the_running_time_and_goes(tmp_path, how):
     env = dict(os.environ, PARASANG_DATA=str(data), QT_QPA_PLATFORM="offscreen",
                USER=user, USERNAME=user)
     env.pop("WAYLAND_DISPLAY", None)
-    driver = tmp_path / "src/parasang/__main__.py"
+    driver = tmp_path / "parasang/__main__.py"
+    driver.parent.mkdir()
     driver.write_text(f"""
 import sys
 sys.path.insert(0, {os.path.join(ROOT, 'src')!r})

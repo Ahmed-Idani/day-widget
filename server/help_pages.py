@@ -318,7 +318,7 @@ def page_number(text):
 
 ANSWERS = put("""<section class="answers" aria-labelledby="answers"><h2 id="answers">Quick answers</h2>
 <details><summary>How do I get {app}?</summary><p>{app} is a small widget for your desktop: today's tasks, a timer, and your
-week. It is free and open source. It runs on Linux (Ubuntu 22.04 and 24.04, and other GNOME desktops). The
+week. It is free, and its code is open to read. It runs on Linux (Ubuntu 22.04 and 24.04, and other GNOME desktops). The
 <a href="https://ahmed-idani.github.io/parasang/">install page</a> has the one command you need. Windows and macOS are on
 the way.</p></details>
 <details><summary>I can't see it</summary><p>It is behind your windows on purpose. Press Super+D, or open {app} from your

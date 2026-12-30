@@ -13,9 +13,10 @@ If you use Parasang yourself, keep it open. The copy you work on has its own dat
 | | |
 |---|---|
 | `python3 dev.py run --fresh` | as if somebody opened it for the first time |
-| `python3 dev.py test` | all tests, about a minute. No window opens. |
+| `python3 dev.py test` | all tests, in about three minutes. No window opens. Those of the server need Docker, or are skipped. |
 | `python3 dev.py test tests/test_focus.py` | one file |
 | `python3 dev.py check` | what CI asks for: lint and all tests |
+| `python3 dev.py coverage out/` | which lines the tests run, as pages to click through |
 | `python3 dev.py picture out.png` | the app as a picture, for your pull request |
 
 On Windows, write `py` instead of `python3`.
@@ -61,10 +62,21 @@ Three things to keep:
 - **If it looks different, show it:** a picture before and one after.
 - **Say what you didn't try**, like "only on GNOME". Nobody will mind.
 - **Add yourself** to [CONTRIBUTORS.txt](CONTRIBUTORS.txt).
+- **Your work stays yours.** With the pull request you give it to the project under the [MIT license](LICENSE-MIT). Parasang itself is [PolyForm Noncommercial](LICENSE), so only the owner may sell it, with your part in it. If that is not for you, better know it now.
 
 New here? Look for the label `good first issue`.
 
 **You work with an AI agent?** Fine. It has to read [AGENTS.md](AGENTS.md), and you have to understand what you send.
+
+## Branches
+
+```
+main ──●──●──●──●──●──►    always works, and changes only by pull request
+          │        │
+        v1.0.0   v1.1.0    a tag is a release, and never moves
+```
+
+Work on a small branch with a name like `fix/timer-sleep` or `feature/android`. It is deleted after the merge. There are no branches for releases: people update to the newest version. Only if `main` has moved on and 1.0 needs a fix alone, `release/1.0` starts at its tag.
 
 ## Make a release
 

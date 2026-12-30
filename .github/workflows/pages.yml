@@ -1,12 +1,17 @@
 name: Install page
 
-# Publishes site/ to https://ahmed-idani.github.io/parasang/
-# One-time setup in the repo: Settings → Pages → Source: "GitHub Actions".
+# Publishes site/ to https://parasang.ahmedbuilds.dev/, and beside it which lines the tests
+# run (coverage/, with the badge of the README). The address is set in the repo's settings
+# under Pages, not by a CNAME file here.
 on:
   push:
     branches: [main]
     paths:
       - "site/**"
+      - "src/**"
+      - "server/**"
+      - "tests/**"
+      - "dev.py"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -20,10 +25,21 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Put the page together
         run: bash site/build.sh _site
+      - name: Which lines the tests run
+        continue-on-error: true           # the page goes out also without it; CI says what failed
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends python3-venv libegl1 libgl1 \
+            libxkbcommon0 libdbus-1-3 libgssapi-krb5-2 libfontconfig1 libglib2.0-0t64 fonts-ubuntu \
+            dbus-daemon xvfb x11-utils libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxkbcommon-x11-0
+          python3 dev.py setup
+          python3 dev.py coverage _site/coverage
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

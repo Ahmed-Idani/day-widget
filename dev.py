@@ -6,11 +6,13 @@
     python3 dev.py run --fresh        the same, from an empty file
     python3 dev.py test [...]         the tests, without a window; the rest goes to pytest
     python3 dev.py check              what CI checks first: lint, then all tests
+    python3 dev.py coverage out/      which lines the tests run: pages to read, and the badge
     python3 dev.py picture out.png    draw the app into a file [page]
 
 It never touches a Parasang you have installed: the data, the settings and the
 account of these runs live in .dev/, and they have a user name of their own.
 """
+import json
 import os
 import shutil
 import subprocess
@@ -102,6 +104,32 @@ def check(args):
     return test(args) or bad
 
 
+BADGE = """<svg xmlns="http://www.w3.org/2000/svg" width="106" height="20" role="img" aria-label="coverage: {n}%">
+<title>coverage: {n}%</title><clipPath id="r"><rect width="106" height="20" rx="3"/></clipPath>
+<g clip-path="url(#r)"><rect width="63" height="20" fill="#555"/><rect x="63" width="43" height="20" fill="{colour}"/></g>
+<g fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11">
+<text x="32" y="14">coverage</text><text x="84" y="14">{n}%</text></g></svg>
+"""
+
+
+def coverage(args):
+    if not args:
+        print("Where to? python3 dev.py coverage out/")
+        return 2
+    out = os.path.abspath(args[0])
+    os.makedirs(out, exist_ok=True)
+    report = os.path.join(DEV, "coverage.json")
+    os.environ.setdefault("COVERAGE_CORE", "sysmon")        # much faster, from Python 3.12 on
+    bad = test(["-n", str(max(2, min(6, (os.cpu_count() or 2) // 2))), "--dist", "load", "--cov", "--cov-report", f"html:{out}",
+                "--cov-report", f"json:{report}", *args[1:]])
+    with open(report, encoding="utf-8") as f:
+        n = int(json.load(f)["totals"]["percent_covered"])
+    with open(os.path.join(out, "badge.svg"), "w", encoding="utf-8") as f:
+        f.write(BADGE.format(n=n, colour="#4c9a2a" if n >= 90 else "#c96a2b" if n >= 70 else "#b03a2e"))
+    print(f"The tests run {n}% of the lines. Read more in {os.path.join(out, 'index.html')}")
+    return bad
+
+
 def picture(args):
     if not args:
         print("Where to? python3 dev.py picture out.png")
@@ -114,7 +142,7 @@ def main(args):
     what, rest = (args[0], args[1:]) if args else ("", [])
     if what == "setup":
         return setup()
-    jobs = {"run": run, "test": test, "check": check, "picture": picture}
+    jobs = {"run": run, "test": test, "check": check, "coverage": coverage, "picture": picture}
     if what not in jobs:
         print(__doc__.strip())
         return 0 if what in ("", "-h", "--help", "help") else 2

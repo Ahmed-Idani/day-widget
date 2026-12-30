@@ -1,4 +1,4 @@
-"""The dependency rule from docs/architecture.md, checked by reading the imports.
+"""The dependency rule from docs/agents/architecture.md, checked by reading the imports.
 
 Only src/parasang/qt/ may import PySide6, and nothing below the UI may import a
 toolkit. The one exception is the entry point, src/parasang/__main__.py: a timer that

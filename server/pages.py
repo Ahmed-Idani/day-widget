@@ -10,7 +10,7 @@ _PAGE = ("<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=view
 
 HOME = _PAGE.replace("{title}", NAME).replace("{body}", """
 <h1>{app}</h1>
-<p>{app} is a free, open source widget for your desktop: today's tasks, a time tracker, and private
+<p>{app} is a free widget for your desktop: today's tasks, a time tracker, and private
 groups where friends see who did how much this week.</p>
 <p>This server runs the optional account for groups. {app} works without it.</p>
 <p><a href="https://github.com/Ahmed-Idani/parasang">Get {app}</a> · <a href="/help">Help, ideas and bugs</a> ·

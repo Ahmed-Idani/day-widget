@@ -96,6 +96,7 @@ class Home:
                      "gtk-update-icon-cache"):
             self.tool(tool, "exit 0" if tool != "curl" else "exit 1")
         self.env = {"HOME": str(path), "PATH": f"{self.tools}:/usr/bin:/bin", "LANG": "C.UTF-8"}
+        self.env.update({k: v for k, v in os.environ.items() if k.startswith("COVERAGE_")})
 
     def tool(self, name, script):
         (self.tools / name).write_text("#!/bin/sh\n" + script + "\n")

@@ -21,7 +21,7 @@ while IFS= read -r f; do
   [ -n "$f" ] || continue
   seen=1
   case "$f" in
-    *.md | LICENSE | docs/* | site/* | .github/ISSUE_TEMPLATE/* | .github/CODEOWNERS | .github/workflows/pages.yml) ;;
+    *.md | LICENSE | LICENSE-MIT | docs/* | site/* | .github/ISSUE_TEMPLATE/* | .github/CODEOWNERS | .github/workflows/pages.yml) ;;
     *) gui=true ;;
   esac
 done
