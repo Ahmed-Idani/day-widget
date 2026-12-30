@@ -204,24 +204,18 @@ def _camp(sheet, c, ground, flicker):
     at = ground[min(w - 1, x + 2)]
     land.lantern(sheet, x + 2, at - 4, 38, (0.95, 0.88, 0.92)[flicker])
     look = figures.palette(c)
-    look.update(c=mix(c.robe, rgb("C07A5E"), 0.55), b=mix(c.hide, rgb("9A6A5A"), 0.45),
-                n=mix(c.hide, rgb("9A6A5A"), 0.45))
+    look.update(b=mix(c.hide, rgb("9A6A5A"), 0.45), n=mix(c.hide, rgb("9A6A5A"), 0.45))
 
-    def foot(col):
-        return ground[max(0, min(w - 1, col))]
-
-    def stand(lines, x0, a, flip=False):
-        y = foot(x0 + len(lines[0]) // 2) - len(lines) + 2
-        figures.sprite(sheet, lines, x0, y, look, flip)
+    def stand(lines, x0, a):
+        y = ground[max(0, min(w - 1, x0 + len(lines[0]) // 2))] - len(lines) + 2
+        figures.sprite(sheet, lines, x0, y, look)
         if a:
-            figures.rim(sheet, lines, x0, y, a, flip)
+            figures.rim(sheet, lines, x0, y, a)
 
     if w >= 100:
         stand(figures.rows(figures.TENT), x + 28, 0)
         stand(figures.camel(), x - 58, 0.5)
-    stand(figures.rows(figures.SITTER), x - 17, 0.8)
-    stand(figures.rows(figures.SITTER), x + 12, 0, flip=True)
-    figures.fire(sheet, x, at, flicker)
+    figures.by_the_fire(sheet, c, x, ground, flicker)
 
 
 def _fly(sheet, c, lay, t):

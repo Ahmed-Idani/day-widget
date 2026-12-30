@@ -196,6 +196,21 @@ def fire(sheet, x, y, flicker=0):
     sheet.rect(x - 1, y + 1, 7, 1, rgb("3A1C14"))
 
 
+def by_the_fire(sheet, c, x, ground, flicker, second=True):
+    """One or two travellers sit at a fire at x. ground: y by column."""
+    last = len(ground) - 1
+    look = palette(c)
+    look.update(c=mix(c.robe, rgb("C07A5E"), 0.55), b=mix(c.hide, rgb("9A6A5A"), 0.45),
+                n=mix(c.hide, rgb("9A6A5A"), 0.45))
+    lines = rows(SITTER)
+    for at, flip, a in ((x - 17, False, 0.8), (x + 12, True, 0))[:1 + second]:
+        y = ground[max(0, min(last, at + 5))] - len(lines) + 2
+        sprite(sheet, lines, at, y, look, flip)
+        if a:
+            rim(sheet, lines, at, y, a, flip)
+    fire(sheet, x, ground[max(0, min(last, x + 2))], flicker)
+
+
 _BODY, _TIP, _DARK, _BEAK = rgb("7A3E3A"), rgb("FFD98A"), rgb("2C1836"), rgb("E0602C")
 
 

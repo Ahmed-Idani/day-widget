@@ -124,16 +124,47 @@ def lane_colours(k, c, colour, light):
     return colour, mix(colour, bright, light)
 
 
-def shine(sheet, text, i, x, y, k, colour, light=1.0):
+def light_up(sheet, walls, lane, k, c, colour, light):
+    """The line in every stroke shines, and a bit of it falls on the walls."""
+    if k >= 6:
+        near = grow(lane)
+        sheet.mask(both(cut(near, lane), walls), colour, 0.45 * light)
+        sheet.mask(both(cut(grow(near, True), near), walls), colour, 0.18 * light)
+    body, middle = lane_colours(k, c, colour, light)
+    sheet.mask(lane, body)
+    if middle:
+        sheet.mask(inside(lane), middle)
+
+
+def carve(sheet, lane, colour):
+    """The line is not lit: only a groove, so the digit is one solid shape."""
+    sheet.mask(lane, colour)
+    sheet.mask(cut(lane, move(lane, 0, -1)), mix(colour, rgb("FFC070"), 0.35))
+
+
+def inside(m):
+    """The mask without its border."""
+    out = m
+    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        out = both(out, move(m, dx, dy))
+    return out
+
+
+def shine(sheet, text, i, x, y, k, colour, light=1.0, whole=False):
     """The light around character i, on the sky behind the time. light: 0..1.
 
-    Every character lights its own piece of sky, up to the middle of the gaps."""
+    Every character lights its own piece of sky, up to the middle of the gaps.
+    whole: together with its neighbours, so no edge is seen on a plain sky."""
     places = spots(text, x, k)
     ch, at = places[i]
     left = 0 if i == 0 else at - gap(k) // 2
     right = sheet.w if i == len(places) - 1 else places[i + 1][1] - gap(k) // 2
     walls, lane = shape(sheet.h, ch, at, y, k)
     own = span(left, right)
+    if whole:
+        for near, col in places[max(0, i - 1):i] + places[i + 1:i + 2]:
+            more, light_too = shape(sheet.h, near, col, y, k)
+            walls, lane = join(walls, more), join(lane, light_too)
     masks = halo(lane, sheet.w, lambda d: 0.55 * light * 2 ** (-(d / 7.0) ** 2), 13, 4)
     sheet.light([[r & own & ~wall for r, wall in zip(m, walls)] for m in masks], colour, 0.5)
 
@@ -166,17 +197,7 @@ def build(sheet, ch, x, y, k, c, colour, light=1.0):
     sheet.mask(cut(front, move(front, 1, 0)), c.edge, 0.35)
     sheet.mask(cut(front, move(front, 0, 1)), c.edge, 0.6)
     sheet.mask(cut(front, move(front, 0, -1)), c.side, 0.8)
-    if k >= 6:                                          # the light on the walls
-        near = grow(lane)
-        sheet.mask(both(cut(near, lane), walls), colour, 0.45 * light)
-        sheet.mask(both(cut(grow(near, True), near), walls), colour, 0.18 * light)
-    body, middle = lane_colours(k, c, colour, light)
-    sheet.mask(lane, body)
-    if middle:
-        inner = lane
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            inner = both(inner, move(lane, dx, dy))
-        sheet.mask(inner, middle)
+    light_up(sheet, walls, lane, k, c, colour, light)
     if k >= 7:
         _beams(sheet, walls, x, y, k, wide, c)
 
