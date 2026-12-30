@@ -53,6 +53,8 @@ RELEASES_RE = re.compile(rf"{re.escape(GITHUB)}/{REPO.split('/')[0]}/[\w.-]+/rel
 VERSION_RE = re.compile(r"v?(\d{1,6})\.(\d{1,6})\.(\d{1,6})")
 VERSION_LINE_RE = re.compile(r'^__version__ = "([^"\n]*)"$', re.M)
 
+# A file that must not be there yet. Windows has no O_NOFOLLOW, and without O_BINARY it changes line ends.
+NEW_FILE = (os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0))
 MAX_SUMS = 64 * 1024                # SHA256SUMS is one line
 MAX_ARCHIVE = 50 * 1024 * 1024      # the archive is well under 1 MB today
 MAX_EXTRACTED = 200 * 1024 * 1024
@@ -321,7 +323,7 @@ def safe_extract(archive_path, dest):
                 raise UnsafeArchive("the archive is larger than expected")
             os.makedirs(os.path.dirname(target), exist_ok=True)
             src = tar.extractfile(m)
-            fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            fd = os.open(target, NEW_FILE, 0o600)
             with os.fdopen(fd, "wb") as out:
                 shutil.copyfileobj(src, out)
             os.chmod(target, 0o755 if m.mode & 0o100 else 0o644)

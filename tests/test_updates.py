@@ -512,7 +512,7 @@ def test_real_release_archive_format(tmp_path):
     archive = out.read_bytes()
     r = download_and_verify(tag, str(tmp_path / "dl"), opener=Opener(routes_for(tag, archive)))
     assert r.ok, r.error
-    assert set(updates.app_files(r.value)) >= {"day_widget.py", "day_core.py"}
+    assert set(updates.app_files(r.value)) >= {"day_widget.py", "src/parasang/timer/store.py", "src/parasang/qt/app.py"}
 
 
 def make_tree(folder, version, extra=()):
@@ -798,3 +798,15 @@ def test_own_scope(tmp_path, monkeypatch):
         assert updates.own_scope() == []
     monkeypatch.setenv("PATH", "/nonexistent")
     assert updates.own_scope() == []
+
+
+def test_files_are_unpacked_byte_for_byte_on_windows_too():
+    """Windows has no O_NOFOLLOW, and changes line ends in every file not opened as binary."""
+    code = ("import os, sys; sys.path.insert(0, sys.argv[1]); del os.O_NOFOLLOW; os.O_BINARY = 0x8000\n"
+            "from parasang.system import updates\n"
+            "assert updates.NEW_FILE == os.O_WRONLY | os.O_CREAT | os.O_EXCL | 0x8000")
+    src = os.path.join(os.path.dirname(__file__), "..", "src")
+    if hasattr(os, "O_NOFOLLOW"):
+        subprocess.run([sys.executable, "-c", code, src], check=True)
+    else:
+        assert updates.NEW_FILE & os.O_BINARY

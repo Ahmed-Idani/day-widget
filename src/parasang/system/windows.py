@@ -304,7 +304,8 @@ def uninstall(root=HERE, args=()):
     purge = "--purge" in args
     if not purge and "--quiet" not in args:
         answer = say(f"Remove {NAME}?\n\nYes: remove it, and delete my history. It can't be brought back."
-                     "\nNo: remove it, and keep my history.\nCancel: change nothing.",
+                     f"\nNo: remove it, and keep my history in {os.path.dirname(data_file())}"
+                     "\nCancel: change nothing.",
                      0x3 | 0x20 | 0x100)        # yes, no, cancel; "no" is chosen
         if answer not in (6, 7):
             return 1
@@ -338,20 +339,24 @@ def uninstall(root=HERE, args=()):
         winreg.DeleteKey(winreg.HKEY_CURRENT_USER, APPS)
     except OSError:
         pass
-    # This Python can't delete itself. Something of Windows does it, once we are gone.
+    # This Python can't delete itself. Something of Windows does it, once we are gone. A message of ours
+    # that nobody has closed would keep Python in use, and only half of it would go: it is ended first.
     left = [os.path.join(root, n) for n in ours if os.path.lexists(os.path.join(root, n))]
-    script = ("foreach ($i in 1..30) { Start-Sleep 1; "
+    script = ("Wait-Process -Id $env:PARASANG_PID -Timeout 20 -ErrorAction SilentlyContinue; "
+              "foreach ($i in 1..30) { "
+              "Get-Process python, pythonw -ErrorAction SilentlyContinue | "
+              "Where-Object { $_.Path -and (Split-Path (Split-Path $_.Path)) -eq $env:PARASANG_ROOT } | "
+              "Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 1; "
               "$left = $env:PARASANG_GONE -split '\\|' | Where-Object { Test-Path -LiteralPath $_ }; "
               "if (-not $left) { break }; "
               "$left | ForEach-Object { Remove-Item -LiteralPath $_ -Recurse -Force -ErrorAction SilentlyContinue } }; "
               "if (-not (Get-ChildItem -LiteralPath $env:PARASANG_ROOT -Force)) "
               "{ Remove-Item -LiteralPath $env:PARASANG_ROOT -Force }")
     subprocess.Popen(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
-                     env=dict(os.environ, PARASANG_ROOT=root, PARASANG_GONE="|".join(left)),
+                     env=dict(os.environ, PARASANG_ROOT=root, PARASANG_GONE="|".join(left),
+                              PARASANG_PID=str(os.getpid())),
                      cwd=os.environ.get("SystemRoot"), creationflags=QUIET, stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    if "--quiet" not in args and "--purge" not in args:
-        say(f"{NAME} is removed." + ("" if purge else f" Your history is still in {data}"))
     return 0
 
 

@@ -127,16 +127,23 @@ EOF
 history() {
   (cd "$D/app" && python3 - "$D" "$1" <<'EOF'
 import os, sys
-sys.path.insert(0, os.getcwd())
+for place in ("src", "."):                 # up to 0.4.1 the modules were beside day_widget.py
+    sys.path.insert(0, os.path.join(os.getcwd(), place))
 folder, wanted_time = sys.argv[1:]
-from day_core import Store
+try:
+    from parasang.timer.store import Store
+except ImportError:
+    from day_core import Store
 days = Store(os.path.join(folder, "data.json")).data["days"]
 titles = {t["title"] for day in days.values() for t in day}
 wanted = {f"Aufgabe {i} \u00e9\u00e8 \u2713 from day {d}" for d in range(1, 40) for i in range(4)}
 assert wanted <= titles, f"{len(wanted - titles)} tasks are gone"
 assert open(os.path.join(folder, "data-before-cleanup.json")).read() == "my own copy"
 if wanted_time != "tasks":
-    from parasang.timer.timelog import TimeLog
+    try:
+        from parasang.timer.timelog import TimeLog
+    except ImportError:
+        from day.timelog import TimeLog
     names = {e.title for e in TimeLog(os.path.join(folder, "time.json")).entries}
     want = {f"Work {d}" for d in range(1, 40)} if "old" in wanted_time else set()
     want |= {"Written by the new one"} if "new" in wanted_time else set()
@@ -148,8 +155,8 @@ EOF
 write_with_the_new_one() {      # it counts time and saves, as somebody would use it
   (cd "$D/app" && python3 - "$D" <<'EOF'
 import datetime, os, sys
-sys.path.insert(0, os.getcwd())
-from day_core import Store
+sys.path.insert(0, os.path.join(os.getcwd(), "src"))
+from parasang.timer.store import Store
 from parasang.timer.timelog import Entry, TimeLog, new_id
 from parasang.timer.focus import Focus
 folder = sys.argv[1]
@@ -189,8 +196,8 @@ updates_itself() {
   check "it is open" window "$NEW"
   check "it finds and installs the new version" python3 - "$D/app" <<'EOF'
 import os, sys, urllib.error
-sys.path.insert(0, sys.argv[1])
-import updates
+sys.path.insert(0, os.path.join(sys.argv[1], "src"))
+from parasang.system import updates
 
 class GitHub:
     def open(self, request, timeout=None):

@@ -31,6 +31,12 @@
     }
   }
 
+  function Test-Python {                        # is all of it there?
+    if (-not (Test-Path -LiteralPath "$python\pythonw.exe")) { return $false }
+    try { & "$python\python.exe" -c "import ctypes, ssl, tarfile, winreg" 2>$null; return $LASTEXITCODE -eq 0 }
+    catch { return $false }
+  }
+
   try {
     if ($env:OS -ne 'Windows_NT') { throw 'This installer is for Windows.' }
     $kind = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
@@ -38,11 +44,16 @@
     Write-Host 'Installing Parasang'
     New-Item -ItemType Directory -Force -Path $work | Out-Null
 
-    if (-not (Test-Path -LiteralPath "$python\pythonw.exe")) {
+    if (-not (Test-Python)) {
       Say "Downloading Python $version from python.org (12 MB)"
       Get-Checked "https://www.python.org/ftp/python/$version/python-$version-embed-amd64.zip" "$work\python.zip" $sum
       Expand-Archive -LiteralPath "$work\python.zip" -DestinationPath "$work\python"
-      if (Test-Path -LiteralPath $python) { Remove-Item -LiteralPath $python -Recurse -Force }
+      if (Test-Path -LiteralPath $python) {     # half of one, for example after a full disk
+        Get-Process python, pythonw -ErrorAction SilentlyContinue |
+          Where-Object { $_.Path -and (Split-Path $_.Path) -eq $python } | Stop-Process -Force
+        Start-Sleep 1
+        Remove-Item -LiteralPath $python -Recurse -Force
+      }
       Move-Item -LiteralPath "$work\python" -Destination $python
     }
 

@@ -12,6 +12,9 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 from parasang.system import windows  # noqa: E402
 
 only_windows = pytest.mark.skipif(sys.platform != "win32", reason="needs Windows")
+# These change the registry of the person who runs them, who may have Parasang installed.
+throwaway_windows = pytest.mark.skipif(sys.platform != "win32" or not os.environ.get("CI"),
+                                       reason="only on a Windows nobody uses: set CI=1 there")
 
 
 def script():
@@ -155,7 +158,7 @@ def test_the_command_starts_what_the_release_has():
 
 # ── on a real Windows ──
 
-@only_windows
+@throwaway_windows
 def test_the_shortcut_and_the_login(tmp_path):
     link = tmp_path / "Zoé & co" / "Parasang.lnk"
     windows.shortcut(str(link), sys.executable, '"a b.pyw"', str(tmp_path), sys.executable, "about")
@@ -189,7 +192,7 @@ def test_only_one_has_the_data(tmp_path, monkeypatch):
     assert windows.running() == 0
 
 
-@only_windows
+@throwaway_windows
 def test_the_switch_in_the_settings(tmp_path, monkeypatch):
     from parasang.system.platform import Login
     env = {"LOCALAPPDATA": str(tmp_path)}
@@ -204,3 +207,33 @@ def test_the_switch_in_the_settings(tmp_path, monkeypatch):
     finally:
         login.set(False)
     assert login.on is False
+
+
+@throwaway_windows
+def test_uninstalling_ends_a_message_that_nobody_closed(tmp_path):
+    """It ran in Parasang's own Python, which stayed in use, so half of it was left over."""
+    import shutil
+    import subprocess
+    import time
+    here = os.path.dirname(sys.executable)
+    if not os.path.isfile(os.path.join(here, "python314._pth")):
+        pytest.skip("needs the Python that Parasang installs")
+    root = tmp_path / "day-widget"
+    shutil.copytree(here, root / "python-0")
+    python = str(root / "python-0" / "python.exe")
+    message = subprocess.Popen([python, "-c", "import time; time.sleep(120)"])
+    shutil.copy(windows.__file__, root / "start.pyw")
+    env = dict(os.environ, APPDATA=str(tmp_path / "data"), LOCALAPPDATA=str(tmp_path))
+    try:
+        subprocess.run([python, str(root / "start.pyw"), "--uninstall", "--quiet"], env=env, check=True, timeout=60)
+        for _ in range(60):
+            if not root.exists():
+                break
+            time.sleep(0.5)
+        assert not root.exists() and message.wait(5) is not None
+    finally:
+        message.kill()
+
+
+def test_the_command_looks_whether_python_is_whole():
+    assert "if (-not (Test-Python))" in script() and '-c "import ' in script()
