@@ -1,6 +1,7 @@
 """My time, groups and settings on Qt's offscreen screen, with a pretend server."""
 import datetime as dt
 import json
+import threading
 import time
 
 import pytest
@@ -63,8 +64,7 @@ def online(make):
 def settle(pc):
     """Until the threads have answered."""
     end = time.monotonic() + 10
-    QTest.qWait(20)
-    while time.monotonic() < end and (pc.win.net.lock.locked() or pc.win.other_net.lock.locked()):
+    while time.monotonic() < end and any(t.name == "net" for t in threading.enumerate()):
         QTest.qWait(5)
     pc.settle(20)
 

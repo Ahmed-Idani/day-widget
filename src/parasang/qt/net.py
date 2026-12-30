@@ -28,4 +28,4 @@ class Net(QObject):
                     wrong = "That did not work. Try again later."
             if not self.closing:
                 self._done.emit(then, answer, wrong)
-        threading.Thread(target=go, daemon=True).start()
+        threading.Thread(target=go, name="net", daemon=True).start()

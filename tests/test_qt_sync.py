@@ -1,6 +1,7 @@
 """When the Qt window syncs, and that it never disturbs the user. Skipped without PySide6."""
 import datetime as dt
 import os
+import threading
 import time
 
 import pytest
@@ -80,7 +81,8 @@ def settle(ms=60):
     end = time.monotonic() + 10
     QTest.qWait(ms)
     while time.monotonic() < end and any(
-            w.syncing.soon.isActive() or w.syncing.sync.busy or w.net.lock.locked() for w in WINDOWS):
+            w.syncing.soon.isActive() or w.syncing.sync.busy for w in WINDOWS) or (
+            time.monotonic() < end and any(t.name == "net" for t in threading.enumerate())):
         QTest.qWait(10)
     QTest.qWait(ms)
 
