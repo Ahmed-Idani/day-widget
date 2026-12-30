@@ -34,6 +34,13 @@ class Recording:
     def rectangle(self, x, y, w, h):
         self._rects.append((x, y, w, h))
 
+    def again(self, keeper, steps):
+        """Fill a list of (colour, rectangles) that never changes. The Steps are made once and stay
+        with `keeper.kept`, so the next frame neither writes nor compares them again."""
+        if keeper.kept is None:
+            keeper.kept = [Step("fill", colour, rects) for colour, rects in steps if rects]
+        self.steps += keeper.kept
+
     def set_source_rgb(self, r, g, b):
         self._colour = (r, g, b, 1)
 
@@ -65,6 +72,8 @@ class Recording:
 
 def _pairs(a, b):
     """Can these two steps be compared rectangle by rectangle?"""
+    if a is b:
+        return True
     if a.kind != b.kind:
         return False
     if a.kind == "fill":
@@ -106,6 +115,8 @@ def changed(before, after):
     if back:
         pairs += zip(old[-back:], new[-back:])
     for a, b in pairs:
+        if a is b:
+            continue
         if a.rects == b.rects:
             b.made = a.made
             if a.colour != b.colour:

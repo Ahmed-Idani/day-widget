@@ -10,6 +10,8 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import pixel  # noqa: E402
 from day.repaint import Recording, changed  # noqa: E402
+from day.scenes.cells import Sheet  # noqa: E402
+from day.scenes.stage import put  # noqa: E402
 from scenes import DRAW_CALLS, SCENES  # noqa: E402
 from test_scenes import Host  # noqa: E402
 
@@ -35,7 +37,28 @@ def drawing(*fills, clip=(0, 0, 90, 90)):
 
 def test_the_recording_offers_exactly_the_draw_calls():
     own = {n for n in vars(Recording) if not n.startswith("_")}
-    assert own == set(DRAW_CALLS)
+    assert own == {*DRAW_CALLS, "again"}            # again(): a kept Sheet, all at once
+
+
+def test_a_kept_sheet_is_the_same_as_its_calls():
+    class Canvas(Recording):
+        """One that knows only the calls."""
+        again = property()                          # hasattr() says no
+
+    def picture(kind, colour):
+        sheet = Sheet(20, 20, 2)
+        sheet.rect(1, 1, 5, 5, colour)
+        sheet.rect(3, 3, 9, 2, (0, 1, 0), 0.5)
+        cr = kind()
+        for _ in range(2):
+            put(cr, sheet if cr.steps else sheet.close())
+        return cr
+    for colour in ((1, 0, 0), (0, 0, 1)):
+        a, b = picture(Recording, colour), picture(Canvas, colour)
+        assert [(x.kind, x.colour, x.rects) for x in a.steps] == [(x.kind, x.colour, x.rects) for x in b.steps]
+        assert a.steps[0] is a.steps[2] and changed(a, a) == set()
+    assert changed(picture(Recording, (1, 0, 0)), picture(Recording, (0, 0, 1))) \
+        == changed(picture(Canvas, (1, 0, 0)), picture(Canvas, (0, 0, 1))) != set()
 
 
 def test_restore_brings_the_colour_back():

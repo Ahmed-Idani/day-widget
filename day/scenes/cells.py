@@ -152,6 +152,7 @@ class Sheet:
         self.w, self.h, self.s = w, h, s
         self.steps = []             # [((r, g, b, a), rectangles in screen pixels)]
         self.cover = [0] * h        # what is hidden behind this sheet
+        self.kept = None            # what a Recording made of the steps
         self._layers = []           # until close(): [(colour, mask, None) or (colour, None, cells)]
 
     def cells(self, found, colour, a=1.0):
