@@ -527,8 +527,8 @@ class Net:
         for name in ("PySide6_Essentials", "shiboken6"):
             data = io.BytesIO()
             with zipfile.ZipFile(data, "w") as z:
-                z.writestr(f"{name.split('_')[0]}/__init__.py", "")
-                z.writestr("../outside.py", "")
+                for path in (f"{name.split('_')[0]}/__init__.py", "../outside.py"):
+                    z.writestr(zipfile.ZipInfo(path), "")       # no time in it: always the same checksum
             self.wheels[name] = data.getvalue()
         self.reqs = "".join(f"{n}==1.0 \\\n  --hash=sha256:{self.sum(n)} \\\n  --hash=sha256:{'1' * 64}\n"
                             for n in self.wheels)
