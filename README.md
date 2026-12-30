@@ -1,114 +1,69 @@
-# Day
+# Parasang
 
-A small pixel-art widget for your Linux desktop: **today's tasks, a timer, and your week at a glance.**
-
-<p align="center">
-  <img src="docs/demo.gif" width="378" alt="Day in action: a task is added, a timer starts on another one, the time page shows seven bars for the week, and a sandworm breaches the dunes each time a task is ticked off">
-  <br><sub>The new interface. <a href="#new-in-preview">Get it with <code>--new</code></a>; without it you get the one before.</sub>
-</p>
-
-- **Today's tasks**, most important first. What you don't finish moves to tomorrow (*↪ 3rd day*).
-- **A ring and a streak.** The ring fills as you tick tasks. Finish everything several days in a row to build a streak.
-- **Two pixel-art themes.** In **Deep Desert** a sandworm breaches when you finish a task. In **Night Shift** a small robot called Cron cheers.
-- **Lives on the desktop**, behind your windows, and starts when you log in.
-- **No account needed.** Your tasks are one JSON file on your computer.
-
-## New in preview
-
-New in 0.4.0: a simpler interface with four pages: tasks, time, groups, settings. It's a preview: it works, but expect a few rough edges. Linux only for now, Windows and macOS are in progress.
+**A focus timer in pixel art. Press start, and a caravan sets out.**
 
 <p align="center">
-  <img src="docs/desert-tasks.png" width="32%" alt="The tasks page: four tasks, and a timer running on the first">
-  <img src="docs/desert-time.png" width="32%" alt="The time page: a running timer, a bar for each of the last seven days, and what was done today">
-  <img src="docs/nightshift-groups.png" width="32%" alt="Two groups in Night Shift: a bar for everybody, and the goal of the first: 60 of 70 hours">
+  <img src="docs/caravan.gif" width="720" alt="The time, 24:13, stands in the desert like a building. Two camels and their guides walk past it at dusk, towards a small town.">
 </p>
 
-- **Track your time.** Press ▶ on a task and the clock runs. Forgot to start or stop it? Click the entry and correct the times.
-- **See your week.** Seven bars. Click a day to see what you did, or see how long each thing took.
-- **Do it together.** A private group for exam week, or a friendly race at work: who worked how long this week, and one goal for everybody. It starts again on Monday.
+A *parasang* is an old Persian measure of the road: about as far as you walk in an hour. This app takes it literally. Every hour you focus moves the caravan one hour further, on the road that Ibn Battuta took across the Sahara to Mali in 1352. There are twenty places on the way. The last one is eighty hours from here.
 
-The names and hours in these pictures are made up.
+If you miss a day, the caravan rests by the fire and waits for you.
 
-**Privacy.** Tracking needs no account. Groups do: you sign in with Google, and Day never gets your email or your real name. Your group sees your nickname and your minutes. Never your tasks. Sync between your own computers is off until you turn it on, because it does send the names of your tasks to Day's server.
-
-Try it:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash -s -- --new
-```
-
-It downloads about 85 MB and adds a second app, **Day (new)**. You can also start it with `day-widget --new`. The normal Day stays. Both show the same tasks, and opening one closes the other. How it all works is in the [guide](docs/guide.md#tracking-your-time).
-
-## Install (one command)
-
-Or use the install page: **https://ahmed-idani.github.io/day-widget/**
+## Install
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash
 ```
 
-It installs the few system packages it needs (Python GTK 3 bindings, asks for your password once), copies Day to `~/.local/share/day-widget`, adds it to your apps and to startup, and launches it. Nothing is installed system-wide besides those packages.
+For Linux: Ubuntu 22.04, Debian 12, or anything newer. It downloads about 85 MB into your home folder. It asks for your password only if your system lacks a library. To remove it, put `-s -- --uninstall` after `bash`; your data stays.
 
-It installs the latest release. To pick one, put `DAY_WIDGET_VERSION=v0.4.1` before `bash`; for the newest code, `DAY_WIDGET_BRANCH=main`. See [CHANGELOG.md](CHANGELOG.md) for what changed.
+Windows and Android come next. The [roadmap](ROADMAP.md) says how far they are.
 
-Works on **Ubuntu 22.04 / 24.04** and other GNOME desktops (Debian, Fedora, Arch: the installer uses `apt`, `dnf` or `pacman`). Tested on a fresh Ubuntu 24.04.
+## How it works
 
-## Use it
+Choose 25, 50 or 90 minutes, or count up. A break follows by itself. Give the work a name if you like, also while the clock runs. What you do often is one click away the next time.
 
-| To… | Do this |
+Leave for ten minutes and it asks when you are back: *You were away 12 min. Keep it or remove it?* It knows that nobody touched the mouse or the keyboard. It never knows what you typed.
+
+Every day becomes a tower, and seven of them are your week. The longer you focused, the higher it is. All of it can go into a spreadsheet.
+
+You can walk together, too. In a group everybody sees everybody's hours and one shared goal, and never what the others worked on.
+
+## Six themes
+
+<p align="center">
+  <img src="docs/themes.png" width="100%" alt="The same minute, 24:13, in six themes: a clay building in the desert, the sails of a ship, giant trees, a golden page, lit windows in the rain, and the window of a server room">
+</p>
+
+Desert, Sea and Forest follow Ibn Battuta. Book of Wonders tells the tales people told him. In Night Rain a man has eighty pages to write, and a cat that doesn't trust him yet. In Night Shift, Cron the robot looks after his servers.
+
+Nothing here is a picture file. The code draws every pixel, so [a new theme](CONTRIBUTING.md#draw-a-theme) is a Python file and an idea.
+
+## Your data is yours
+
+It lies in `~/.local/share/day-widget`, as JSON you can read. There are no ads and no tracking, and you don't need an account.
+
+Parasang goes online for three things, and you can say no to each:
+
+| | What is sent |
 |---|---|
-| See it | Minimise your windows (<kbd>Super</kbd>+<kbd>D</kbd>). It sits on the desktop, behind your apps. |
-| Move it | Drag it by any empty spot. It remembers. |
-| Add a task | Type it, press <kbd>Enter</kbd>. |
-| Finish a task | Click its box. |
-| Reorder | Drag a task onto another one. |
-| Delete | Hover, click **×**. |
+| **Updates** | One question a day to GitHub: is there a new version? |
+| **Groups** | Your nickname and your minutes. You sign in with Google, but we don't get your name or email. |
+| **Sync** | Your time with the names you gave it, to have it on all your computers. Off until you turn it on. |
 
-Everything else, for both interfaces, is in the [user guide](docs/guide.md): time, groups, sync, settings, privacy, troubleshooting.
+## Where are my tasks?
 
-## Themes
+Parasang used to be Day, a to-do list with a timer. The timer was the better half, so it is the whole app now. Your tasks are still in your data file, and the settings can export them.
 
-### Deep Desert
-
-<p align="center">
-  <img src="docs/desert-worm.png" width="40%" alt="A sandworm breaching when a task is done">
-  <img src="docs/desert-done.png" width="40%" alt="A burst of sparks when the day is complete">
-</p>
-
-A to-do list is a desert crossing, one task at a time. Finish a task and a worm breaches the dunes. Finish the whole day and a giant one crosses the sky in a burst of sparks.
-
-All the art is original and drawn in code.
-
-### Night Shift
-
-<p align="center">
-  <img src="docs/nightshift.gif" width="380" alt="Night Shift: a small robot with a monitor for a head cheers when a task is ticked off, and a lamp on its server rack turns green">
-</p>
-
-Meet Cron. He works the night shift. His server rack has one lamp per task: amber while it is open, green once it is done (with more than eight tasks, the lamps show the share that is done). Finish a task and he cheers. Finish the whole day and he gets confetti, then goes to sleep. Pick **Robot** in the settings.
-
-## Uninstall
+## Work on it
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash -s -- --uninstall
+git clone https://github.com/Ahmed-Idani/day-widget.git && cd day-widget
+python3 dev.py setup
+python3 dev.py run
 ```
 
-Your tasks stay in `~/.local/share/day-widget/data.json`. Use `--purge` instead to delete them too.
+That starts it on made-up data, next to the one you use. [CONTRIBUTING.md](CONTRIBUTING.md) shows you around, [ROADMAP.md](ROADMAP.md) says where we are going, and [CONTRIBUTORS.txt](CONTRIBUTORS.txt) is waiting for your name.
 
-## FAQ
-
-**I can't see it.** It is behind your windows on purpose. Press <kbd>Super</kbd>+<kbd>D</kbd>, or launch **Day** from the app grid to bring it back.
-
-**It covers my desktop icons.** Drag it somewhere empty; it will open there from now on.
-
-**Why does it use XWayland?** GNOME on Wayland doesn't let an app choose where its window goes. Day runs through XWayland (included in Ubuntu) so it can remember its position and stay behind your other windows.
-
-**Where is my data?** `~/.local/share/day-widget/data.json`. Back it up, sync it, edit it. If the file is ever unreadable, Day keeps a copy (`data.json.broken-…`) instead of overwriting it.
-
-## Contributing
-
-Ideas, bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Good first issues: new themes (a theme is ~20 lines in `themes.py`), keyboard shortcuts, recurring tasks, translations.
-
-## License
-
-[MIT](LICENSE)
+[MIT license](LICENSE). Stuck, or have an idea? [Open an issue](https://github.com/Ahmed-Idani/day-widget/issues/new/choose).
