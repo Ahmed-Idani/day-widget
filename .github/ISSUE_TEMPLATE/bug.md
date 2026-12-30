@@ -10,6 +10,8 @@ labels: bug
 
 **Steps**
 
-**Your system** (`lsb_release -ds`, `echo $XDG_SESSION_TYPE`, `gnome-shell --version`)
+**Your system** (Linux: `lsb_release -ds` and `echo $XDG_SESSION_TYPE`. Windows: `winver`)
+
+**Your version** (Linux: `parasang --version`)
 
 **Screenshot** (if it's visual)

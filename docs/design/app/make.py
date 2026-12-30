@@ -142,5 +142,6 @@ def deeper(name, folder, clicks=None, hour=15, theme="desert", size="m"):
 
 if __name__ == "__main__":
     where, names = (sys.argv[1] if len(sys.argv) > 1 else HERE), sys.argv[2:] or [*PICTURES, *DEEPER]
+    os.makedirs(where, exist_ok=True)
     for one in names:
         (make if one in PICTURES else deeper)(one, where)

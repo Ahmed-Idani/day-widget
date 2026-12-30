@@ -33,6 +33,6 @@ Please include:
 
 ## What GitHub checks for us
 
-- **Dependabot** alerts on known vulnerabilities in what Day depends on and opens fix PRs automatically, plus weekly version updates (`.github/dependabot.yml`).
+- **Dependabot** alerts on known vulnerabilities in what Parasang depends on and opens fix PRs automatically, plus weekly version updates (`.github/dependabot.yml`).
 - **CodeQL** scans the Python code, the install page's JavaScript and the workflows on every pull request.
 - **Secret scanning** with push protection blocks commits that contain keys or tokens.
