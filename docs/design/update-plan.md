@@ -28,3 +28,21 @@ How people get the new version without losing anything. **Built** in `install.sh
 **Going back after the new version wrote something** loses no history. Day reads the files the new version wrote: every task, and from 0.4 on every minute (0.2.0 and 0.3.0 don't know the minutes and leave their file alone). Day forgets the daily goal and the length of a running countdown when it saves. A version that did not start is not offered again; the next one is.
 
 **The data** is copied to `backup/before-1.0.0/` before the change, without the key of the account. Other files in the folder are never touched.
+
+## What was tried
+
+On 30 December 2026, in containers, with Xvfb as the screen, the real old versions from their tags and their own installers, 39 days of tasks and minutes as data. `tests/clean_system.sh` does it again, and CI runs it for every change of the code.
+
+| | nothing before | 0.2.0 | 0.3.0 | 0.4.0 | 0.4.1 | 0.4.1 with Day (new) |
+|---|---|---|---|---|---|---|
+| Ubuntu 22.04, Python 3.10 | works | works | works | works | works | works |
+| Ubuntu 24.04, Python 3.12 | works | works | works | works | works | works |
+| Ubuntu 26.10, Python 3.14 | works | works | works | works | works | works |
+| Debian 12, Python 3.11 | works | works | works | works | works | works |
+| Fedora 45, Python 3.15 | works | works | works | works | works | works |
+
+"Works" means: the old version is open, the install command closes it and opens the new one, the history is complete, the login entry is as it was (on, switched off in 0.4.0, removed in 0.3.0), one entry in the menu; the new version saves something and is then broken on purpose, the old one opens by itself and reads it; updating again, uninstalling (from 0.4.0 half way through an update) and `--purge` leave what they should. With Day (new) also: its `venv/` stays until the new version has run for a minute, and then goes with the version before.
+
+On Ubuntu 24.04 also: PySide6 really downloaded from PyPI; no network, and a network that ends after 26 MB; a wheel with a wrong checksum; a disk that is full, and one that gets full while downloading; killed at 27 different moments of an update, each time followed by a login; and a version that updates itself while it is open. `tests/test_install.py` stops an update before every single change to the disk.
+
+**Not tried:** a real desktop, so no login of GNOME, no Wayland with XWayland, no notification seen. ARM. Arch (its package names are from its documentation). Sync between a computer with 0.4.1 and one with 1.0.0.
