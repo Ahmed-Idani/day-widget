@@ -690,3 +690,11 @@ def test_all_groups_with_my_place_in_each(world):
     assert seen(a)[0] == ("Study", 2, 70, 2)
     assert "people" not in a.get("/groups").json()[0]                       # as before, without a week
     assert a.get("/groups?week=soon").status_code == 422
+
+
+def test_too_many_requests_do_not_make_day_look_ill(world):
+    """The proxy always names the visitor. Without that it is Kubernetes, and it needs an honest answer."""
+    world.app.state.limiter.hits["all testclient"] = (time.monotonic(), 5000)
+    assert world.http.get("/privacy").status_code == 429
+    assert world.http.get("/health", headers={"X-Forwarded-For": "203.0.113.9"}).status_code == 429
+    assert world.http.get("/health").status_code == 200
