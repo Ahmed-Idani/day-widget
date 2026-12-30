@@ -15,7 +15,7 @@ This has a good side: the install command always takes `install.sh` from `main`.
 | 0.4.0, 0.4.1 | yes | system Python + GTK 3 | from `MANIFEST.txt` | none | `data.json` | install command |
 | the same with **Day (new)** | yes | `venv/` + Qt | the same | `venv/`, 265 MB | also `time.json`, `sync.json`, `account.json` | install command |
 
-**If GTK vanished now,** I made a 0.5.0 without GTK and installed it over the others with today's `install.sh`:
+**If GTK vanished now,** I made a 0.5.0 without GTK and installed it over 0.4.1 with today's `install.sh`, in a temporary home, from a local server instead of GitHub:
 
 - Without Day (new), Day no longer starts. It prints one line in a terminal nobody sees. At login there is just no widget. **(T)**
 - With Day (new), it works. **(T)**
@@ -47,7 +47,7 @@ I built steps 3 to 6 small, with pretend Days, and killed them after each of 11 
 
 **X11 and Wayland.** Both Days are X11 programs and use XWayland on Wayland **(R)**, so where the old one runs the new one can. Qt needs a few more system libraries than GTK (`libxcb-cursor0`). The installer asks for the password for them; without it, step 3 fails and nothing changes.
 
-**The data.** The new Day writes the same files. 0.3.0, 0.4.0 and 0.4.1 opened data written by the new one with all tasks and all minutes. **(T)** They forget the daily goal and the length of a running countdown when they save. Computers with 0.4.1 and 0.5.0 can sync with each other: the entries have the same form.
+**The data.** The new Day writes the same files. The code of 0.3.0, 0.4.0 and 0.4.1 read data written by the new one: every task was there, and in 0.4 every minute. 0.3.0 doesn't know the minutes and leaves their file alone. **(T)** They forget the daily goal and the length of a running countdown when they save. Computers with 0.4.1 and 0.5.0 can sync with each other: the entries have the same form. **(R)**
 
 **Day (new)** disappears from the app menu, and `day-widget --new` just opens Day. The GTK packages stay, other programs use them.
 
@@ -72,7 +72,7 @@ On clean systems in CI: Ubuntu 22.04, 24.04 and the newest, Debian 12, Fedora. E
 | 6 | a new Day that exits, crashes and hangs; one that breaks a week later must *not* go back |
 | all | an Ubuntu upgrade to a newer Python; then a real PC with GNOME on Wayland, and one with X11 |
 
-**Not tested yet:** other systems than Ubuntu 24.04, a real download of PySide6 in the new way, a disk that is really full (I made the copy command fail instead), a real login on Wayland or X11, and another Python version.
+**Not tested yet:** other systems than Ubuntu 24.04, a real download of PySide6 (I linked libraries that were already here), a disk that is really full (I made the copy command fail instead), a real login on Wayland or X11, and another Python version. The small copy of steps 3 to 6 was thrown away; the real one needs these tests again.
 
 ## For the owner to decide
 
