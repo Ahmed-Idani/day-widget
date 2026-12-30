@@ -13,7 +13,7 @@ from functools import lru_cache
 
 import pixel
 from day.scenes import city, digits, land, stage
-from day.scenes.cells import blank, both, box, cut, dither_row, soft, span
+from day.scenes.cells import blank, box, cut, dither_row, soft, span
 from day.scenes.city import BLACK, LAMP, MAN, RED, SCREEN, WARM
 from day.scenes.hours import AMBER, TEAL, luminance, mix, mixed, rgb, step_of, table
 from day.scenes.nightrain_places import PLACES
@@ -65,7 +65,7 @@ class Layout(stage.Layout):
     """Where things are, in art pixels. The road is what the man stands or sits on: the
     street, the desk, the floor, or the window sill of a tall card."""
 
-    side, head, under_name, least = 23, 7, 38, 0.9
+    first, side, head, under_name, least = 9, 23, 7, 38, 0.9
 
     def rooms(self, m):
         top = self.first + self.name_h + 8 + self.head
@@ -93,7 +93,7 @@ class Layout(stage.Layout):
         self.landmark = self.with_landmark(m) and self.kind != "sofa" and w >= 120
         self.place_x = self.x1 - WIDE - (2 if self.kind != "street" else 6)
         self.man = {"desk": round(w * 0.58), "street": min(round(w * 0.6), w - WIDE - 27),
-                    "sofa": max(10, w - 136)}.get(self.kind, 0)
+                    "sofa": max(8, w * 30 // 180)}.get(self.kind, 0)
 
     def key(self):
         return super().key() + (self.kind, self.x, self.wide)
@@ -109,7 +109,7 @@ class NightRainScene(Stage):
 
     def _tint(self):
         state = self.moment.state
-        return TEAL if state == "break" else WARM, 0.8 if state in ("paused", "rest") else 1.0
+        return TEAL if state == "break" else WARM, 0.87 if state in ("paused", "rest") else 1.0
 
     def _sheets(self, w, h, s):
         m, c = self.moment, self._light()
@@ -208,8 +208,8 @@ class NightRainScene(Stage):
         key = lay.key(), step_of(c.hour)
         share, blink = round(min(1.0, part * 4) * 8) / 8, 0.55 < part < 0.62
         m = self.moment
-        base = lay.road - max(4, min(18, lay.road // 9))
-        q = max(1, min((lay.w - 14) // 39, (base - 24) // 31))
+        base = lay.road - max(4, min(10, lay.road // 9))
+        q = max(1, min((lay.w - 14) // 39, (base - 30) // ROWS))
 
         def words(sheet):
             stage.time_on(sheet, c, m.time)
@@ -247,8 +247,10 @@ def _city(sheet, c, lay, spots):
     if tall >= 40:
         city.clouds(sheet, c, min(130, tall // 2))
         city.far(sheet, c, tall, 11, min(26, tall // 4), min(84, tall // 2))
-    city.towers(sheet, c, spots, lay.top, lay.k, tall)
-    first = lay.bottom + 2
+    half = pixel.text_size(lay.name, lay.name_k)[0] // 2 + 10 if lay.name else 0
+    city.towers(sheet, c, spots, lay.top, lay.k, tall,
+                mast=spots[-1][1] + lay.k * 3 // 2 > lay.w // 2 + half)
+    first = lay.bottom - 2
     if tall - first > 8:
         city.fog(sheet, c, first, tall)
     if lay.kind == "towers":                            # a low card: only the wet street
@@ -279,8 +281,8 @@ def _room(sheet, c, lay, m, bars, across):
     city.window_frame(sheet, c, sill, lay.x0, lay.x1, bars, across)
     if lay.kind == "sill":
         if not lay.landmark:
-            city.cup(sheet, w - 40, sill)
-            city.steam(sheet, w - 36, sill - 8, 0, 14)
+            city.cup(sheet, w - 40, sill, big=True)
+            city.steam(sheet, w - 35, sill - 14, 0, 16)
     elif lay.kind == "sofa":
         x, wide = lay.man, lay.w - 70
         lamp = w - 20
@@ -408,7 +410,8 @@ def _morning(sheet, c, roof):
         sheet.light(masks, rgb("1A1A34"), 0.8)
         low = blank(h)
         for j in range(1, h):
-            low[j] = masks[0][j - 1] & ~masks[0][j]
+            if j > y:
+                low[j] = masks[1][j - 1] & ~masks[1][j]
         sheet.mask(low, rgb("E8583C"), 0.5)
     sheet.rect(0, max(2, roof - 4), w, h, rgb("FFB468"))
     for face, houses, base in _skylines(w, roof):
@@ -466,13 +469,13 @@ def _both_of_us(sheet, x, y, light):
 
 # ───────────────────────── the rare sight ─────────────────────────
 
-COLS, ROWS = 39, 31
+COLS, ROWS = 39, 29
 _TAIL = ((26, 27), (27, 27), (28, 26), (29, 25), (29, 24), (29, 23), (28, 22), (28, 21), (28, 28),
          (27, 28), (26, 28), (30, 25), (30, 24), (30, 23))
-_DARK = {(i + 11, j + 6) for j, row in enumerate(city.CAT_BACK) for i, ch in enumerate(row)
-         if ch == "#"} | {(i, j - 2) for i, j in _TAIL}
-_EYES = [(i, j) for j in (11, 12) for i in (15, 16, 19, 20)]
-_TIP = [(28, 19), (28, 20)]
+_DARK = {(i + 11, j + 5) for j, row in enumerate(city.CAT_BACK) for i, ch in enumerate(row)
+         if ch == "#"} | {(i, j - 3) for i, j in _TAIL}
+_EYES = [(i, j) for j in (10, 11) for i in (15, 16, 19, 20)]
+_TIP = [(28, 18), (28, 19)]
 _TOPS = (3, 0, 4)                       # rows that a tower is lower
 
 
@@ -481,7 +484,7 @@ def _left(lay, q):
 
 
 def _three_towers(sheet, c, lay, base, q):
-    w, x0 = lay.w, _left(lay, q)
+    x0 = _left(lay, q)
     land.sky(sheet, c, base)
     land.stars(sheet, c, max(1, min(base, 60)), 5)
     top = base - ROWS * q - 3
@@ -493,7 +496,7 @@ def _three_towers(sheet, c, lay, base, q):
         sheet.rect(x, y, 1, base - y, rgb("3E5474"), 0.7)
     city.wet_street(sheet, c, base, [("0", x0 + i * 3 * q) for i in range(13)], q, rgb("FFB24A"), 1.0)
     if lay.road > 60:
-        _both_of_us(sheet, lay.w // 2 - 16, lay.road + 2, rgb("FFC060"))
+        _both_of_us(sheet, lay.w // 2 - 16, min(lay.h - 2, base + 20), rgb("FFC060"))
 
 
 def _spot(lay, base, q, i, j):
@@ -575,7 +578,7 @@ class MiniNightRain(MiniStage, NightRainScene):
         window = blank(h)
         window[:floor] = [span(0, panel)] * floor
         out.append(self._keep(("rain", phase), key, lambda sheet: city.rain(
-            sheet, c, phase, both(window, window), floor)))
+            sheet, c, phase, window, floor)))
         if panel >= 28:
             pose = 0 if beat is None else (0, 1, 1, 0)[beat % 16] if beat % 16 < 4 else 0
             out.append(self._keep("room", (key, m.state), room))

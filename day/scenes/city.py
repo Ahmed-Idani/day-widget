@@ -7,6 +7,7 @@ from day.scenes import digits
 from day.scenes.cells import blank, both, box, cut, dither_row, join, move, soft, span
 from day.scenes.figures import rows, sprite
 from day.scenes.hours import mix, rgb
+from day.scenes.land import bands
 
 RED, WARM, SCREEN = rgb("D2222E"), rgb("FFD684"), rgb("7CBCFF")
 LAMP, BLACK, WHITE = rgb("FFC070"), rgb("05060A"), rgb("F0ECE4")
@@ -272,11 +273,14 @@ def clouds(sheet, c, y1, seed=3):
 def fog(sheet, c, y0, y1, most=0.85):
     """Thicker further down, in steps with a dithered seam."""
     n, h, w = 6, sheet.h, sheet.w
-    for i in range(1, n + 1):
-        m, top = blank(h), y0 + (y1 - y0) * i // (n + 1)
-        for y in range(max(0, top - 2), min(h, y1)):
-            m[y] = (1 << w) - 1 if y >= top else dither_row(0.5, y, w)
-        sheet.mask(m, c.fog, 1 - (1 - most) ** (1 / n))
+    masks = [blank(h) for _ in range(n + 1)]
+    for y in range(max(0, y0), min(h, y1)):
+        i, left = divmod((y - y0) * (n + 1), y1 - y0)
+        seam = dither_row(0.5, y, w) if left > (y1 - y0) * 0.75 and i < n else 0
+        masks[i][y] = (1 << w) - 1 & ~seam
+        masks[min(n, i + 1)][y] |= seam
+    for i, m in enumerate(masks):
+        sheet.mask(m, c.fog, most * i / n)
 
 
 def _parts(k):
@@ -340,9 +344,10 @@ def _roof(sheet, c, x, w, y, kind):
         sheet.rect(x + w // 2, y - 15, 1, 1, rgb("FF6A60"))
 
 
-def towers(sheet, c, spots, y, k, base, seed=2, roofs=(1, 0, 3, 2)):
-    """One tower for each character. Its dark windows; those with light come on top."""
-    r, n = random.Random(seed), 0
+def towers(sheet, c, spots, y, k, base, mast=True):
+    """One tower for each character. Its dark windows; those with light come on top.
+    mast: a red light stands on the last tower."""
+    r, n = random.Random(2), 0
     parts, small = _parts(k), k < 4
     dark, pale = [], []
     for ch, x in spots:
@@ -352,7 +357,8 @@ def towers(sheet, c, spots, y, k, base, seed=2, roofs=(1, 0, 3, 2)):
         top = y - (4 if ch == ":" else 6) if k >= 6 else y - 2
         if ch != ":":
             if k >= 8:
-                _roof(sheet, c, tx, tw, top, roofs[n % len(roofs)])
+                last = x == spots[-1][1]
+                _roof(sheet, c, tx, tw, top, 0 if last and mast else (1, 3, 2)[n % 3])
             n += 1
         shade = (0.13, 0, 0.2, 0.05, 0.16)[(n + (ch == ":") * 2) % 5]
         sheet.rect(tx, top, tw, base - top, mix(c.face, c.edge, shade))
@@ -406,21 +412,18 @@ def wet_street(sheet, c, y0, spots, k, colour, light):
     """Every light becomes a long broken streak."""
     w, h, deep = sheet.w, sheet.h, 52
     sheet.rect(0, y0, w, h - y0, c.street[1])
-    for i in range(5):
-        top, m = y0 + deep * (5 - i) // 5, blank(h)
-        for y in range(y0, min(h, top + 2)):
-            m[y] = (1 << w) - 1 if y < top else dither_row(0.5, y, w)
-        sheet.mask(m, c.street[0], 0.3)
-    r, cells = random.Random(3), []
+    bands(sheet, [mix(c.street[0], c.street[1], v / 6) for v in range(7)], y0, y0 + deep)
+    r, near, more = random.Random(3), [], []
     for y in range(y0 + 2, min(h, y0 + deep)):
         far_down = (y - y0) / deep
         if y % 3 == 0:
             continue
         for ch, x in spots:
             for q in range(x, x + (k if ch == ":" else 3 * k), 4):
-                if r.random() < 0.6 - 0.6 * far_down:
-                    cells.append((q, y, 4, 1))
-    sheet.cells(cells, colour, 0.3 * light)
+                if r.random() < 0.52 - 0.6 * far_down:
+                    (near if far_down < 0.4 else more).append((q, y, 4, 1))
+    sheet.cells(near, colour, 0.24 * light)
+    sheet.cells(more, colour, 0.12 * light)
     sheet.rect(0, y0, w, 1, c.fog, 0.9)
     sheet.cells([(r.randrange(w), y0 + 4 + int(r.random() * deep), r.randint(4, 16), 1)
                  for _ in range(26)], c.street[2], 0.13)
@@ -468,9 +471,15 @@ def laptop(sheet, x, y):
     sheet.rect(x + 2, y - 2, 18, 1, rgb("9CCBFF"))
 
 
-def cup(sheet, x, y, colour=RED):
-    sheet.rect(x, y - 5, 5, 5, mix(colour, (0, 0, 0), 0.25))
-    sheet.cells([(x + 4, y - 5, 1, 5), (x + 5, y - 4, 1, 1), (x + 5, y - 2, 1, 1)], colour)
+def cup(sheet, x, y, big=False):
+    if big:
+        sheet.rect(x, y - 11, 11, 11, mix(RED, (0, 0, 0), 0.25))
+        sheet.cells([(x + 7, y - 11, 4, 11), (x + 11, y - 9, 3, 1), (x + 13, y - 9, 1, 6),
+                     (x + 11, y - 4, 3, 1)], RED)
+        sheet.rect(x, y - 11, 11, 1, rgb("FF6A58"))
+        return
+    sheet.rect(x, y - 5, 5, 5, mix(RED, (0, 0, 0), 0.25))
+    sheet.cells([(x + 4, y - 5, 1, 5), (x + 5, y - 4, 1, 1), (x + 5, y - 2, 1, 1)], RED)
 
 
 def floor_lamp(sheet, x, y, tall):

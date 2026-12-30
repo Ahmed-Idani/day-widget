@@ -63,7 +63,7 @@ def test_they_walk_to_the_right_and_stay_away_from_the_landmark():
 def test_sun_and_moon_are_not_behind_those_who_drink_tea():
     for hour in range(0, 24):
         lay = layout(card("wonders", replace(NOW, state="break", hour=hour))[0])
-        c, (x0, _y, w, _h) = colours(step_of(hour)), lay.frame
+        c, (x0, w) = colours(step_of(hour)), lay.frame[::2]
         for at in (c.sun_at, c.moon_at):
             if at is not None:
                 x, _y, r = lay.in_the_sky(at)

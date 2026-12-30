@@ -428,6 +428,9 @@ def test_sun_and_moon_go_from_left_to_right_and_keep_away_from_the_name(theme, s
     for what, long in (("sun_at", 0.075), ("moon_at", 0.058)):
         steps = [s for s in range(STEPS) if getattr(scene.colours(s), what) is not None]
         steps.sort(key=lambda s: getattr(scene.colours(s), what))       # from rising to setting
+        if not steps:                                   # never seen: it rains all day
+            assert theme == "nightrain"
+            continue
         assert len(steps) > 100
         way = []
         for step in steps:
