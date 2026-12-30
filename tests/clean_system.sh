@@ -206,6 +206,11 @@ class GitHub:
             raise urllib.error.HTTPError(request.full_url, 302, "Found", to, None)
         return open("/tmp/newer/" + os.path.basename(request.full_url), "rb")
 
+try:                                    # the open program may have asked the real GitHub already
+    print("asked before:", open(os.path.join(sys.argv[1], "..", "last-check")).read())
+    os.remove(os.path.join(sys.argv[1], "..", "last-check"))
+except OSError:
+    print("not asked before")
 updater = updates.Updater(opener=GitHub())
 assert updater.check(False) is None
 assert updater.check(True) == "99.0.0"
