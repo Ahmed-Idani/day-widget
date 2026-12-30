@@ -1,4 +1,4 @@
-/* Day: one look for the install page, the help site and the panel.
+/* Parasang: one look for the install page, the help site and the panel.
    1 values  2 text  3 parts  4 top of a page  5 install page  6 help site  7 panel
    --s is the size of one art pixel. Pictures are drawn at 1 and shown at --s, so pixels stay whole. */
 
@@ -61,6 +61,9 @@ button::before, .button::before {
 .button:hover { color: var(--ink); }
 button:hover::before, .button:hover::before { filter: brightness(1.1); }
 button:active, .button:active { transform: translateY(3px); }
+/* Google's own button, their picture: not redrawn, not coloured, not resized. A little room to press around it */
+.google { display: inline-block; padding: 5px 0; }
+.google img { width: 180px; height: 40px; image-rendering: auto; }
 button.quiet, .button.quiet { --plate: #3A293A; --shine: #3A293A; --under: #2B1D2B; color: var(--text); }
 .danger { --plate: var(--coral); --shine: #FFD0C0; --under: #94503E; }
 
@@ -81,7 +84,7 @@ button.quiet, .button.quiet { --plate: #3A293A; --shine: #3A293A; --under: #2B1D
 .icon.walk { --i: 9; }
 .icon.ok { --i: 10; }
 .tag { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
-.tag.by { font-weight: 600; }                          /* the maker of Day */
+.tag.by { font-weight: 600; }                          /* the maker of Parasang */
 .tag.by::before { content: none; }
 
 /* fields */
@@ -140,12 +143,12 @@ summary:hover { text-decoration: underline; text-decoration-color: var(--amber);
 .top.lost { background-image: url(art/lost.png); }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 1240px; margin: 0 auto; }
 .logo { flex: none; }
-.logo img { width: 114px; height: 32px; }
+.logo img { width: 132px; height: 24px; }                 /* sharp only at 24, 48, 72 and 96 px high */
 .way { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 22px; }
 .way a { padding: 8px 0; color: var(--text); text-decoration: none; }
 .way a:hover, .way [aria-current] { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; text-decoration-color: var(--amber); }
 .page { max-width: calc(var(--wide) + 32px); margin: 0 auto; padding: 28px 16px 72px; }
-@media (max-width: 350px) { .way { gap: 0 14px; font-size: 15px; } .bar { gap: 8px; } }
+@media (max-width: 350px) { .way { gap: 0 12px; font-size: 15px; } .bar { gap: 8px; } }
 .foot { width: min(1240px, 100% - 32px); margin: 0 auto; padding: 24px 0 40px; color: var(--soft); font-size: 15px; }
 .foot a { color: inherit; }
 .foot a:hover { color: var(--text); }
@@ -188,18 +191,23 @@ summary:hover { text-decoration: underline; text-decoration-color: var(--amber);
 
 .steps { max-width: 1000px; margin: 0 auto; padding: 56px 0 24px; overflow: hidden; }
 .steps li > div, .steps > p { padding: 0 16px; }
-.steps > p.small { max-width: none; font-size: 15px; text-align: center; }
+.steps > p.small { max-width: none; text-wrap: balance; font-size: 15px; text-align: center; }
 .steps li { display: grid; gap: 18px; justify-items: center; text-align: center; margin-bottom: 72px; }
 .steps img { width: calc(180 * var(--s)); height: calc(212 * var(--s)); clip-path: var(--cut); max-width: none; }
 .steps p { max-width: 19em; font-size: 19px; }
 .steps h3 { font-size: 30px; line-height: 44px; }
 
-.journeys { padding: 24px 0 72px; text-align: center; }
-.journeys > p { max-width: 34em; margin: 6px auto 26px; padding: 0 16px; }
-.journeys ul { display: grid; grid-template-columns: 1fr 1fr; gap: 34px 4px; }
-.journeys .view { --s: 1px; position: relative; height: calc(166 * var(--s)); overflow: hidden; }
-.journeys img { position: absolute; bottom: 0; left: calc(50% - 90 * var(--s)); width: calc(180 * var(--s)); height: calc(166 * var(--s)); }
-.journeys h3 { margin-top: 10px; }
+.word { max-width: 36em; margin: 0 auto; padding: 48px 24px 0; font-size: 20px; text-align: center; text-wrap: balance; }
+
+/* five: the first one big and two by two below it, or three and two */
+.themes { padding: 24px 0 72px; text-align: center; }
+.themes > p { max-width: 34em; margin: 6px auto 26px; padding: 0 16px; }
+.themes ul { --s: 1px; max-width: 364px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 34px 4px; }
+.themes li { width: min(180 * var(--s), 50% - 2px); overflow: hidden; }
+.themes li:first-child { --s: 2px; width: 100%; }
+.themes img { width: calc(180 * var(--s)); height: calc(128 * var(--s)); max-width: none; margin-left: calc(50% - 90 * var(--s)); }
+.themes h3 { margin-top: 10px; }
+.themes li p { padding: 0 6px; font-size: 15px; text-wrap: balance; }
 
 .part { max-width: calc(var(--wide) + 32px); margin: 0 auto; padding: 24px 16px 56px; }
 .part h2 { margin-bottom: 14px; }
@@ -216,6 +224,7 @@ summary:hover { text-decoration: underline; text-decoration-color: var(--amber);
   .steps li > div { padding: 0; }
 }
 @media (min-width: 800px) {
+  .logo img { width: 264px; height: 48px; }
   .hero, .top { --s: 3px; }
   .hero { --low: 40; max-height: 700px; padding-top: 22px; }
   .hero h1 { font-size: 30px; margin-top: 14px; }
@@ -224,10 +233,9 @@ summary:hover { text-decoration: underline; text-decoration-color: var(--amber);
   .page { padding-top: 40px; }
   body { font-size: 18px; }
 }
-@media (min-width: 362px) { .journeys .view { --s: 2px; } }
-@media (min-width: 722px) { .journeys .view { --s: 3px; } }
-@media (min-width: 1100px) { .journeys ul { grid-template-columns: repeat(4, 1fr); } .journeys .view { --s: 2px; } }
-@media (min-width: 1442px) { .journeys .view { --s: 3px; } }
+@media (min-width: 740px) { .themes ul { --s: 2px; max-width: none; } .themes li p { font-size: 17px; } .themes li:first-child { --s: 4px; width: 724px; } }
+@media (min-width: 1100px) { .themes li:first-child { --s: 2px; width: 360px; } }
+@media (min-width: 1640px) { .themes ul, .themes li:first-child { --s: 3px; } .themes li:first-child { width: 540px; } }
 @media (min-width: 1100px) and (min-height: 700px) { .hero { --s: 4px; --low: 52; max-height: 800px; } .hero h1 { font-size: 34px; margin-top: 10px; } }
 @media (min-width: 1800px) and (min-height: 900px) { .hero { --s: 5px; max-height: 1000px; } .hero h1 { font-size: 40px; } }
 @media (min-width: 1900px) { .steps { --s: 3px; max-width: 1400px; } .steps li { grid-template-columns: 540px 1fr !important; } .steps li:nth-child(even) { grid-template-columns: 1fr 540px !important; } .steps p { font-size: 22px; } }

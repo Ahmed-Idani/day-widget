@@ -14,7 +14,7 @@ import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
 import d as D  # noqa: E402
-from eng import (C, DUNE, SANDLIGHT, blur, dunes, giant_w, h, mix, moon, ridge, ripples,  # noqa: E402
+from eng import (C, DUNE, SANDLIGHT, blur, dunes, h, mix, moon, ridge, ripples,  # noqa: E402
                  stars)
 
 ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../art/")
@@ -256,7 +256,7 @@ def quiet():
     save(c, "quiet", 64)
 
 
-# ── the app, and the four journeys ──
+# ── the app, and the five themes ──
 def small(name, crop=None):
     """run a scene of the mockups and keep it at one pixel per pixel"""
     got = []
@@ -274,19 +274,14 @@ def app():
         save(small(name), "app-" + to)
 
 
-def journeys():
-    D.title = D.pausestop = D.slab = lambda *a, **k: None
-
-    def no_time(c, t, x, y, k, gap, *a, **kw):
-        return c.mask(), c.mask(), giant_w(t, k, gap)
-    D.build = no_time
-    D.giant = lambda c, *a: (c.mask(), c.mask(), 0)
-    D.MONKEY = ["."]                                   # they sit on the walls
-    D.d_land = lambda: D.desert(n=3, cx=106).save("")
-    save(small("d_land", crop=(6, 172)), "journey-desert")
-    save(small("s_focus", crop=(20, 186)), "journey-sea")
-    save(small("f_focus", crop=(22, 188)), "journey-forest")
-    save(small("i_focus", crop=(8, 174)), "journey-wonders")
+def themes():
+    """The same minute in the five themes, cut out of the finished pictures (<letter>_focus.png, three
+    screen pixels to one). FINISHED: the folders they are in, as long as they aren't all in docs/design."""
+    where = os.environ.get("FINISHED", os.path.join(ART, "../..")).split(":")
+    for letter, name in zip("dsfin", ("desert", "sea", "forest", "wonders", "rain")):
+        found = next(p for p in (f"{w}/{letter}_focus.png" for w in where) if os.path.exists(p))
+        im = Image.open(found).convert("RGB").resize((180, 212), Image.Resampling.NEAREST)
+        im.crop((0, 45, 180, 173)).quantize(128, dither=Image.Dither.NONE).save(ART + f"theme-{name}.png", optimize=True)
 
 
 ICONS = {   # 11 x 11 each, side by side in this order; day.css counts them
@@ -344,7 +339,7 @@ def places():
 
 ALL = {"hero": lambda: [hero(t) for t in TIMES], "walk": lambda: [walk(t) for t in TIMES],
        "moon": lambda: [sky_ball(t) for t in TIMES], "ground": ground, "camp": camp, "town": town, "lost": lost,
-       "quiet": quiet, "app": app, "journeys": journeys,
+       "quiet": quiet, "app": app, "themes": themes,
        "icons": icons, "places": places}
 for n in sys.argv[2:] or ALL:
     ALL[n]()

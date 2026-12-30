@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
-  <title>Day: a focus timer in the desert</title>
+  <title>Parasang: a focus timer in the desert</title>
   <meta name="description" content="Start the timer, and a caravan crosses the desert while you focus. Free and open source.">
   <meta name="theme-color" content="#150C15">
   <link rel="icon" href="../art/icon.svg" type="image/svg+xml">
@@ -21,9 +21,9 @@
     <div class="desert" aria-hidden="true"><i class="light"></i><i class="mate"></i><i class="salt"></i><i class="camel"></i><i class="man"></i></div>
     <div class="moon" aria-hidden="true"></div>
     <div class="bar">
-      <a class="logo" href="#"><img src="../art/logo.svg" width="114" height="32" alt="Day"></a>
+      <a class="logo" href="#"><img src="../art/logo.svg" width="132" height="24" alt="Parasang"></a>
       <nav class="way" aria-label="Main">
-        <a href="../help/list.html">Help</a>
+        <a href="#help">Help</a>
         <a href="https://github.com/Ahmed-Idani/day-widget">GitHub</a>
       </nav>
     </div>
@@ -33,6 +33,8 @@
   </header>
 
   <main>
+    <p class="word">A parasang is an old measure of the road: about one hour on foot.</p>
+
     <section class="steps" id="what" aria-labelledby="what-title">
       <h2 id="what-title" class="unseen">What it does</h2>
       <ol>
@@ -68,14 +70,15 @@
       <p class="small soft">The names and hours in the pictures are made up.</p>
     </section>
 
-    <section class="journeys" aria-labelledby="journeys-title">
-      <h2 id="journeys-title">Four journeys</h2>
-      <p data-release>Choose where you travel. Three are roads of Ibn Battuta, who was on his way for almost thirty years.</p>
+    <section class="themes" aria-labelledby="themes-title">
+      <h2 id="themes-title">Five themes</h2>
+      <p data-release>The same minute in five worlds. Three are roads of Ibn Battuta, who was on his way for almost thirty years.</p>
       <ul>
-        <li><div class="view"><img data-release loading="lazy" src="../art/journey-desert.png" width="180" height="166" alt="Two camels and a man with a lamp on a dune at sunset"></div><h3>Desert</h3><p class="soft">The Sahara, 1352</p></li>
-        <li><div class="view"><img data-release loading="lazy" src="../art/journey-sea.png" width="180" height="166" alt="A wooden ship with one big sail under the moon"></div><h3>Sea</h3><p class="soft">India to China, 1341</p></li>
-        <li><div class="view"><img data-release loading="lazy" src="../art/journey-forest.png" width="180" height="166" alt="Three travellers with a lamp in a forest, and lights on the way up a mountain"></div><h3>Forest</h3><p class="soft">Ceylon, 1344</p></li>
-        <li><div class="view"><img data-release loading="lazy" src="../art/journey-wonders.png" width="180" height="166" alt="A page of a painted book: a giant bird under a crescent moon, and a caravan on golden hills"></div><h3>Book of wonders</h3><p class="soft">Creatures people believed in</p></li>
+        <li><img data-release loading="lazy" src="../art/theme-desert.png" width="180" height="128" alt="24:13 as a building in the sand at dusk, with a small caravan in front of it"><h3>Desert</h3><p class="soft">Across the Sahara</p></li>
+        <li><img data-release loading="lazy" src="../art/theme-sea.png" width="180" height="128" alt="24:13 stands on a giant ship, and a small boat with one sail follows it"><h3>Sea</h3><p class="soft">From Jidda to China</p></li>
+        <li><img data-release loading="lazy" src="../art/theme-forest.png" width="180" height="128" alt="24:13 built of giant trees, and three travellers with a lamp below"><h3>Forest</h3><p class="soft">From Lebanon to Sylhet</p></li>
+        <li><img data-release loading="lazy" src="../art/theme-wonders.png" width="180" height="128" alt="24:13 painted in gold on a blue page, over a small picture of a camel and a traveller"><h3>Book of wonders</h3><p class="soft">Tales that people told</p></li>
+        <li><img data-release loading="lazy" src="../art/theme-rain.png" width="180" height="128" alt="24:13 as lit windows of towers in the rain, a man at his desk and a cat at the window"><h3>Night Rain</h3><p class="soft">One lamp, one cat</p></li>
       </ul>
     </section>
 
@@ -90,7 +93,7 @@
       <p id="windows"><b>Windows:</b> not yet. <a href="https://github.com/Ahmed-Idani/day-widget/issues/2">Follow it on GitHub</a>.</p>
       <p id="mac"><b>Mac:</b> not yet. <a href="https://github.com/Ahmed-Idani/day-widget/issues/3">Follow it on GitHub</a>.</p>
       <details>
-        <summary>Remove Day</summary>
+        <summary>Remove Parasang</summary>
         <div class="command">
           <pre><code id="cmd-uninstall">curl -fsSL https://raw.githubusercontent.com/<wbr>Ahmed-Idani/<wbr>day-widget/<wbr>main/install.sh | bash -s -- --uninstall</code></pre>
           <button type="button" data-copy="cmd-uninstall" hidden>Copy</button>
@@ -103,19 +106,19 @@
       <h2 id="privacy-title">Private</h2>
       <ul class="three">
         <li>No account needed. What you do stays on your computer, unless you join a group or turn on sync.</li>
-        <li>Your group sees a name you choose, and your hours. Day keeps no email and no real name.</li>
-        <li>No ads and no tracking, in Day and on this page.</li>
+        <li>Your group sees a name you choose, and your hours. Parasang keeps no email and no real name.</li>
+        <li>No ads and no tracking, in Parasang and on this page.</li>
       </ul>
     </section>
 
-    <section class="part" aria-labelledby="help-title">
+    <section class="part" id="help" aria-labelledby="help-title">
       <h2 id="help-title">Questions?</h2>
-      <p><a class="button quiet" href="../help/list.html">Go to the help page</a></p>
+      <p><a class="button quiet" data-release href="https://day-api.ahmedbuilds.dev/help">Go to the help page</a></p>
     </section>
   </main>
 
   <footer class="foot">
-    <p>Day is free and open source, under the <a href="https://github.com/Ahmed-Idani/day-widget/blob/main/LICENSE">MIT license</a>.</p>
+    <p>Parasang is free and open source, under the <a href="https://github.com/Ahmed-Idani/day-widget/blob/main/LICENSE">MIT license</a>.</p>
   </footer>
 </body>
 </html>
