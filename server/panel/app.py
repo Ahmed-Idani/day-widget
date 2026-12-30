@@ -22,7 +22,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from server import db
-from server.panel import pages, people
+from server.panel import database, pages, people
 from server.panel.login import Login, Refused
 from server.panel.numbers import Prometheus
 
@@ -119,6 +119,10 @@ def create_app(env=None, clock=time.time, keys=None, prometheus=None):
             raise HTTPException(403, "Use the button.")
         row = one(c, who)
         return pages.person(row, int(clock()), stage, people.ONLINE, people.show(c, asks, who))
+
+    @app.get("/database")
+    def tables(c=Depends(con)):
+        return pages.database(database.tables(c), database.now(c), database.steps(c), database.slow(c), stage)
 
     app.mount("/static", StaticFiles(directory=HERE / "static"))
     return app

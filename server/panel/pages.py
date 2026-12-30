@@ -2,6 +2,7 @@
 import datetime as dt
 import html
 
+from server.panel.database import levels
 from server.panel.numbers import one
 
 SOFT = "unknown"
@@ -15,7 +16,7 @@ def e(text):
 def page(title, body, here="", env="production"):
     example = "" if env == "production" else f'<p class="example">This is {e(env)}, not production.</p>'
     way = "".join(f'<a href="{to}"{" aria-current=page" if to == here else ""}>{name}</a>'
-                  for to, name in (("/", "Home"), ("/people", "People")))
+                  for to, name in (("/", "Home"), ("/people", "People"), ("/database", "Database")))
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><meta name="theme-color" content="#070820"><title>{e(title)}: Day</title>
@@ -206,6 +207,75 @@ def person(p, now, env, online_for, shown=None):
 {bars([(x, d["tasks"], many(d["tasks"], "task")) for x, d in zip(label, days)], "Finished tasks on each day", "teal")}{ends}</section>
 <section class="wide"><h2>Groups</h2>{table(("Name", "", "People", "Since"), groups, (2,)) if groups else "<p>In no group.</p>"}</section>
 <div class="wide">{private}</div></div>""", "/people", env)
+
+
+# ── the database ──
+
+BOX, GAP, LINE, HEAD = 250, 90, 22, 34
+
+
+def drawing(tables):
+    """The tables and what points at what: the ones that others belong to stand on the left, with the lonely ones under them."""
+    where, level, heights = {}, levels(tables), {}
+    for t in sorted(tables, key=lambda t: (level[t["name"]] is None, t["name"])):
+        n = level[t["name"]] or 0
+        y = heights.get(n, 30)
+        where[t["name"]] = (n * (BOX + GAP) + 10, y, n)
+        heights[n] = y + HEAD + LINE * len(t["columns"]) + 26
+    lines, boxes = [], []
+    for t in tables:
+        x, y, n = where[t["name"]]
+        rows = []
+        for i, c in enumerate(t["columns"]):
+            at = y + HEAD + LINE * i + 11
+            rows.append(f'<text class="{"key" if c["key"] else ""}" x="{x + 12}" y="{at + 5}">{e(c["name"])}</text>'
+                        f'<text class="type" x="{x + BOX - 12}" y="{at + 5}">{e(SHORT.get(c["type"], c["type"]))}</text>')
+            if c["points"] in where and c["points"] != t["name"]:
+                px, py, pn = where[c["points"]]
+                to, turn = py + HEAD + 11, x - 14 - 7 * (len(lines) % 9)
+                if pn == n - 1:
+                    way = f"M{x} {at}H{turn}V{to}H{px + BOX}"
+                else:                                               # over the tables in between
+                    way = f"M{x} {at}H{turn}V{10 + 5 * (len(lines) % 3)}H{px + BOX + 12}V{to}H{px + BOX}"
+                lines.append(f'<path d="{way}"><title>{e(t["name"])}.{e(c["name"])} belongs to {e(c["points"])}</title></path>')
+        boxes.append(f'<g><title>{e(t["about"])}</title><rect class="box" x="{x}" y="{y}" width="{BOX}" height="{HEAD + LINE * len(t["columns"]) + 6}"/>'
+                     f'<rect class="title" x="{x}" y="{y}" width="{BOX}" height="{HEAD - 6}"/>'
+                     f'<text class="table" x="{x + 12}" y="{y + 19}">{e(t["name"])}</text>{"".join(rows)}</g>')
+    wide, high = max((x for x, _y, _n in where.values()), default=0) + BOX + 10, max(heights.values(), default=0)
+    return (f'<div class="scroll" tabindex="0" role="region" aria-label="Drawing of the tables"><svg class="map" width="{wide}" height="{high}" '
+            f'viewBox="0 0 {wide} {high}" shape-rendering="crispEdges" role="img" aria-label="{len(tables)} tables and how they belong together. '
+            f'The same is written below.">{"".join(lines)}{"".join(boxes)}</svg></div>')
+
+
+SHORT = {"timestamp with time zone": "time", "bigint": "big number", "integer": "number", "double precision": "number"}
+
+
+def database(tables, now, steps, slow, env):
+    numbers = (("Size", size(now["bytes"])), ("Connections", f'{now["connections"]} of {now["most"]}'),
+               ("Waiting for a lock", now["waiting"]), ("Deadlocks", now["deadlocks"]),
+               ("Read from memory", SOFT if now["memory"] is None else f'{now["memory"]:.0%}'), ("Postgres", now["version"].split(" ")[0]))
+    sizes = [f'<tr><td><a href="#{e(t["name"])}">{e(t["name"])}</a></td><td class="right">{t["rows"]:,}</td><td class="right">{size(t["bytes"])}</td></tr>'
+             for t in sorted(tables, key=lambda t: -t["bytes"])]
+    if slow is None:
+        asked = "<p>This database doesn't keep that.</p>"
+    elif not slow:
+        asked = "<p>Nothing was asked yet.</p>"
+    else:
+        asked = table(("Question", "Times", "Each"), [f'<tr><td><code>{e(" ".join(q["query"].split())[:300])}</code></td><td class="right">{q["calls"]:,}</td>'
+                                                       f'<td class="right">{q["ms"]:.1f} ms</td></tr>' for q in slow], (1, 2))
+    words = "".join(
+        f'<section id="{e(t["name"])}"><h3>{e(t["name"])}</h3><p>{e(t["about"])}</p>' + table(("Column", "Kind", "What it is"), [
+            f'<tr><td>{e(c["name"])}</td><td>{e(SHORT.get(c["type"], c["type"]))}</td><td class="long">{e(c["about"])}'
+            + (f' <a href="#{e(c["points"])}">{e(c["points"])}</a>' if c["points"] else "") + "</td></tr>" for c in t["columns"]]) + "</section>"
+        for t in tables)
+    ran = [f'<tr><td>{e(s["name"])}</td><td>{s["ran"]:%d %b %Y, %H:%M} UTC</td></tr>' for s in steps]
+    return page("Database", f"""<h1>{many(len(tables), "table")}</h1><p class="soft">Drawn from the database just now. It shows how it is built, not what is in it.</p>
+<dl class="facts">{"".join(f"<div><dt>{name}</dt><dd>{e(value)}</dd></div>" for name, value in numbers)}</dl>
+<div class="tiles"><section class="wide"><h2>How it belongs together</h2>{drawing(tables)}</section>
+<section><h2>Size of each</h2>{table(("Table", "Rows, about", "Size"), sizes, (1, 2))}</section>
+<section><h2>What takes longest</h2>{asked}</section>
+<section class="wide"><h2>Changes to the tables</h2>{table(("Step", "Ran"), ran)}</section>
+<section class="wide words"><h2>What everything is</h2>{words}</section></div>""", "/database", env)
 
 
 def sentence(title, text, env="production"):

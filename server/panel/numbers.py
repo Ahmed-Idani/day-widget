@@ -12,7 +12,7 @@ def queries(env):
     pods = f'namespace="day-{env}", pod=~"day-.*"'
     return {
         "up": f'count(up{{job="day", env="{env}"}} == 1) or vector(0)',
-        "wanted": f'max(kube_deployment_spec_replicas{{namespace="day-{env}", deployment="day"}})',
+        "wanted": f'max(rollout_info_replicas_desired{{namespace="day-{env}", name="day"}})',
         "db": f'min(day_db_up{{env="{env}"}})',
         "slow": f"histogram_quantile(0.95, sum by (le) (rate(day_request_seconds_bucket{day}[1h])))",
         "failed": f'sum(increase(day_requests_total{{env="{env}", status=~"5.."}}[1h])) or vector(0)',
