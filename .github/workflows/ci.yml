@@ -38,7 +38,7 @@ jobs:
             tests/test_release.py tests/test_ci.py tests/test_look.py tests/test_scenes.py \
             tests/test_updates.py tests/test_timelog.py tests/test_analytics.py tests/test_account.py tests/test_teams.py tests/test_sync.py \
             tests/test_viewmodels.py tests/test_platform.py tests/test_onlyone.py tests/test_preview.py \
-            tests/test_architecture.py tests/test_repaint.py tests/test_journey.py
+            tests/test_architecture.py tests/test_repaint.py tests/test_journey.py tests/test_stage.py tests/test_sea.py
 
   # The optional server (server/): its tests, its scripts, and that its image builds.
   server:
@@ -136,7 +136,7 @@ jobs:
       - name: Qt tests
         env:
           QT_QPA_PLATFORM: offscreen
-        run: /tmp/qt/bin/python -m pytest -q -p no:cacheprovider -rs tests/test_qt_painter.py tests/test_qt_ui.py tests/test_qt_time.py tests/test_qt_groups.py tests/test_qt_settings.py tests/test_qt_repaint.py tests/test_qt_sync.py tests/test_qt_journey.py
+        run: /tmp/qt/bin/python -m pytest -q -p no:cacheprovider -rs tests/test_qt_painter.py tests/test_qt_ui.py tests/test_qt_time.py tests/test_qt_groups.py tests/test_qt_settings.py tests/test_qt_repaint.py tests/test_qt_sync.py tests/test_qt_stage.py
 
   install:
     needs: changes

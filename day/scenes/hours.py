@@ -116,10 +116,13 @@ def lit(c, colour):
     return tuple(p * (0.35 + 0.65 * q) for p, q in zip(colour, c.air))
 
 
+def luminance(colour):
+    """How bright a colour is for the eye, 0..1."""
+    r, g, b = (v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in colour)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
 def contrast(a, b):
     """How much two colours differ for the eye, as in WCAG: 1 (the same) to 21."""
-    def light(colour):
-        r, g, b = (v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in colour)
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b
-    low, high = sorted((light(a), light(b)))
+    low, high = sorted((luminance(a), luminance(b)))
     return (high + 0.05) / (low + 0.05)

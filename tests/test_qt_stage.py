@@ -1,4 +1,4 @@
-"""The journey scene in Qt: the same pixels as cairo, and repainting only what changed leaves
+"""The scenes of the timer page in Qt: the same pixels as cairo, and repainting only what changed leaves
 the same picture as painting everything. Skipped without PySide6 (or pycairo)."""
 import os
 import sys
@@ -14,8 +14,8 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from day.qt.painter import Picture  # noqa: E402
-from day.scenes.journey import STATES, JourneyScene, MiniJourney, Moment  # noqa: E402
-from scene_pictures import Bitmap, Host  # noqa: E402
+from day.scenes.stage import STATES, Moment  # noqa: E402
+from scene_pictures import THEMES, Bitmap, Host  # noqa: E402
 from test_qt_painter import with_cairo, with_qt  # noqa: E402
 
 NOW = Moment("24:13", "Thésis", "running", 0.4, 18.75, 7)
@@ -23,6 +23,8 @@ SIZE = (330, 400)
 # Both round translucent colours, each in its own way (tests/test_qt_painter.py). Here
 # up to five translucent layers lie on top of each other, so it adds up to a little more.
 COLOUR_TOLERANCE = 4
+
+every_theme = pytest.mark.parametrize("theme", list(THEMES))
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -36,25 +38,27 @@ def assert_same(w, h, draw):
     assert max(abs(x - y) for x, y in zip(a, b)) <= COLOUR_TOLERANCE
 
 
-def made(moment, size=SIZE, make=JourneyScene):
+def made(theme, moment, size=SIZE, mini=False):
     host = Host(size)
-    scene = make(host)
+    scene = THEMES[theme][mini](host)
     scene.start()
     scene.show(moment)
     return scene, host
 
 
+@every_theme
 @pytest.mark.parametrize("state", STATES)
-def test_qt_and_cairo_draw_alike(state):
-    scene, host = made(replace(NOW, state=state))
+def test_qt_and_cairo_draw_alike(theme, state):
+    scene, host = made(theme, replace(NOW, state=state))
     assert_same(*SIZE, scene.draw)
     scene.goal_reached()
     host.t += 3
     assert_same(*SIZE, scene.draw)
 
 
-def test_the_mini_mode_is_alike_too():
-    assert_same(352, 64, made(NOW, (352, 64), MiniJourney)[0].draw)
+@every_theme
+def test_the_mini_mode_is_alike_too(theme):
+    assert_same(352, 64, made(theme, NOW, (352, 64), mini=True)[0].draw)
 
 
 def paint(image, picture, region):
@@ -68,11 +72,12 @@ def canvas(size):
     return QImage(*size, QImage.Format.Format_ARGB32_Premultiplied)
 
 
+@every_theme
 @pytest.mark.parametrize("state, event", [("running", None), ("running", "goal_reached"),
-                                          ("running", "rukh"), ("break", None),
+                                          ("running", "rare"), ("break", None),
                                           ("done", "goal_reached")])
-def test_partial_repaints_leave_the_same_pixels(state, event):
-    scene, host = made(replace(NOW, state=state, hour=22))
+def test_partial_repaints_leave_the_same_pixels(theme, state, event):
+    scene, host = made(theme, replace(NOW, state=state, hour=22))
     whole, shown = QRegion(0, 0, *SIZE), canvas(SIZE)
     shown.fill(0)
     on_screen = Picture()
@@ -94,9 +99,10 @@ def test_partial_repaints_leave_the_same_pixels(state, event):
         assert shown == new, i
 
 
-def test_the_picture_maker_paints_like_qt():
+@every_theme
+def test_the_picture_maker_paints_like_qt(theme):
     """tests/scene_pictures.py is what people look at, so it must tell the truth."""
-    scene, _host = made(NOW)
+    scene, _host = made(theme, NOW)
     mine, image, picture = Bitmap(*SIZE), canvas(SIZE), Picture()
     scene.draw(mine)
     image.fill(0xFF000000)

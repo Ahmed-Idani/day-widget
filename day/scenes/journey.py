@@ -66,7 +66,7 @@ class JourneyScene(Stage):
         out = [self._keep("sky", (base, lay.name_y, lay.name_h),
                           lambda sheet: _back(sheet, c, lay), near.cover)]
         if event == "rare":
-            out.append(self._keep("rukh", part, lambda sheet: _fly(sheet, c, lay, part)))
+            out.append(self._keep("rukh", (base, part), lambda sheet: _fly(sheet, c, lay, part)))
         if town:
             out.append(self._keep("town", base, lambda sheet: _town(sheet, c, lay), near.cover))
             lit = min(1.0, part * 1.4) if event == "goal" else 1.0
@@ -85,7 +85,7 @@ class JourneyScene(Stage):
                                   lambda sheet: _mirror(sheet, c, lay, m.time, tint)))
         out.append(road)
         if event == "goal" and not town:
-            out.append(self._keep("meet", part,
+            out.append(self._keep("meet", (base, part),
                                   lambda sheet: _come_to_meet(sheet, c, lay, part)))
         if lay.people:
             out += self._people(c, lay)

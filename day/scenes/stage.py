@@ -225,6 +225,8 @@ class Stage:
         name, begin = self.event
         if not 0 <= self.host.now() - begin < (GOAL_S if name == "goal" else RARE_S):
             return None
+        if name == "rare" and not self._rare_now():     # the night ended while it played
+            return None
         return name
 
     def _begin(self, name):

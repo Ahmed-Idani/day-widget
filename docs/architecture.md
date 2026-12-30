@@ -42,7 +42,9 @@ Day is a small desktop widget written in Python. One UI toolkit, **Qt** (through
 | `day/pixel.py` | The 5×7 pixel font, stepped shapes, dunes, the worm path. | `canvas` |
 | `day/canvas.py` | The `Canvas` protocol: the only drawing calls scenes and pixel helpers may use. | stdlib |
 | `day/scenes/` | One module per scene (`desert.py`, `nightshift.py`) plus the `Scene` protocol and the `SCENES` registry in `__init__.py`. | `canvas`, `pixel`, `look` |
-| `day/scenes/journey.py` | `JourneyScene`, `MiniJourney`, `Moment`: the new desert, not in `SCENES` yet. Its parts: `cells.py` (bit masks, dithering), `hours.py` (all colours by the hour), `digits.py`, `land.py`, `figures.py`, `places.py` (20 landmarks), `plates.py`. | `pixel` |
+| `day/scenes/stage.py` | The new scenes of the timer page, not in `SCENES` yet. `Stage` is what all of them share: the `Moment`, frames, events, kept parts, layout, mini mode. A theme adds its colours and its sheets, and needs nobody who walks. | `pixel` |
+| `day/scenes/journey.py`, `sea.py` | One theme each: `JourneyScene`/`MiniJourney` (desert), `SeaScene`/`MiniSea`. Their landmarks are in `places.py`, `sea_places.py`; ships in `ships.py`. | `stage` |
+| `cells.py`, `hours.py`, `digits.py`, `land.py`, `pen.py`, `figures.py`, `plates.py` in `day/scenes/` | Drawing for all themes: bit masks and dithering, colours by the hour, the time, sky and ground, small drawings, people, names and buttons. | `pixel` |
 | `day/repaint.py` | `Recording`, a canvas that writes the drawing steps down, and `changed()`: which rectangles differ between two frames. | stdlib |
 | `day/viewmodels.py` | What each page shows: titles, the empty message, ring value, task rows in order, setting choices. Pure functions of `Store` + `Look` + today. | `core`, `look` |
 | `day/timelog.py` | `TimeLog`: time entries and the running one, in `time.json`. Estimates of older versions are kept and synced, but not shown. | stdlib |
@@ -68,9 +70,9 @@ These are the seams. Change them on purpose, in their own PR.
 
 A scene **rests** when nobody looks: 60 seconds after the UI last called `noticed()` (the pointer came over the card) `interval()` is None and no timer runs. Finishing a task wakes it too.
 
-**The journey scene** (`day/scenes/journey.py`) keeps this contract and adds `show(moment) -> bool`. A `Moment` holds everything the picture depends on: `time` (the text), `name`, `state` (`idle`, `running`, `paused`, `break`, `rest`, `done`), `progress` (0..1 of the way), `hour` (0..24, local), `place` (1 to 20, a name from `docs/design/story.md`, or None) and `foot` (pixels kept free under the road for buttons). Odd values are repaired, never raised. The page calls `show()` when something changes and repaints if it returns True; that works with animations off too. `goal_reached()` and `rukh()` play a short event once, `skip()` ends it. `MiniJourney` is the same for the small window; `button()` says where its button is.
+**The scenes of the timer page** (`Stage` in `day/scenes/stage.py`) keep this contract and add `show(moment) -> bool`. A `Moment` holds everything the picture depends on: `time` (the text), `name`, `state` (`idle`, `running`, `paused`, `break`, `rest`, `done`), `progress` (0..1 of the way), `hour` (0..24, local), `place` (1 to 20, a name from the theme's story, or None) and `foot` (pixels kept free under the road for buttons). Odd values are repaired, never raised. The page calls `show()` when something changes and repaints if it returns True; that works with animations off too. `goal_reached()` and `rare()` play a short event once, `skip()` ends it; `rare()` is False when it is not the hour for it. Every theme has a second class for the small window (`MiniJourney`, `MiniSea`); `button()` says where its button is.
 
-It picks the size of its art pixels itself (about 180 across) and keeps the parts that stay the same (`Sheet`s) between frames. Look at it without the app: `PYTHONPATH=. python tests/scene_pictures.py OUT [name ...]`.
+They pick the size of their art pixels themselves (about 180 across) and keep the parts that stay the same (`Sheet`s) between frames. A new theme is a `Stage` with `colours`, `place_number` and `_sheets()`, a line in `THEMES` in `tests/scene_pictures.py` (then `tests/test_stage.py` checks it like the others) and a test file for what only it has. Look at a scene without the app: `PYTHONPATH=. python tests/scene_pictures.py OUT [theme] [name ...]`.
 
 **Repainting.** A scene always draws its whole picture and knows nothing of this. In Qt each frame is drawn into a `Recording` first, `changed()` compares it with the one before, and only the rectangles that differ are repainted, with the text on top of them. `Picture` in `painter.py` keeps the last recording (rectangles, no pixels), so when something in front of the scene is repainted the scene is not asked again. Repainting the whole card (`card.update()`) always draws the scene anew, so after a change of theme, size, page or progress call that and nothing old is left. The pixel-art widgets (`Drawn` in `widgets.py`) are painted from a recording in the same way.
 
@@ -128,7 +130,7 @@ On Linux the app sets `QT_QPA_PLATFORM=xcb` (XWayland) under Wayland, because Wa
 |---|---|---|
 | Unit | `core`, `look`, `themes`, `viewmodels`, `updates`, `platform`, `pixel` | no |
 | Scene contract | every scene through the strict fake `Canvas` | no |
-| Journey scene | every state, hour, place and size, odd input, frames, contrast (`tests/test_journey.py`); in Qt (`tests/test_qt_journey.py`) | no |
+| Timer scenes | every theme, state, hour, place and size, odd input, frames, contrast (`tests/test_stage.py`, and a file for each theme); in Qt (`tests/test_qt_stage.py`) | no |
 | Canvas | every scene, the font, checkbox and ring drawn through cairo and through `day/qt/painter.py`: the same pixels (`tests/test_qt_painter.py`) | no (offscreen) |
 | Repainting | the window after many partial repaints against a whole one: the same pixels (`tests/test_qt_repaint.py`) | no (offscreen) |
 | Sync | several computers against a pretend server and against `server/app.py`, and random storms (`tests/sync_world.py`) | no |
