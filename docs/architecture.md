@@ -30,11 +30,11 @@ Day is a small desktop widget written in Python. One UI toolkit, **Qt** (through
 
 **Where the move stands (December 2026).** In `day/` already: `viewmodels.py` (the today page), `tracking.py` (the time page), `teams.py` (the groups page), `platform.py` (where data lives) and `day/qt/` with all pages, the window, the widgets and the painter. Still at the top level, to move later: `day_core.py`, `themes.py`, `look.py`, `pixel.py`, `scenes.py` with `desert.py` and `nightshift.py`, `updates.py`. Until `day/canvas.py` exists, the drawing calls are `scenes.DRAW_CALLS`. Run the Qt UI from the repository root with `python -m day.qt.app`.
 
-**Two interfaces, until GTK goes.** Installs open the GTK widget. `install.sh --new` adds the venv and a second launcher, whose `day-widget --new` restarts itself with the venv's Python (`day/preview.py`), inside a systemd scope with a memory and CPU limit where that works. Two running programs would overwrite each other's `data.json`, so whoever shows the widget holds a lock on `data.json.lock` (`day/onlyone.py`). Starting the other interface sends the holder SIGTERM and waits for the lock before it reads the file; if the holder stays, it does not start. Day 0.3.0 has no lock, so the Qt UI also looks for its D-Bus name. Going back to 0.3.0 while the Qt UI runs is the one case nobody checks; the installer stops both first.
+**One at a time.** Two running programs would overwrite each other's `data.json`, so whoever shows the widget holds a lock on `data.json.lock` (`day/onlyone.py`). A second one sends the holder SIGTERM and waits for the lock before it reads the file; if the holder stays, it does not start. Day 0.3.0 had no lock, so the UI also looks for its D-Bus name.
 
 | Module | Responsibility (one each) | May import |
 |---|---|---|
-| `day_widget.py` | Entry point only: finds the app's Python environment, reads the command line, starts `day.qt.app`. Kept at this name because launchers and autostart files of existing installs call it. | `day`, stdlib |
+| `day_widget.py` | Entry point only: finds the libraries installed for this version, starts `day.qt.app`, and tells `day/install.py` once it has run for a minute. Launchers of older versions call it by this name. | `updates`, `day`, `PySide6` for one timer |
 | `day/__init__.py` | `__version__`, the one version number. | nothing |
 | `day/core.py` | `Store`: days, tasks, carry-over, streak, history, settings, window position, atomic saving. | stdlib |
 | `day/themes.py` | `THEMES`: palettes and scene choice per theme. Data, not code. | stdlib |
@@ -57,11 +57,12 @@ Day is a small desktop widget written in Python. One UI toolkit, **Qt** (through
 | `day/account.py` | The optional account: signing in through the browser, calls to Day's server. Blocking; the UI runs it on a thread. | stdlib |
 | `day/teams.py` | What a group gets to know, and the view model of the GROUPS page. | `analytics`, `timelog`, `tracking` |
 | `day/sync.py` | `Sync`: the same tasks and time entries on all of a user's computers. Turns the lists into items and back, merges, keeps its own state in `sync.json`. The rules are at the top of the file. Off until the user turns it on. | `core`, `timelog`, `tracking`, `account` |
-| `day/updates.py` | Checking for a new release, downloading, verifying the checksum, installing, rollback. | stdlib |
+| `updates.py` | `Updater` for the UI: is there a new release, and install it. Downloads and verifies the release, then hands over to that release's `day/install.py`. Also says where things are in a release (`MAIN`, `VERSION_FILE`, `MANIFEST`). | stdlib |
+| `day/install.py` | Puts a release in place, step by step, and cleans up afterwards. The only code that does it: `install.sh` and `Updater` both run it from the new release. | `updates`, `platform` |
+| `start.sh` | Becomes `~/.local/bin/day-widget`. Starts the app; goes back to the version before if a fresh update does not start. | |
 | `day/tray.py` | The icon in the bar: its state, its menu, what a click does, which picture, and what happens when the bar goes away. `Timer` in it is the only place where the icon meets the time tracker. | `timelog` |
 | `day/platform.py` | Per-OS facts: where data lives, whether the bar with the icons is dark, how start-at-login works, whether self-update is possible. | stdlib |
-| `day/onlyone.py` | One Day at a time on a data file, GTK or Qt. | stdlib |
-| `day/preview.py` | `day-widget --new`: starting the Qt UI of an installed Day from its venv. | `updates` |
+| `day/onlyone.py` | One program at a time on a data file, whichever version. | stdlib |
 | `day/qt/` | The UI: `app.py` (start, single instance, snapshot mode), `window.py` (frameless card, placement, sinking behind windows), `page.py` (what every page has: head, scene strip, tabs), `today.py`, `timer.py`, `groups.py`, `settings.py` (one page each), `syncing.py` (when to sync), `tray.py` (the icon in the bar), `widgets.py` (ring, checkbox, buttons, chart, task row), `painter.py` (QPainter as a `Canvas`). | everything above, PySide6 |
 
 ## Interfaces
@@ -100,6 +101,8 @@ They pick the size of their art pixels themselves (about 180 across) and keep th
 
 **`Store`**: the only way to read or change user data. The UI never touches `store.data`. Besides `Store` itself only `day/sync.py` writes the lists, after a merge. Anything that reads today's list goes through `Store.tasks` / `ensure_today()` so carry-over runs first.
 
+**`Updater`** (`updates.py`): `check(on)` returns the version that can be installed or None, and asks GitHub at most once a day; `install(progress)` returns `""` when all is ready (the program is then asked to close within seconds and the new version opens) or a sentence to show. Both block and never raise, so call them on a thread. Between versions there is one more contract, because an older version runs the newer one's installer: `python3 <release>/day_widget.py --install --from-app`, lines for people on stdout, `restarting` as the last one when it is time to close, otherwise an exit code that is not 0. Never change it.
+
 ## SOLID, applied to a widget
 
 - **Single responsibility.** One module, one job (the table above). A page builds one page; the window only places and sinks the card; `Store` only manages data.
@@ -113,7 +116,7 @@ They pick the size of their art pixels themselves (about 180 across) and keep th
 | | Linux | Windows | macOS |
 |---|---|---|---|
 | UI | Qt (PySide6) | Qt (PySide6) | Qt (PySide6) |
-| Python | the system's `python3` + a venv with PySide6 | python.org Python + a venv | Python from python.org or Homebrew + a venv |
+| Python | the system's `python3`, PySide6 in a folder of its own | python.org Python + a venv | Python from python.org or Homebrew + a venv |
 | Day's folder | `~/.local/share/day-widget/` | `%LOCALAPPDATA%\day-widget\` | `~/Library/Application Support/day-widget/` |
 | Data | `data.json` in Day's folder | `%APPDATA%\day-widget\data.json` | `data.json` in Day's folder |
 | Start at login | autostart `.desktop` file | Startup folder | LaunchAgent |
@@ -123,16 +126,27 @@ Day's folder holds these side by side:
 
 ```
 day-widget/
-├── app/            the app's files, exactly what MANIFEST.txt lists (code, requirements.txt)
-├── venv/           Python environment with PySide6, made by install.sh --new
-├── data.json.lock  held by the Day that is open
-├── data.json       your tasks
-├── time.json       your time entries
-├── account.json    the session, if you signed in
+├── app/            the app's files, exactly what MANIFEST.txt lists
+│   └── trial       only after an update: how often it was started without lasting a minute
+├── libs/NAME/      PySide6 and shiboken6; NAME comes from requirements.txt
+├── app.previous/   the version before, until the new one has run for a minute
+├── app.new/        only while updating
+├── update/         only while updating: the download
+├── app.failed/     a version that did not start, with errors.txt; it is not offered again
+├── backup/         before-VERSION/: the data from before each update
+├── last-check      when GitHub was asked, and what it said
+├── data.json.lock  held by the program that is open
+├── data.json       tasks and settings
+├── time.json       time entries
+├── account.json    the session, if you signed in (never copied to backup/)
 └── sync.json       what the server has, if you turned sync on
 ```
 
-`MANIFEST.txt` in the repository lists which files make up the app. The installer and the updater both read it from the release they install, so a new release can add files or folders and an older updater still installs it correctly. An update swaps `app/` only (the old one is kept as `app.previous/` for rollback); `data.json` and `venv/` are never touched, and `venv/` is refreshed when `requirements.txt` changed: `install.sh` does it, and keeps a copy of the file in `venv/`. The updater doesn't run pip; after an update or a rollback that wants other versions, `day-widget --new` sees that the copy differs and says how to refresh it.
+**An update never leaves the person without a program.** Everything is made ready beside the version in use and tried on a copy of the data (`--snapshot`, and Qt on the real screen). Changing over is two renames, and `start.sh`, which is replaced before them, finds a version to start at every point in between. `tests/test_install.py` stops the installer before every single change it makes to the disk, once by killing it and once with a full disk, and starts whatever is there. A new version is on trial until it has run for a minute *and its event loop still answers*; `start.sh` goes back if it ends with an error before that, or did not last in three starts. A deliberate exit code from `day/qt/app.py` does not count (75), nor does a logout.
+
+**The libraries** are the pinned wheels from PyPI, unpacked into `libs/` and put in front of `sys.path`: no pip, no venv. PySide6 is built for the stable ABI, so a system with a newer Python keeps working. Another `requirements.txt` is another folder, so the version before keeps its own until it is removed.
+
+`MANIFEST.txt` in the repository lists which files make up the app. It is read from the release that is being installed, so a new release can add files or folders.
 
 On Linux the app sets `QT_QPA_PLATFORM=xcb` (XWayland) under Wayland, because Wayland doesn't let a window place itself, and Day must remember where you put it.
 
@@ -143,6 +157,7 @@ On Linux the app sets `QT_QPA_PLATFORM=xcb` (XWayland) under Wayland, because Wa
 | Unit | `core`, `look`, `themes`, `viewmodels`, `updates`, `platform`, `pixel` | no |
 | Scene contract | every scene through the strict fake `Canvas` | no |
 | Timer scenes | every theme, state, hour, place and size, odd input, frames, contrast (`tests/test_stage.py`, and a file for each theme); in Qt (`tests/test_qt_stage.py`) | no |
+| Installing | `install.sh`, `day/install.py` and `start.sh` in a temporary home, stopped at every step (`tests/test_install.py`); the real program on clean systems, from every old version (`tests/clean_system.sh`) | no: containers |
 | Canvas | every scene, the font, checkbox and ring drawn through cairo and through `day/qt/painter.py`: the same pixels (`tests/test_qt_painter.py`) | no (offscreen) |
 | Repainting | the window after many partial repaints against a whole one: the same pixels (`tests/test_qt_repaint.py`) | no (offscreen) |
 | Focus | random things in random order against a diary of the true time (`tests/test_focus.py FROM TO [jumps]` runs more of them) | no |
@@ -150,9 +165,6 @@ On Linux the app sets `QT_QPA_PLATFORM=xcb` (XWayland) under Wayland, because Wa
 | Architecture | imports point down; only `day/qt/` imports PySide6 | no |
 | UI smoke | the real Qt window, each page, long lists, broken data | no: `QT_QPA_PLATFORM=offscreen` |
 | Icon in the bar | the program on a D-Bus and an X server of its own, with a pretend bar (`tests/test_qt_tray_bus.py`, `tests/fake_bar.py`) | no: it starts `Xvfb` |
-| Golden images | each theme × page compared with `tests/golden/` | no (offscreen), reference system only |
-
-Golden images are made on the reference system (Ubuntu 24.04 with the PySide6 version in `requirements.txt`). Elsewhere they are skipped, because other font files lay text out differently.
 
 ## Changing this document
 

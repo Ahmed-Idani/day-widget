@@ -1,31 +1,33 @@
-"""Day: checking for, downloading and installing a new release. Stdlib only.
+"""Parasang: checking for a new release, downloading and verifying it. Stdlib only.
 
-No GTK and no Qt imports, so any UI can use this module. Nothing here runs on import:
-the network is only touched when the UI calls latest_release() or
-download_and_verify().
+The UI needs one class, `Updater`, with check() and install(). Putting a release
+in place is day/install.py, always the one *of the new release*, so a mistake in
+it can be corrected without anybody updating by hand.
 
 What goes over the network, and nothing else:
-- latest_release(): one HEAD request to github.com/<repo>/releases/latest.
+- latest_release(): a HEAD request to github.com/<repo>/releases/latest.
   GitHub answers with a redirect to /releases/tag/<tag> (or to /releases when
-  there is no release yet); the tag is read from that redirect.
+  there is no release yet); the tag is read from that redirect. If the repository
+  got another name, a redirect to that one comes first.
 - download_and_verify(): the release's SHA256SUMS and source archive.
-The only header Day adds is a generic User-Agent ("Day-widget/<version>").
+- day/install.py: PySide6 from PyPI, only when the release wants another version.
+The only header added is a generic User-Agent ("Day-widget/<version>").
 No ids, no data, nothing about the user.
 
-The UI decides when to call latest_release(): check_due() says whether a check
-is due (at most once a day, never when the "updates" setting is off).
-
-The functions the UI calls never raise: they return a tag or None, a bool, or
-a Result with a short message in plain English that can be shown as is.
+Nothing here runs on import, and nothing the UI calls raises.
 """
+import contextlib
 import datetime as dt
 import hashlib
 import hmac
 import http.client
+import json
 import os
 import posixpath
 import re
 import shutil
+import subprocess
+import sys
 import tarfile
 import tempfile
 import urllib.error
@@ -33,14 +35,21 @@ import urllib.parse
 import urllib.request
 from typing import NamedTuple
 
+try:
+    import fcntl
+except ImportError:                 # Windows has msvcrt instead
+    fcntl = None
+
 REPO = "Ahmed-Idani/day-widget"
 GITHUB = "https://github.com"
 LATEST_URL = f"{GITHUB}/{REPO}/releases/latest"
-TAG_PREFIX = f"{GITHUB}/{REPO}/releases/tag/"
 DOWNLOAD_URL = f"{GITHUB}/{REPO}/releases/download"
+
+COMMAND = f"curl -fsSL https://raw.githubusercontent.com/{REPO}/main/install.sh | bash"
 
 CHECK_EVERY = dt.timedelta(days=1)
 TAG_RE = re.compile(r"[A-Za-z0-9._-]{1,64}")
+RELEASES_RE = re.compile(rf"{re.escape(GITHUB)}/{REPO.split('/')[0]}/[\w.-]+/releases/(?:latest|tag/([^/?#]+))", re.A)
 VERSION_RE = re.compile(r"v?(\d{1,6})\.(\d{1,6})\.(\d{1,6})")
 VERSION_LINE_RE = re.compile(r'^__version__ = "([^"\n]*)"$', re.M)
 
@@ -49,17 +58,19 @@ MAX_ARCHIVE = 50 * 1024 * 1024      # the archive is well under 1 MB today
 MAX_EXTRACTED = 200 * 1024 * 1024
 MAX_MEMBERS = 5000
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-MAIN = "day_widget.py"              # the file that holds __version__
+# Where things are in a release and in app/. All other code asks here.
+HERE = os.path.dirname(os.path.abspath(__file__))       # the top of this release
+MAIN = "day_widget.py"              # what is started, also by an older version that updates
+VERSION_FILE = MAIN                 # the file with the __version__ line
+OLD_MAIN = "day_widget.py"          # both of these up to 0.4.1
 MANIFEST = "MANIFEST.txt"           # in each release: the files to install
-REQUIREMENTS = "requirements.txt"   # an app file; when it changes, pip must run again
+REQUIREMENTS = "requirements.txt"   # an app file: the libraries this release runs on
 
 
 class Result(NamedTuple):
     ok: bool
     value: str = ""                 # a path, when ok
     error: str = ""                 # what went wrong, in plain English, when not ok
-    deps_changed: bool = False      # install/rollback: requirements.txt changed, venv/ is out of date
 
 
 def _fail(message):
@@ -92,9 +103,24 @@ def read_version(path):
     return m.group(1) if m else None
 
 
+def main_file(folder):
+    """The file that starts the version in a release or app folder, or None."""
+    for name in (MAIN, OLD_MAIN):
+        path = os.path.join(folder, *name.split("/"))
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+def version_in(folder):
+    """The version in a release or app folder, old or new, or None."""
+    return read_version(os.path.join(folder, *VERSION_FILE.split("/"))) \
+        or read_version(os.path.join(folder, OLD_MAIN))
+
+
 def user_agent(version=None):
     """'Day-widget/0.3.0': the app's name and version, nothing else."""
-    version = version or read_version(os.path.join(HERE, MAIN))
+    version = version or version_in(HERE)
     return f"Day-widget/{version}" if parse_version(version) else "Day-widget"
 
 
@@ -153,44 +179,43 @@ def _request(url, version, method="GET"):
     return urllib.request.Request(url, method=method, headers={"User-Agent": user_agent(version)})
 
 
-def _tag_from_location(location):
-    if not isinstance(location, str):
-        return None
-    url = urllib.parse.urljoin(LATEST_URL, location.strip())
-    if not url.startswith(TAG_PREFIX):
-        return None                           # /releases: there is no release yet
-    tag = urllib.parse.unquote(url[len(TAG_PREFIX):])
-    return tag if TAG_RE.fullmatch(tag) else None
+def _location(resp):
+    return resp.headers.get("Location") if getattr(resp, "headers", None) else None
 
 
 def latest_release(timeout=5, version=None, opener=None):
     """The latest release's tag (e.g. 'v0.3.0'), or None: no release, offline, anything odd.
 
-    One HEAD request, no API token. Never raises.
+    One HEAD request, or a few if the repository was renamed. No API token. Never raises.
     `opener` is for tests: anything with urllib's open(request, timeout=...).
     """
-    opener = opener or urllib.request.build_opener(_NoRedirect)
-    try:
-        resp = opener.open(_request(LATEST_URL, version, "HEAD"), timeout=timeout)
-    except urllib.error.HTTPError as e:
-        if e.code in (301, 302, 303, 307, 308):
-            return _tag_from_location(e.headers.get("Location") if e.headers else None)
-        return None
-    except _NET_ERRORS:
-        return None
-    try:
-        if 300 <= getattr(resp, "status", 0) < 400:
-            return _tag_from_location(resp.headers.get("Location"))
-        return None
-    finally:
+    opener, url = opener or urllib.request.build_opener(_NoRedirect), LATEST_URL
+    for _ in range(4):
         try:
+            resp = opener.open(_request(url, version, "HEAD"), timeout=timeout)
+            status, location = getattr(resp, "status", 0), _location(resp)
             resp.close()
-        except Exception:
-            pass
+        except urllib.error.HTTPError as e:
+            status, location = e.code, _location(e)
+        except _NET_ERRORS:
+            return None
+        if status not in (301, 302, 303, 307, 308) or not isinstance(location, str):
+            return None
+        url = urllib.parse.urljoin(url, location.strip())
+        there = RELEASES_RE.fullmatch(url)
+        if there is None:
+            return None                       # /releases: there is no release yet
+        if there.group(1):
+            tag = urllib.parse.unquote(there.group(1))
+            return tag if TAG_RE.fullmatch(tag) else None
+    return None
 
 
-def _download(opener, url, version, timeout, limit, out):
-    """Copy url into the file object `out`, up to `limit` bytes. Returns the sha256 hex."""
+def fetch(opener, url, version, timeout, limit, out, seen=lambda size: None):
+    """Copy url into the file object `out`, up to `limit` bytes. Returns the sha256 hex.
+
+    seen(size) is told how much there is so far.
+    """
     digest, size = hashlib.sha256(), 0
     resp = opener.open(_request(url, version), timeout=timeout)
     try:
@@ -203,6 +228,7 @@ def _download(opener, url, version, timeout, limit, out):
                 raise ValueError(f"{url} is larger than expected")
             digest.update(chunk)
             out.write(chunk)
+            seen(size)
     finally:
         resp.close()
     return digest.hexdigest()
@@ -219,18 +245,17 @@ class _Buffer:
         return b"".join(self.parts).decode("utf-8", "replace")
 
 
-def asset_name(tag):
-    """The archive the release workflow attaches: day-widget-v0.3.0.tar.gz."""
-    return f"day-widget-{tag}.tar.gz"
+def _archive(sums_text, tag):
+    """(name, sha256) of the archive in a release's SHA256SUMS, or None.
 
-
-def _expected_sum(sums_text, name):
-    """The sha256 for `name` in a sha256sum listing, or None."""
+    day-widget-v0.3.0.tar.gz until now; only the ending counts, so another name for the
+    repository or the app changes nothing here.
+    """
     for line in sums_text.splitlines():
         parts = line.strip().split(None, 1)
-        if len(parts) == 2 and parts[1].lstrip("*") == name \
-                and re.fullmatch(r"[0-9a-fA-F]{64}", parts[0]):
-            return parts[0].lower()
+        if len(parts) == 2 and re.fullmatch(r"[0-9a-fA-F]{64}", parts[0]) \
+                and re.fullmatch(r"\*?[\w.-]+-%s\.tar\.gz" % re.escape(tag), parts[1], re.A):
+            return parts[1].lstrip("*"), parts[0].lower()
     return None
 
 
@@ -313,22 +338,22 @@ def download_and_verify(tag, dest_dir, timeout=30, version=None, opener=None):
     if not isinstance(tag, str) or not TAG_RE.fullmatch(tag) or parse_version(tag) is None:
         return _fail("That is not a release version.")
     opener = opener or urllib.request.build_opener(_HttpsOnly)
-    name = asset_name(tag)
     base = f"{DOWNLOAD_URL}/{tag}"
     try:
         os.makedirs(dest_dir, exist_ok=True)
         work = tempfile.mkdtemp(prefix="day-update-", dir=dest_dir)
     except OSError as e:
         return _fail(f"Could not make a folder for the download ({e.strerror or e}).")
-    archive = os.path.join(work, name)
+    archive = os.path.join(work, "archive")
     try:
         sums = _Buffer()
-        _download(opener, f"{base}/SHA256SUMS", version, timeout, MAX_SUMS, sums)
-        expected = _expected_sum(sums.text(), name)
-        if expected is None:
-            return _fail(f"The release has no checksum for {name}.")
+        fetch(opener, f"{base}/SHA256SUMS", version, timeout, MAX_SUMS, sums)
+        found = _archive(sums.text(), tag)
+        if found is None:
+            return _fail("The release has no checksum for its files.")
+        name, expected = found
         with open(archive, "wb") as out:
-            got = _download(opener, f"{base}/{name}", version, timeout, MAX_ARCHIVE, out)
+            got = fetch(opener, f"{base}/{name}", version, timeout, MAX_ARCHIVE, out)
     except _NET_ERRORS:
         return _fail("Could not download the update. Check your connection and try again.")
     if not hmac.compare_digest(got, expected):
@@ -339,26 +364,34 @@ def download_and_verify(tag, dest_dir, timeout=30, version=None, opener=None):
         os.mkdir(tree)
         safe_extract(archive, tree)
     except (UnsafeArchive, tarfile.TarError, EOFError, OSError, ValueError) as e:
-        return _fail(f"The download is not a safe Day release ({e}). Nothing was changed.")
-    app = os.path.join(tree, f"day-widget-{tag}")
-    if not os.path.isfile(os.path.join(app, MAIN)) or os.path.islink(os.path.join(app, MAIN)):
-        return _fail("The download does not contain Day.")
-    inside = read_version(os.path.join(app, MAIN))
+        return _fail(f"The download is not a safe release ({e}). Nothing was changed.")
+    folders = os.listdir(tree)
+    app = os.path.join(tree, folders[0]) if len(folders) == 1 else tree
+    if not os.path.isfile(os.path.join(app, *MAIN.split("/"))):
+        return _fail("The download does not contain Parasang.")
+    inside = version_in(app)
     if parse_version(inside) is None or parse_version(inside) != parse_version(tag):
         return _fail(f"The download says it is version {inside}, not {tag}.")
     return Result(True, app)
 
 
-# ── installing ─────────────────────────────────────────────────────────
+# ── the installed copy ─────────────────────────────────────────────────
 #
-# Install folder (~/.local/share/day-widget), as install.sh lays it out:
-#   app/            the app files listed in MANIFEST.txt   <- the only thing an update replaces
-#   app.previous/   the version before the last update     <- one backup, for rollback()
-#   venv/           PySide6, installed with pip            <- never touched here
-#   data.json       the user's tasks                        <- never touched here
+# The folder (~/.local/share/day-widget), as day/install.py lays it out:
+#   app/            the files listed in MANIFEST.txt
+#   libs/NAME/      PySide6 and shiboken6; NAME comes from requirements.txt
+#   app.new/        only while updating: the release that is being tried
+#   app.previous/   the version before, until the new one has run for a minute
+#   update/         only while updating: the download
+#   last-check      when GitHub was asked, and what it said
+#   backup/         a copy of the data from before each update
+#   data.json …     the data, never written here
 
 def default_app_dir():
-    """Where install.sh puts the app: $XDG_DATA_HOME/day-widget/app."""
+    """Where the app is installed: $XDG_DATA_HOME/day-widget/app, %LOCALAPPDATA% on Windows."""
+    if sys.platform == "win32":
+        local = os.environ.get("LOCALAPPDATA") or os.path.expanduser(r"~\AppData\Local")
+        return os.path.join(local, "day-widget", "app")
     data_home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
     return os.path.join(data_home, "day-widget", "app")
 
@@ -450,42 +483,6 @@ def app_files(folder):
     return files
 
 
-def _foreign(folder, extra_patterns=()):
-    """Paths in an app folder that Day did not put there (data, notes, links, a venv...).
-
-    Allowed: what the folder's own manifest lists (or '*.py' without one), what
-    `extra_patterns` list (the new release's manifest), MANIFEST.txt, folders
-    on the way to those, and __pycache__ folders.
-    """
-    patterns = list(_patterns(folder)) + list(extra_patterns)
-    regexes = [_pattern_re(p) for p in patterns]
-    out = []
-    for top, dirs, files in os.walk(folder):
-        rel_top = os.path.relpath(top, folder)
-        prefix = "" if rel_top == "." else rel_top.replace(os.sep, "/") + "/"
-        keep = []
-        for d in sorted(dirs):
-            p = os.path.join(top, d)
-            if os.path.islink(p):
-                out.append(prefix + d)
-            elif d != "__pycache__":
-                keep.append(d)
-        dirs[:] = keep
-        for f in sorted(files):
-            rel = prefix + f
-            p = os.path.join(top, f)
-            if os.path.islink(p) or not os.path.isfile(p):
-                out.append(rel)
-            elif rel != MANIFEST and not any(r.fullmatch(rel) for r in regexes):
-                out.append(rel)
-    return out
-
-
-def _within(path, folder):
-    path, folder = os.path.realpath(path), os.path.realpath(folder)
-    return os.path.commonpath([path, folder]) == folder
-
-
 def requirement_lines(folder):
     """The requirements in folder/requirements.txt, ignoring comments and spacing.
     A missing file counts as empty."""
@@ -498,151 +495,171 @@ def requirement_lines(folder):
     return [line for line in lines if line]
 
 
-def install(extracted_dir, app_dir, data_path=None):
-    """Replace the app files in app_dir with the files the new release's MANIFEST.txt lists.
+def library_folder(app_dir):
+    """Where the libraries for the app in app_dir are. Another requirements.txt is another
+    folder, so the version before keeps its own until it is gone."""
+    name = hashlib.sha256("\n".join(requirement_lines(app_dir)).encode()).hexdigest()[:12]
+    return os.path.join(os.path.dirname(os.path.abspath(app_dir)), "libs", name)
 
-    The new files are copied into a temporary folder next to app_dir, then the
-    folders are swapped by renaming. The old app stays as app_dir + ".previous"
-    (one backup, for rollback()). If anything fails, app_dir is left as it was.
 
-    Only app_dir is replaced. data.json and venv/ sit next to it in
-    ~/.local/share/day-widget and are never touched. The install is refused if
-    data_path, or anything that neither the old nor the new manifest lists, is
-    inside app_dir.
+class Busy(Exception):
+    """Another update is running."""
 
-    Result.deps_changed is True when app/requirements.txt differs between the
-    old and the new version (a missing file counts as empty). This never runs
-    pip: `install.sh --new` refreshes venv/, and until then `day-widget --new`
-    says so by itself (day/preview.py compares the two on every start).
-    """
-    app_dir = os.path.abspath(app_dir.rstrip(os.sep) or app_dir)
-    previous = app_dir + ".previous"
-    try:
-        if not os.path.isfile(os.path.join(extracted_dir, MAIN)):
-            return _fail("The update does not contain Day.")
-        new_version = read_version(os.path.join(extracted_dir, MAIN))
-        if parse_version(new_version) is None:
-            return _fail("The update has no version number.")
+
+@contextlib.contextmanager
+def only_one(root):
+    """Hold the update lock of an installation, or raise Busy. Gone when the program ends."""
+    with open(os.path.join(root, "update.lock"), "a") as f:
         try:
-            new_patterns = _patterns(extracted_dir)
-            files = app_files(extracted_dir)
-        except ValueError as e:
-            return _fail(f"The update's file list is not valid ({e}). Nothing was changed.")
-        if MAIN not in files:
-            return _fail(f"The update's file list leaves out {MAIN}. Nothing was changed.")
-        if not os.path.isdir(app_dir) or os.path.islink(app_dir):
-            return _fail("Day is not installed there, so it can't update itself.")
-        if data_path and _within(data_path, app_dir):
-            return _fail("Your tasks file is inside the app folder. Update with install.sh instead.")
-        try:
-            extra = _foreign(app_dir, new_patterns)
-            in_the_way = os.path.lexists(previous) and (
-                os.path.islink(previous) or not os.path.isdir(previous)
-                or _foreign(previous, new_patterns))
-        except ValueError:
-            return _fail("The app folder's file list is not valid. Update with install.sh instead.")
-        if extra:
-            return _fail(f"The app folder holds files Day did not put there ({', '.join(extra)}). "
-                         "Update with install.sh instead.")
-        if in_the_way:
-            return _fail(f"{previous} is in the way. Move it and try again.")
-        old_reqs = requirement_lines(app_dir)
-    except OSError as e:
-        return _fail(f"Could not read the app folder ({e.strerror or e}).")
-
-    staging = None
-    try:
-        staging = tempfile.mkdtemp(prefix=".app-new-", dir=os.path.dirname(app_dir))
-        root = os.path.realpath(extracted_dir)
-        for rel in files:
-            src = os.path.join(extracted_dir, *rel.split("/"))
-            if not _within(src, root):
-                raise OSError(f"{rel} leaves the release folder")
-            dst = os.path.join(staging, *rel.split("/"))
-            os.makedirs(os.path.dirname(dst), mode=0o755, exist_ok=True)
-            shutil.copyfile(src, dst)
-            os.chmod(dst, 0o755 if rel == MAIN else 0o644)
-        if read_version(os.path.join(staging, MAIN)) != new_version:
-            raise OSError("the copied files do not match")
-        os.chmod(staging, 0o755)
-        deps_changed = requirement_lines(staging) != old_reqs
-        if os.path.lexists(previous):
-            shutil.rmtree(previous)
-    except OSError as e:
-        if staging:
-            shutil.rmtree(staging, ignore_errors=True)
-        return _fail(f"Could not copy the update ({e.strerror or e}). Nothing was changed.")
-
-    try:
-        os.rename(app_dir, previous)
-    except OSError as e:
-        shutil.rmtree(staging, ignore_errors=True)
-        return _fail(f"Could not replace the app ({e.strerror or e}). Nothing was changed.")
-    try:
-        os.rename(staging, app_dir)
-    except OSError as e:
-        try:
-            os.rename(previous, app_dir)              # put the old version back
+            if fcntl is None:
+                from day import windows
+                windows.lock(f.fileno())
+            else:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
-            return _fail(f"Could not replace the app ({e.strerror or e}). The old version is "
-                         f"in {previous}: rename it back to {app_dir}, or rerun install.sh.")
-        shutil.rmtree(staging, ignore_errors=True)
-        return _fail(f"Could not replace the app ({e.strerror or e}). Nothing was changed.")
-    return Result(True, app_dir, deps_changed=deps_changed)
+            raise Busy from None
+        yield
 
 
-def rollback(app_dir):
-    """Swap app_dir and app_dir + '.previous' back (the version before the last update).
+def can_self_update(app_dir=HERE):
+    """True only when this copy is the one install.sh installed, and it may be replaced.
 
-    deps_changed works as in install().
-    """
-    app_dir = os.path.abspath(app_dir.rstrip(os.sep) or app_dir)
-    previous = app_dir + ".previous"
-    if not os.path.isfile(os.path.join(previous, MAIN)) or os.path.islink(previous):
-        return _fail("There is no previous version to go back to.")
-    try:
-        if _foreign(previous) or (os.path.lexists(app_dir) and (
-                os.path.islink(app_dir) or not os.path.isdir(app_dir) or _foreign(app_dir))):
-            return _fail("The app folder holds files Day did not put there. Nothing was changed.")
-    except (OSError, ValueError):
-        return _fail("The app folder's file list is not valid. Nothing was changed.")
-    aside = app_dir + ".rollback"
-    try:
-        if os.path.lexists(aside):
-            return _fail(f"{aside} is in the way. Move it and try again.")
-        deps_changed = requirement_lines(previous) != (
-            requirement_lines(app_dir) if os.path.isdir(app_dir) else [])
-        if os.path.lexists(app_dir):
-            os.rename(app_dir, aside)
-        try:
-            os.rename(previous, app_dir)
-        except OSError:
-            if os.path.lexists(aside):
-                os.rename(aside, app_dir)
-            raise
-        if os.path.lexists(aside):
-            os.rename(aside, previous)
-    except OSError as e:
-        return _fail(f"Could not go back ({e.strerror or e}).")
-    return Result(True, app_dir, deps_changed=deps_changed)
-
-
-def can_self_update(app_file):
-    """True only when this copy is the one install.sh installed, and Day may replace it.
-
-    False for a git clone (update with `git pull`), any other folder, a folder
-    holding other files, or one Day can't write to (it renames the app folder,
-    so the folder above must be writable too).
+    False for a git clone (update with `git pull`), any other folder, or one that
+    can't be written to (updating renames it, so the folder above must be writable too).
     """
     try:
-        app_dir = os.path.dirname(os.path.realpath(app_file))
+        app_dir = os.path.realpath(app_dir)
         if app_dir != os.path.realpath(default_app_dir()):
             return False
-        if os.path.basename(os.path.realpath(app_file)) != MAIN:
+        if os.path.lexists(os.path.join(app_dir, ".git")) or main_file(app_dir) is None:
             return False
-        if os.path.lexists(os.path.join(app_dir, ".git")) or _foreign(app_dir):
-            return False
-        parent = os.path.dirname(app_dir)
-        return all(os.access(d, os.W_OK | os.X_OK) for d in (app_dir, parent))
+        return all(os.access(d, os.W_OK | os.X_OK) for d in (app_dir, os.path.dirname(app_dir)))
     except (OSError, TypeError, ValueError):
         return False
+
+
+# ── what the UI calls ──────────────────────────────────────────────────
+
+RESTARTING = "restarting"           # the last line day/install.py prints when all is ready
+BUSY = "Another update is running."
+
+
+class Updater:
+    """A new version for the UI: is there one, and install it.
+
+    Both methods block and never raise, so call them on a thread. They touch
+    neither Store nor TimeLog. One object for as long as the program runs.
+    """
+
+    def __init__(self, app_dir=HERE, opener=None):
+        self.app_dir = app_dir
+        self.opener = opener                      # for tests
+        self.version = version_in(app_dir) or ""
+
+    @property
+    def root(self):
+        return os.path.dirname(default_app_dir())
+
+    def _remembered(self):
+        try:
+            with open(os.path.join(self.root, "last-check"), encoding="utf-8") as f:
+                saved = json.loads(f.read(4096))
+            return saved["at"], saved["latest"]
+        except (OSError, ValueError, KeyError, TypeError):
+            return None, None
+
+    def check(self, on=True):
+        """The version that can be installed ("1.1.0"), or None.
+
+        Call it at the start and then once an hour, with the user's "updates"
+        setting. It asks GitHub at most once a day and remembers the answer;
+        without a connection it asks again the next time. Always None when the
+        setting is off or this is not an installed copy, and for a version that
+        was tried here and did not start.
+        """
+        if on is not True or not can_self_update(self.app_dir):
+            return None
+        at, latest = self._remembered()
+        now = dt.datetime.now(dt.timezone.utc)
+        if check_due(now, at, True):
+            answer = latest_release(version=self.version, opener=self.opener)
+            if answer:
+                latest = answer
+                with contextlib.suppress(OSError):
+                    with open(os.path.join(self.root, "last-check"), "w", encoding="utf-8") as f:
+                        json.dump({"at": now.isoformat(), "latest": latest}, f)
+        if not is_newer(latest, self.version):
+            return None
+        failed = version_in(os.path.join(self.root, "app.failed"))
+        if parse_version(failed) == parse_version(latest):
+            return None
+        return latest.strip().lstrip("v")
+
+    def install(self, progress=lambda text: None):
+        """Install the version check() found. Takes from seconds to minutes.
+
+        Returns "" when all is ready: within seconds this program is asked to
+        close (SIGTERM, as at a logout) and the new version opens by itself, so
+        there is nothing left to do. Otherwise a sentence to show: nothing was
+        changed and this version goes on.
+
+        progress(text) gets short texts to show, e.g. "Downloading 42%", on the
+        calling thread.
+        """
+        version = self.check()
+        if version is None:
+            return "There is no newer version."
+        work = os.path.join(self.root, "update")
+        try:
+            progress("Downloading")
+            with only_one(self.root):
+                shutil.rmtree(work, ignore_errors=True)
+                release = download_and_verify("v" + version, work, version=self.version,
+                                              opener=self.opener)
+            if not release.ok:
+                shutil.rmtree(work, ignore_errors=True)
+                return release.error
+            command = [*own_scope(), console_python(), main_file(release.value),
+                       "--install", "--from-app"]
+            helper = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                      stderr=subprocess.STDOUT, encoding="utf-8", errors="replace",
+                                      start_new_session=True, cwd=os.path.expanduser("~"),
+                                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            last = ""
+            for line in helper.stdout:
+                last = line.strip() or last
+                if last == RESTARTING:
+                    return ""                     # it goes on without us
+                progress(last)
+            helper.wait()
+            shutil.rmtree(work, ignore_errors=True)
+            return last or "The update did not work. Nothing was changed."
+        except Busy:
+            return BUSY
+        except OSError as e:
+            return f"The update did not work ({e.strerror or e}). Nothing was changed."
+
+
+def console_python():
+    """This Python, in the form that can print: on Windows the app runs with pythonw.exe."""
+    if sys.platform != "win32":
+        return sys.executable
+    from day import windows
+    return windows.console_python()
+
+
+def own_scope():
+    """The command that starts a program in a systemd scope of its own, or [] without systemd.
+
+    A desktop may run a program as a systemd service and end everything it started
+    along with it. The update has to outlive the version it replaces.
+    """
+    if not sys.platform.startswith("linux"):
+        return []
+    command = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--"]
+    try:
+        tried = subprocess.run([*command, "true"], stdin=subprocess.DEVNULL, timeout=3,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return command if tried.returncode == 0 else []

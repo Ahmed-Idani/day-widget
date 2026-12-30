@@ -2,10 +2,8 @@
 
 Day is a small widget that sits on your desktop and shows what you have to do today, most important first. This guide covers everything you can do with it. Building or changing Day? See [architecture.md](architecture.md) and [AGENTS.md](../AGENTS.md) instead.
 
-> **Coming with the next version:** Day is moving to a new UI toolkit (Qt) so it can run on Windows and macOS too. The **Updates** setting and the **[ UPDATE ]** button arrive with it. Everything else here works today.
-
 - [Install](#install)
-- [Trying the new interface](#trying-the-new-interface)
+- [If you had Day](#if-you-had-day)
 - [Your first day](#your-first-day)
 - [Tasks](#tasks)
 - [Days, carry-over and streaks](#days-carry-over-and-streaks)
@@ -22,30 +20,25 @@ Day is a small widget that sits on your desktop and shows what you have to do to
 
 ## Install
 
-**Linux** (Ubuntu 22.04 and 24.04, other GNOME desktops too). Open a terminal and run:
+**Linux** (Ubuntu 22.04 or newer, Debian 12 or newer, Fedora; GNOME and other desktops). Open a terminal and run:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash
 ```
 
-It installs the latest release into your home folder, adds **Day** to your apps and to startup, and opens it. It may ask for your password once, to install a few system packages. Prefer clicking? Use the [install page](https://ahmed-idani.github.io/day-widget/).
+It installs the latest release into your home folder, adds **Parasang** to your apps and to startup, and opens it. It downloads about 90 MB, and needs 450 MB of free space while it works and 250 MB after. If a system library is missing it asks for your password once, to install it. Prefer clicking? Use the [install page](https://ahmed-idani.github.io/day-widget/).
 
 **Windows and macOS** are on the way ([#2](https://github.com/Ahmed-Idani/day-widget/issues/2), [#3](https://github.com/Ahmed-Idani/day-widget/issues/3)).
 
-## Trying the new interface
+## If you had Day
 
-The next Day has a new, simpler interface with [time tracking](#tracking-your-time), your week at a glance and [groups](#groups). On Linux you can try it now, next to the Day you have:
+Parasang is the next version of Day. Run the install command above once: it finds your Day and updates it.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash -s -- --new
-```
-
-- **What it does:** updates Day, downloads PySide6 (about 85 MB, 265 MB on disk) into Day's own folder, and adds **Day (new)** to your apps. In a terminal it is `day-widget --new`. On Ubuntu it needs `python3-venv`, and tells you if that is missing. It may ask for your password to install a few system libraries.
-- **Your tasks are the same** in both. Only one Day is open at a time: opening one closes the other. Everything is saved when you do it; only a text you are still typing is lost.
-- **Day stays the default.** It is still the one that opens when you log in.
-- **It can't slow your computer down:** where systemd allows it, it gets at most 400 MB of memory and one CPU core.
-- **After an update** it may say that it wants other libraries. Run the command above again.
-- **Remove it:** [uninstalling](#uninstall) Day removes both.
+- **Your history stays**, with your settings and the place of the window. A copy from before the update is in `~/.local/share/day-widget/backup/`.
+- **One app.** **Day (new)** is gone from your menu, and `day-widget --new` opens Parasang.
+- **At login** it opens if Day did. If you had switched that off or removed it, it stays so.
+- **If Parasang does not start** on your computer, Day comes back by itself.
+- **The old system packages** (GTK for Python) stay, because other programs may use them.
 
 ## Your first day
 
@@ -69,7 +62,7 @@ curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install
 
 Tasks are always shown open first, then by priority, then in your own order.
 
-**In the [new interface](#trying-the-new-interface)** a task is important or it isn't: click the **!** on its row, or the one next to **ADD** before you add it. Click a task's name to change it.
+**In the [new interface](#if-you-had-day)** a task is important or it isn't: click the **!** on its row, or the one next to **ADD** before you add it. Click a task's name to change it.
 
 ## Days, carry-over and streaks
 
@@ -81,7 +74,7 @@ Tasks are always shown open first, then by priority, then in your own order.
 
 ## Tracking your time
 
-> In the [new interface](#trying-the-new-interface) only.
+> In the [new interface](#if-you-had-day) only.
 
 Four places at the bottom, on every page: **TASKS**, **TIME**, **GROUPS** and a gear for the settings. **▮▮** next to TIME means that something is running.
 
@@ -110,7 +103,7 @@ Day never watches your keyboard or mouse, so it can't know that you walked away.
 
 ## The icon in the top bar
 
-> In the [new interface](#trying-the-new-interface) only.
+> In the [new interface](#if-you-had-day) only.
 
 A small camel beside the icons of your other apps, in the top bar on Linux and in the corner of the taskbar on Windows. It walks with the sun on its back while your timer runs, and carries **▮▮** while it is paused.
 
@@ -125,7 +118,7 @@ A small camel beside the icons of your other apps, in the top bar on Linux and i
 
 ## Groups
 
-> In the [new interface](#trying-the-new-interface) only.
+> In the [new interface](#if-you-had-day) only.
 
 Study or work next to each other: a private group sees who worked how long this week. You need an account for this and for [sync](#sync), and for nothing else.
 
@@ -139,7 +132,7 @@ Study or work next to each other: a private group sees who worked how long this 
 
 ## Sync
 
-> In the [new interface](#trying-the-new-interface) only.
+> In the [new interface](#if-you-had-day) only.
 
 The same tasks and tracked time on all your computers. It is **off until you turn it on**, because it sends more than groups do: your tasks and your tracked time, with their names, go to Day's server, and whoever runs it can read them. Your groups can't.
 
@@ -156,11 +149,11 @@ The same tasks and tracked time on all your computers. It is **off until you tur
 
 Click **[ HISTORY ]** to see every past day: what you did, and what moved on. Click a day to open or close it. **[ < TODAY ]** takes you back.
 
-The [new interface](#trying-the-new-interface) has no History page: its TIME page shows the tasks you finished on each day. Nothing is deleted, and Day itself still shows all of it.
+The [new interface](#if-you-had-day) has no History page: its TIME page shows the tasks you finished on each day. Nothing is deleted, and Day itself still shows all of it.
 
 ## Settings
 
-Click **[ SETTINGS ]**, or the gear in the [new interface](#trying-the-new-interface).
+Click **[ SETTINGS ]**, or the gear in the [new interface](#if-you-had-day).
 
 | Setting | Choices | Default | What it does |
 |---|---|---|---|
@@ -176,18 +169,23 @@ The new interface shows the first three, the icon, your account and [sync](#sync
 
 ## Updates
 
-While **Updates** is on, Day asks GitHub once a day whether a new version exists. If one does, **[ UPDATE ]** appears. Click it and Day downloads the new version, checks it is the genuine release (its checksum must match), installs it and restarts. Your tasks are never touched, and the previous version is kept in case something goes wrong.
+While **Updates** is on, Parasang asks GitHub once a day whether a new version exists. If one does, it shows a sign. Click it, and the new version is installed and opens by itself.
 
-Turn **Updates** off and Day never connects to the internet. You can still update by running the install command again.
+- **Your version is safe until the new one works.** The new one is downloaded beside it, its checksum must match the release, and it is tried on a copy of your data. If anything goes wrong, nothing was changed.
+- **If the new one does not start later,** the one before comes back by itself. That is possible until the new one has run for a minute; then the one before is removed.
+- **Your data is copied first,** to `backup/before-VERSION/` in `~/.local/share/day-widget`. To go back to it, close Parasang and copy the files one folder up.
+- **Sometimes a new version needs a system package.** Then it tells you to run the install command once.
 
-Running Day from a copy of the source code (a `git clone`)? Update with `git pull`.
+Turn **Updates** off and it never asks. You can still update by running the install command again.
+
+Running it from a copy of the source code (a `git clone`)? Update with `git pull`.
 
 ## Privacy and your data
 
 - **No account needed, no tracking.** Your tasks never leave your computer, unless you turn on [sync](#sync).
 - **If you sign in for groups,** Day sends your nickname, and for each of the last seven days your minutes. Never your tasks, their names or how many you finished. Your group sees the same.
 - **If you turn on sync,** Day sends your tasks, time entries and estimates with their names. They are stored so that whoever runs the server can read them, and only your own account gets them back. **erase the synced copy** deletes them at once; the server's nightly backups forget them within 14 days. Signing in alone never turns sync on.
-- **Without an account, the only network traffic** is the daily update check while **Updates** is on, and the download when you click update. Nothing about you is sent: no id, no tasks, no usage data.
+- **Without an account, the only network traffic** is the daily update check with GitHub while **Updates** is on, and the download when you click update: the new version from GitHub, and sometimes PySide6, the library it is drawn with, from PyPI. Nothing about you is sent: no id, no tasks, no usage data.
 - **Your time** is in `time.json` in the same folder, and what sync remembers in `sync.json`.
 - **Only you can read these files.** Other users of the computer can't.
 - **Your tasks are one file:** `~/.local/share/day-widget/data.json` on Linux. Back it up, sync it, read it. It's plain JSON.
@@ -199,7 +197,7 @@ Running Day from a copy of the source code (a `git clone`)? Update with `git pul
 curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash -s -- --uninstall
 ```
 
-Your tasks stay in `data.json`. Use `--purge` instead of `--uninstall` to delete them too.
+It asks whether your history should go too. If you say no, it stays in `~/.local/share/day-widget`, and is there again when you install Parasang later. `--purge` instead of `--uninstall` deletes everything without asking.
 
 ## Troubleshooting
 
@@ -213,6 +211,8 @@ Your tasks stay in `data.json`. Use `--purge` instead of `--uninstall` to delete
 
 **Why XWayland?** GNOME on Wayland doesn't let an app choose where its window goes. Day runs through XWayland (part of Ubuntu) so it can remember its place and stay behind your windows.
 
-**The update failed.** Nothing changed: the old version keeps running. Try again later, or run the install command again.
+**The update failed.** The last line says why. Nothing changed: the version you had goes on. Try again later, or run the install command again.
+
+**"The new Parasang did not start, so the old one is back."** Please [tell us](https://github.com/Ahmed-Idani/day-widget/issues/new/choose), with the file `~/.local/share/day-widget/app.failed/errors.txt`.
 
 **Something else?** [Open an issue](https://github.com/Ahmed-Idani/day-widget/issues/new/choose) with what happened, what you expected, and your system (`lsb_release -ds`, `echo $XDG_SESSION_TYPE`).

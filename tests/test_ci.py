@@ -68,7 +68,7 @@ def test_only_pull_requests_are_cancelled():
 
 def test_slow_jobs_depend_only_on_the_changes_job():
     jobs = _workflow("ci.yml")["jobs"]
-    for name in ("test", "install", "qt"):
+    for name in ("install", "qt"):
         assert jobs[name]["needs"] == "changes", name
         assert jobs[name]["if"] == "needs.changes.outputs.gui == 'true'", name
     assert "fast" in jobs and "if" not in jobs["fast"]     # always runs
@@ -76,13 +76,11 @@ def test_slow_jobs_depend_only_on_the_changes_job():
     assert "needs-gui.sh" in steps
 
 
-def test_the_whole_suite_still_runs_in_the_gui_job():
-    steps = [s.get("run", "") for s in _workflow("ci.yml")["jobs"]["test"]["steps"]]
-    tests = [s for s in steps if "pytest" in s]
-    assert any('-k "not hover_flicker"' in s for s in tests)
-    assert any("-k hover_flicker" in s and "-n " not in s for s in tests)   # pointer test alone
-    with open(os.path.join(ROOT, "tests", "test_ui_smoke.py"), encoding="utf-8") as f:
-        assert re.search(r"^def test_no_hover_flicker\w*\(", f.read(), re.M)
+def test_the_installer_is_tried_on_clean_systems():
+    job = _workflow("ci.yml")["jobs"]["install"]
+    systems = {s.split(":")[0] for s in job["strategy"]["matrix"]["system"]}
+    assert systems == {"ubuntu", "debian", "fedora"}
+    assert "clean_system.sh" in " ".join(s.get("run", "") for s in job["steps"])
 
 
 def test_fast_job_runs_test_files_that_exist():
@@ -93,12 +91,17 @@ def test_fast_job_runs_test_files_that_exist():
         assert os.path.exists(os.path.join(ROOT, f)), f
 
 
-# Test files that need a real window; every other test file runs in the fast job.
-NEEDS_A_SCREEN = {"tests/test_ui_smoke.py", "tests/test_golden.py"}
 # Test files that need PySide6: they run in the qt job (elsewhere they skip themselves).
-NEEDS_QT = {"tests/test_qt_painter.py", "tests/test_qt_ui.py", "tests/test_qt_pages.py",
-            "tests/test_qt_repaint.py", "tests/test_qt_sync.py", "tests/test_qt_tray.py",
-            "tests/test_qt_tray_bus.py", "tests/test_qt_stage.py"}
+# Every other test file runs in the fast job.
+NEEDS_QT = {"tests/test_qt_painter.py",
+            "tests/test_qt_ui.py",
+            "tests/test_qt_pages.py",
+            "tests/test_qt_repaint.py",
+            "tests/test_qt_sync.py",
+            "tests/test_qt_tray.py",
+            "tests/test_qt_tray_bus.py",
+            "tests/test_qt_stage.py",
+            "tests/test_qt_entry.py"}
 
 
 def _test_files(job):
@@ -107,12 +110,12 @@ def _test_files(job):
 
 
 def test_every_test_file_runs_somewhere():
-    """A new test file must join the fast or the qt job (or NEEDS_A_SCREEN), not be skipped."""
+    """A new test file must join the fast or the qt job, not be skipped."""
     fast = _test_files("fast")
     every = {"tests/" + f for f in os.listdir(os.path.join(ROOT, "tests"))
              if re.fullmatch(r"test_\w+\.py", f)}
-    assert every - NEEDS_A_SCREEN - NEEDS_QT == fast, (
-        f"not in the fast job: {sorted(every - NEEDS_A_SCREEN - NEEDS_QT - fast)}; "
+    assert every - NEEDS_QT == fast, (
+        f"not in the fast job: {sorted(every - NEEDS_QT - fast)}; "
         f"listed but missing: {sorted(fast - every)}")
     assert _test_files("qt") == NEEDS_QT
 
@@ -130,7 +133,8 @@ def test_anything_but_a_pull_request_runs_everything(event):
     ("tests/test_core.py\n", "true"),
     ("install.sh\n", "true"),
     ("themes.py\n", "true"),
-    ("assets/day-widget.svg\n", "true"),
+    ("start.sh\n", "true"),
+    ("assets/logo/icon.svg\n", "true"),
     (".github/workflows/ci.yml\n", "true"),
     (".github/needs-gui.sh\n", "true"),
     ("something/new.txt\n", "true"),           # unknown files run everything

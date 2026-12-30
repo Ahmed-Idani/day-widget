@@ -14,11 +14,11 @@ import os
 import signal
 import time
 
-from day import NAME
+from day import NAME, windows
 
 try:
     import fcntl
-except ImportError:                 # Windows: only the Qt interface exists there
+except ImportError:                 # Windows: windows.lock() does it
     fcntl = None
 
 BUSY = f"Another {NAME} is using your data and did not close. Close it and start again."
@@ -28,6 +28,8 @@ _held = {}                          # path of a lock -> its open file, until thi
 
 def ask_to_close(pid):
     """Ask the Day with this process id to close. False if it is not a Day."""
+    if fcntl is None:
+        return windows.ask_to_close()
     try:
         with open(f"/proc/{pid}/cmdline", "rb") as f:
             command = f.read()
@@ -41,7 +43,8 @@ def ask_to_close(pid):
 
 def _owner(fd):
     try:
-        return int(os.pread(fd, 20, 0))
+        os.lseek(fd, 0, os.SEEK_SET)
+        return int(os.read(fd, 20))
     except ValueError:              # it has the lock but did not write its number yet
         return 0
 
@@ -52,7 +55,7 @@ def take(data_path, wait=8.0):
     A place where locks don't work (some network folders) does not stop Day.
     """
     path = os.path.abspath(data_path) + ".lock"
-    if fcntl is None or path in _held:
+    if path in _held:
         return True
     try:
         os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
@@ -62,9 +65,12 @@ def take(data_path, wait=8.0):
     asked, until = set(), time.monotonic() + wait
     while True:
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if fcntl is None:
+                windows.lock(fd)
+            else:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             break
-        except BlockingIOError:
+        except (BlockingIOError, PermissionError):
             pid = _owner(fd)
             if pid and pid not in asked:
                 asked.add(pid)
@@ -78,7 +84,8 @@ def take(data_path, wait=8.0):
     _held[path] = fd
     try:
         os.ftruncate(fd, 0)
-        os.pwrite(fd, b"%d" % os.getpid(), 0)
+        os.lseek(fd, 0, os.SEEK_SET)
+        os.write(fd, b"%d" % os.getpid())
     except OSError:
         pass                        # disk full: the lock itself still holds
     return True
