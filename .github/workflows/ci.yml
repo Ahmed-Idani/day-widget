@@ -176,3 +176,16 @@ jobs:
           "$RUNNER_TEMP/day/Scripts/python" -m pytest -q -p no:cacheprovider tests/test_windows.py \
             tests/test_onlyone.py tests/test_platform.py tests/test_core.py tests/test_timelog.py \
             tests/test_focus.py tests/test_qt_pages.py tests/test_qt_ui.py
+      - name: The real installer, with these files
+        shell: powershell
+        run: |
+          $env:PARASANG_LOCAL = "$PWD"; $env:PARASANG_NO_START = '1'
+          Get-Content -Raw install.ps1 | Invoke-Expression
+          $home1 = "$env:LOCALAPPDATA\parasang"
+          $python = (Get-ChildItem $home1 -Filter python-* -Directory).FullName
+          $is = & "$python\python.exe" "$home1\app\src\parasang\__main__.py" --version
+          "installed: $is"
+          if (-not $is) { exit 1 }
+          Start-Process -Wait "$python\pythonw.exe" "`"$home1\start.pyw`" --uninstall --purge"
+          for ($i = 0; $i -lt 40 -and (Test-Path $home1); $i++) { Start-Sleep 1 }
+          if (Test-Path $home1) { 'It is still there after uninstalling.'; exit 1 }
