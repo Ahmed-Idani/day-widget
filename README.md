@@ -41,7 +41,7 @@ It downloads about 85 MB and adds a second app, **Day (new)**. You can also star
 
 ## Install (one command)
 
-Or use the install page: **https://ahmed-idani.github.io/day-widget/**
+Or use the install page: **https://parasang.ahmedbuilds.dev/**
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Ahmed-Idani/day-widget/main/install.sh | bash
