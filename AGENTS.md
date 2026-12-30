@@ -33,7 +33,7 @@ Python 3.10+ and **Qt** (PySide6), one UI on every OS. Everything except the UI 
 | `install.sh` | Gets a release and lets it install itself; `--uninstall`, `--purge` | Everybody runs the one on `main`, so merging it makes it live. Must pass `shellcheck`. Never run as root. |
 | `start.sh` | Becomes `~/.local/bin/day-widget`; goes back if an update does not start | Plain `sh`, must pass `shellcheck`. |
 | `site/` | Install page, built by `site/build.sh` | Nothing loaded from other sites. Commands must match the README (a test checks). |
-| `server/` | The optional server: sign-in, groups, sync, and how it is deployed | Own dependencies, never imported by the app. See `server/README.md`. |
+| `server/` | The optional server: sign-in, groups, sync, the public help site, and how it is deployed | Own dependencies, never imported by the app. See `server/README.md`. |
 | `docs/` | `architecture.md` (contributors), `guide.md` (users), screenshots | Keep both up to date with what you change. |
 | `tests/` | Unit, scene contract, architecture, UI smoke, golden images | See "Run and test". |
 
