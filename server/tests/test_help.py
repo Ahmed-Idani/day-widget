@@ -6,12 +6,13 @@ import urllib.parse
 import pytest
 
 pytest.importorskip("fastapi")
-from server import db, help, help_data, help_pages  # noqa: E402
+from server import NAME, db, help, help_data, help_pages  # noqa: E402
 from server.tests import pg  # noqa: E402
 from server.tests.test_database import copies  # noqa: E402
 from server.tests.test_server import VERIFIER, World, finish, item, sign_in, together  # noqa: E402
 
 HERE = {"Origin": "https://day.test"}
+GOOGLE = ["64cbfc1f786e", "38949b075b40", "1c8c1b947274"]
 POST = {"kind": "question", "title": "Where did it go?", "body": "I can't see Day."}
 
 
@@ -201,7 +202,7 @@ def test_the_group_nickname_never_becomes_public(world):
     app = world.http.post("/auth/token", json={"code": sign_in(world, "ann"), "verifier": VERIFIER}).json()["token"]
     world.http.patch("/me", json={"nickname": "Secret Nick"}, headers={"Authorization": f"Bearer {app}"})
     page = ann.get("/help/new").text
-    assert help.PUBLIC in page and 'name="name"' in page and "Secret Nick" not in page
+    assert "This is public." in page and 'name="name"' in page and "Secret Nick" not in page
     r = write(ann, **POST)
     assert r.status_code == 422 and "I can" in r.text                       # no name, no post
     assert write(ann, **POST, name="Ann").status_code == 303
@@ -210,10 +211,17 @@ def test_the_group_nickname_never_becomes_public(world):
 
 
 @pytest.mark.parametrize("name", ["Admin", "adm1n", "The Maker of Day", "Day", "D\u0430y", "support", "0fficial Day",
-                                  "Ahmed Idani", "x", "a" * 25, "<b>hi</b>", "a\u202eb", "\u3164\u3164"])
+                                  "Ahmed Idani", "Parasang", "The Maker of Parasang", "P4RA5ANG", "p\u0430r\u0430s\u0430ng",
+                                  "Parassang fan", "P.a.r.a.s.a.n.g", "P\u00e1ras\u00e4ng", "par@sang", "Parasanq", "d4y", "x", "a" * 25, "<b>hi</b>", "a\u202eb", "\u3164\u3164"])
 def test_names_that_mislead_are_refused(world, name):
     r = press(person(world, sub="eve"), "/help/me/name", name=name)
     assert r.status_code == 422 and 'role="alert"' in r.text
+
+
+def test_ordinary_names_are_fine(world):
+    eve = person(world, sub="eve")
+    for name in ("Sara Pang", "Sunday", "Dayana", "Parsa", "Helper"):
+        assert press(eve, "/help/me/name", name=name).status_code == 303, name
 
 
 def test_nobody_passes_for_somebody_else(world):
@@ -238,7 +246,8 @@ def test_every_form_is_in_the_list_and_every_address_is_known(world):
     forms = {r.path for r in routes if "POST" in r.methods}
     assert forms == {re.sub("replies/1", "replies/{reply}", f).replace("/1", "/{post}") for f in FORMS}
     assert not any("admin" in r.path or "panel" in r.path for r in world.app.routes)
-    assert {r.path for r in routes} - forms == {"/help", "/help/signin", "/help/me", "/help/me/export", "/help/{post}"}
+    assert {r.path for r in routes} - forms == {"/help", "/help/signin", "/help/me", "/help/me/export", "/help/{post}",
+                                             "/help/look/{name}"}
 
 
 @pytest.mark.parametrize("path", FORMS)
@@ -278,7 +287,7 @@ def test_code_is_shown_as_text(world):
     pages += [ann.get("/help", params={"words": NASTY}), write(ann, **{**POST, "title": NASTY[:90], "body": NASTY, "kind": NASTY}),
               press(ann, "/help/me/name", name=NASTY), ann.get("/help", params={"said": NASTY, "kind": NASTY, "page": NASTY})]
     for page in pages:
-        assert "<script" not in page.text and "<img" not in page.text
+        assert "<script" not in page.text and "<img src=x" not in page.text and page.text.count("<img ") == 1      # the logo
         policy = page.headers["content-security-policy"]
         assert "default-src 'none'" in policy and "unsafe" not in policy and "script-src" not in policy
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in pages[0].text and "&amp;lt;b&amp;gt;" in pages[0].text
@@ -286,15 +295,51 @@ def test_code_is_shown_as_text(world):
     assert " style=" not in "".join(p.text for p in pages)
 
 
-def test_the_policy_allows_our_style_and_forms_know_where_they_come_from(world):
-    import base64
-    import hashlib
-    r = world.http.get("/help")
-    style = re.search(r"<style>(.*?)</style>", r.text, re.S)[1]
-    assert base64.b64encode(hashlib.sha256(style.encode()).digest()).decode() in r.headers["content-security-policy"]
+def test_the_look_comes_from_our_own_address_and_is_kept(world):
+    page = world.http.get("/help")
+    assert "style-src 'self'; img-src 'self'; font-src 'self'" in page.headers["content-security-policy"]
     # with "no-referrer" browsers send "Origin: null" with our own forms
-    assert r.headers["referrer-policy"] == "same-origin" and r.headers["cache-control"] == "no-store"
+    assert page.headers["referrer-policy"] == "same-origin" and page.headers["cache-control"] == "no-store"
     assert world.http.get("/health").headers["referrer-policy"] == "no-referrer"
+    files = set(re.findall(r'(?:src|href)="(/help/look/[^"]*)"', page.text))
+    css = next(f for f in files if f.endswith(".css"))
+    files |= {f"/help/look/{f}" for f in re.findall(r"url\(([\w.-]+)\)", world.http.get(css).text)}
+    assert len(files) == 10 and all(re.search(r"\.[0-9a-f]{12}\.(css|png|svg|woff)$", f) for f in files), files
+    for f in files:
+        r = world.http.get(f)
+        assert r.status_code == 200 and "immutable" in r.headers["cache-control"] and "set-cookie" not in r.headers, f
+        assert r.headers["content-type"].split(";")[0] in ("text/css", "image/png", "image/svg+xml", "font/woff")
+        assert r.headers["x-content-type-options"] == "nosniff"
+    for f in ("day.css", "x.png", "..%2fapp.py", css.rsplit("/", 1)[1] + "x"):
+        r = world.http.get(f"/help/look/{f}")
+        assert r.status_code == 404 and r.headers["cache-control"] == "no-store", f
+
+
+def test_the_name_of_a_file_changes_with_what_is_in_it(tmp_path, monkeypatch):
+    before = help_pages.NAMES
+    for f in help_pages.LOOK.iterdir():
+        (tmp_path / f.name).write_bytes(f.read_bytes() + (b" " if f.name == "camp.png" else b""))
+    monkeypatch.setattr(help_pages, "LOOK", tmp_path)
+    after = help_pages._gather()[0]
+    assert {f for f in before if before[f] != after[f]} == {"camp.png", "day.css"}      # the stylesheet names the picture
+
+
+def test_nothing_on_a_page_comes_from_elsewhere(world):
+    n = post(person(world, "Ann"))
+    for path in ("/help", "/help/new", f"/help/{n}", "/help/me"):
+        page = world.http.get(path).text
+        assert all(a.startswith("/help/look/") for a in re.findall(r'(?:src|srcset|<link[^>]* href)="([^"]*)"', page)), path
+        assert "<style" not in page and " style=" not in page
+
+
+def test_the_google_button_is_googles_own_file(world):
+    """Their rules: not redrawn, not recoloured, not resized. From signin-assets.zip: dark, square, 15 April 2026."""
+    import hashlib
+    n = post(person(world, "Ann"))
+    for path in ("/help/new", f"/help/{n}", "/help/me"):
+        page = world.http.get(path).text
+        assert page.count('alt="Sign in with Google"') == 1 and 'width="180" height="40"' in page
+    assert [hashlib.sha256((help_pages.LOOK / f"google-{x}x.png").read_bytes()).hexdigest()[:12] for x in (1, 2, 4)] == GOOGLE
 
 
 @pytest.mark.parametrize("raw, links", [
@@ -368,7 +413,8 @@ def test_me_too_counts_once_and_can_be_taken_back(world):
     n, eve = post(person(world, "Ann")), person(world, "Eve")
 
     def votes():
-        return int(re.search(r"(\d+) me too", world.http.get(f"/help/{n}").text)[1])
+        found = re.search(r"(\d+) me too", world.http.get(f"/help/{n}").text)
+        return int(found[1]) if found else 0
     key = token(eve)
     assert together(*[lambda: press(eve, f"/help/{n}/metoo", csrf=key, on="1")] * 8) == [303] * 8 and votes() == 1
     assert "Not me any more" in eve.get(f"/help/{n}").text
@@ -427,7 +473,16 @@ def test_filters_search_and_pages(world, monkeypatch):
     assert seen(words="snake 100%") == [7] == seen(words="SNAKE_case") and seen(words="1%0") == []
     assert seen(words="number 12") == [12] and seen(kind="nonsense", page="x") == seen()
     assert "/help?kind=bug&amp;words=e&amp;page=2" not in world.http.get("/help", params={"kind": "bug", "words": "e"}).text
-    assert "/help?kind=bug&amp;state=open" in world.http.get("/help", params={"kind": "bug"}).text
+    page = world.http.get("/help", params={"kind": "bug", "state": "open"}).text       # an address from before still works
+    assert "Only what is open." in page and "state=" not in re.sub(r'<nav class="choose" aria-label="Pages">.*?</nav>', "", page)
+    assert "state=" not in world.http.get("/help").text and "Quick answers" in world.http.get("/help").text
+    assert "Nothing found" in world.http.get("/help", params={"words": "zebra"}).text
+
+
+def test_an_empty_list_asks_for_the_first_post(world):
+    page = world.http.get("/help").text
+    assert "No posts yet" in page and page.count(">Write a post<") == 1 and "Quick answers" in page
+    assert "No ideas yet" in world.http.get("/help?kind=idea").text
 
 
 def test_many_replies_come_in_pages(world, monkeypatch):
@@ -621,3 +676,12 @@ def test_other_addresses_still_refuse_in_json(world):
 def test_the_first_page_and_the_privacy_page_tell_about_it(world):
     privacy = world.http.get("/privacy").text
     assert 'href="/help"' in world.http.get("/").text and "public" in privacy and "cookie" in privacy
+    assert privacy.count(f"{NAME} was called Day before.") == 1
+
+
+def test_the_old_name_is_nowhere_else(world):
+    ann = person(world, "Ann")
+    n = post(ann, body="Hello")
+    for path in ("/", "/privacy", "/help", "/help/new", "/help/me", f"/help/{n}", "/help/0"):
+        page = ann.get(path).text
+        assert NAME in page and not re.search(r"\bDay\b(?! before)", page), path

@@ -69,7 +69,7 @@ def test_without_a_name_every_address_refuses(world, who):
         assert r.status_code == 403, (method, path)
         assert r.headers["content-type"].startswith("application/json" if "/api/" in path else "text/html")
         tried += 1
-    assert tried == 22 and world.http.get(f"/help/{n}").status_code == 200
+    assert tried == 23 and world.http.get(f"/help/{n}").status_code == 200
 
 
 def test_the_public_server_has_none_of_it(world):
@@ -141,7 +141,8 @@ def test_reading_filtering_and_counting(world, desk, monkeypatch):
         "reported": 1, "blocked": 0}
     page = desk.get(f"/help/posts/{ids[0]}").text
     assert "Rude" in page and 'href="https://day.test/help/' in page
-    assert "Number 0" in desk.get("/help?reported=1").text and "Number 1" not in desk.get("/help?reported=1").text
+    page = desk.get("/help?show=reported").text
+    assert "Number 0" in page and "Number 1" not in page and ">Reported 1</a>" in page
 
 
 @pytest.mark.parametrize("way", ["json", "page"])
@@ -159,7 +160,7 @@ def test_answer_change_and_delete(world, desk, way):
         assert press(desk, f"/help/posts/{other}/state", state="done").status_code == 303
         assert press(desk, f"/help/replies/{r}/delete").headers["location"] == f"/help/posts/{n}?said=deleted"
     page = ann.get(f"/help/{n}").text
-    assert "Press Super+D" in page and "the maker of Day</span>" in page and ">Answered<" in page and "Rude words" not in page
+    assert "Press Super+D" in page and "the maker of Parasang</span>" in page and ">Answered<" in page and "Rude words" not in page
     assert ">Done<" in ann.get(f"/help/{other}").text
     with db.connect(world.where) as con:
         row = con.execute("SELECT * FROM help_replies WHERE id = %s", (made,)).fetchone()
@@ -224,20 +225,42 @@ def test_code_is_text_here_too_and_the_policy_is_strict(world, desk):
     pages.append(press(desk, f"/help/posts/{n}/answer", body=NASTY, state=NASTY))
     assert pages[-1].status_code == 422 and "&lt;script" in pages[-1].text      # the text is not lost
     for p in pages:
-        assert "<script" not in p.text and "<img" not in p.text and " style=" not in p.text
+        assert "<script" not in p.text and "<img src=x" not in p.text and p.text.count("<img ") == 1 and " style=" not in p.text
         assert "default-src 'none'" in p.headers["content-security-policy"] and p.headers["cache-control"] == "no-store"
     assert json.loads(desk.get(f"/help/api/posts/{n}").text)["text"].startswith("<script>")
 
 
 def test_another_place_in_the_panel(world):
     n = post(person(world, "Ann"))
-    panel = pretend.create_panel(world.where, at="/day/questions")
+    panel = pretend.create_panel(world.where, at="/day/questions", overview="/panel")
     client = TestClient(panel, base_url=pretend.URL, follow_redirects=False, headers=OWNER)
     for path in ("", f"/posts/{n}", "/log", "/blocked"):
         page = client.get(f"/day/questions{path}")
         assert page.status_code == 200
-        assert all(a.startswith(("/day/questions", "#")) for a in re.findall(r'(?:href|action)="([^"]*)"', page.text)), path
+        addresses = re.findall(r'(?:href|action|src)="([^"]*)"', page.text)
+        assert all(a.startswith(("/day/questions", "#")) or a == "/panel" for a in addresses), path
+        for a in addresses:
+            if "/look/" in a:
+                r = client.get(a)
+                assert r.status_code == 200 and "immutable" in r.headers["cache-control"], a
     panel.state.pool.close()
+
+
+def test_the_chosen_list_is_still_there_after_a_click(world, desk):
+    ann = person(world, "Ann")
+    n, other = post(ann, title="First one"), post(ann, title="Second one", kind="bug")
+    press(desk, f"/help/posts/{other}/state", state="done")
+    assert "Second one" not in desk.get("/help").text                       # begins with what is open
+    page = desk.get("/help?show=done&words=second").text
+    to = f"/help/posts/{other}?show=done&amp;words=second"
+    assert f'href="{to}"' in page and "First one" not in page
+    page = desk.get(to.replace("&amp;", "&")).text
+    assert 'aria-current="true"><span class="tag bug">' in page and "First one" not in page
+    action = re.search(r'action="(/help/posts/\d+/state[^"]*)"', page)[1].replace("&amp;", "&")
+    r = press(desk, action, state="open")
+    assert r.headers["location"] == f"/help/posts/{other}?show=done&words=second&said=state"
+    assert "First one" in desk.get("/help?show=all").text and "Second one" in desk.get(f"/help/posts/{n}?show=all").text
+    assert desk.get("/help?show=nonsense&kind=nonsense&page=x").status_code == 200
 
 
 def test_deleting_at_the_same_moment_as_the_writer(world, desk):

@@ -10,18 +10,23 @@ import unicodedata
 import psycopg
 from fastapi import HTTPException
 
+from server import NAME
+
 KINDS = ("question", "idea", "bug")
 STATES = ("open", "answered", "done")
 TITLE, BODY, REASON = 100, 4000, 300        # characters at most
 PAGE, REPLIES = 20, 50                      # on one page
 POSTS_A_DAY, REPLIES_A_DAY, REPORTS_A_DAY = 10, 60, 20
 DAY, DOUBLE = 86400, 600                    # sent twice within ten minutes: a double click
-# Nobody may pass for the maker of Day: not anywhere in a name, and not as a whole one
-RESERVED = ("admin", "moderator", "official", "makerofday", "daysupport", "dayteam", "ahmedidani")
+# Nobody may pass for the maker of the app, also not under its old name, Day: not anywhere in a name, ...
+RESERVED = (NAME, "admin", "moderator", "official", "makerofday", "daysupport", "dayteam", "ahmedidani")
+# ... and not as a whole one
 RESERVED_WHOLE = ("day", "support", "maker", "themaker", "help", "daywidget")
 
 # Letters that draw nothing, although Unicode calls them letters or symbols
 BLANK = "\u115f\u1160\u17b4\u17b5\u2800\u3164\uffa0"
+# For these names, more things look alike than between two people
+ALSO_ALIKE = str.maketrans("@4$5q69\u0261\u0251", "aassgggga")
 JOINERS = "\u200c\u200d"                    # emoji, Persian and Indian scripts need them inside words
 
 
@@ -66,7 +71,7 @@ def one_of(value, allowed):
 
 
 def gone(what="post"):
-    return HTTPException(404, f"There is no such {what}. It may have been deleted.")
+    return HTTPException(404, f"There is no such {what}. The wind took it, or somebody deleted it.")
 
 
 # ── reading ──
@@ -132,8 +137,11 @@ def pages_of(count):
 def set_name(con, user, name, looks, now):
     """Choose or change the public name. name is clean already; looks(name) is what it looks like."""
     like = looks(name)
-    if like in map(looks, RESERVED_WHOLE) or any(looks(r) in like for r in RESERVED):
-        raise HTTPException(422, "This name could be taken for the maker of Day. Pick another one.")
+
+    def rough(text):
+        return re.sub(r"(.)\1+", r"\1", looks(text.casefold().translate(ALSO_ALIKE)))
+    if rough(name) in map(rough, RESERVED_WHOLE) or any(rough(r) in rough(name) for r in RESERVED):
+        raise HTTPException(422, f"This name could be taken for the maker of {NAME}. Pick another one.")
     not_blocked(con, user)
     try:
         con.execute("INSERT INTO help_people (user_id, name, looks, created) VALUES (%s, %s, %s, %s) "
@@ -249,7 +257,7 @@ def vote(con, user, number, on=True):
 
 
 def report(con, user, number, answer, reason, now):
-    """Tell the maker of Day about a post, or about a reply to it (answer)."""
+    """Tell the maker of the app about a post, or about a reply to it (answer)."""
     not_blocked(con, user)
     reason = clean_text(reason, REASON, what="reason") if reason.strip() else ""
     _few(con, "help_reports", user, REPORTS_A_DAY, now, "reports")
@@ -340,7 +348,7 @@ def clear_reports(con, who, number, now):
 
 
 def answer(con, who, number, body, now, state=None):
-    """A reply from the maker of Day. It belongs to no account. state: also change that."""
+    """A reply from the maker of the app. It belongs to no account. state: also change that."""
     body = clean_text(body, BODY, lines=True)
     with con.transaction():
         try:

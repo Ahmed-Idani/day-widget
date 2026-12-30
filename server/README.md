@@ -1,6 +1,6 @@
 # Day's server
 
-Optional. Day works without it, and sends it nothing until you sign in.
+Optional. Day works without it, and sends it nothing until you sign in. On its pages the app has its new name, Parasang (`NAME` in `__init__.py`); settings, tables, addresses and cookies keep the old one.
 
 It does four things: sign in with Google, sync your tasks and time between your computers, private groups with a weekly ranking, and a public help site.
 
@@ -10,13 +10,15 @@ It does four things: sign in with Google, sync your tasks and time between your 
 
 **The help site.** `/help`: questions, ideas and bugs. Everybody can read, writing needs an account. No JavaScript, plain text only. The browser signs in through the same Google client and the same `/auth/callback` as the app, and gets a cookie that works for `/help` and nowhere else (`web_sessions`, 30 days). A public name is chosen before the first post; the group nickname never shows up there. Limits: 10 posts, 60 replies and 20 reports a day per account, 15 forms a minute per account and 40 per address.
 
-**The help desk.** This server has no admin. Deleting others' posts, changing states, answering as the maker of Day and blocking accounts happen in the control panel, an app of its own at an address of its own. It adds `help_admin.py` with one line:
+**The look.** `look/` has the stylesheet, our own pixel font (drawn from the letters of the app, same licence as the rest), the pictures, the logo and Google's button. `help_pages.py` serves it under names that change with the content, so browsers keep it for a year, and the policy allows our own address only. To change a file, just replace it. The logo is `look/logo.svg`; its height is `.logo` in `day.css`. The three `google-*.png` belong to Google and are exactly as in the `signin-assets.zip` of its [branding rules](https://developers.google.com/identity/branding-guidelines): never edit or resize them.
+
+**The help desk.** This server has no admin. Deleting others' posts, changing states, answering as the maker of the app and blocking accounts happen in the control panel, an app of its own at an address of its own. It adds `help_admin.py` with one line:
 
 ```python
-panel.include_router(help_admin.router(who, pool, url="https://panel.example", secret=..., public="https://day.example"))
+panel.include_router(help_admin.router(who, pool, url="https://panel.example", secret=..., public="https://day.example", overview="/"))
 ```
 
-`who(request)` returns a short name for the log (no email), or None: then every address refuses. Checking who it is, with a signed token, is the panel's job. `pool` connects as the role `day_panel`, which can touch the help tables and nothing else: `psql "$DAY_DB" -v ON_ERROR_STOP=1 -f server/help_panel_role.sql`, after the migration, as the owner of the tables. Then give it a password with `\password day_panel`. The panel needs these files of `server/`: `help_admin.py`, `help_data.py`, `help_pages.py`, `db.py`.
+`who(request)` returns a short name for the log (no email), or None: then every address refuses. Checking who it is, with a signed token, is the panel's job. `pool` connects as the role `day_panel`, which can touch the help tables and nothing else: `psql "$DAY_DB" -v ON_ERROR_STOP=1 -f server/help_panel_role.sql`, after the migration, as the owner of the tables. Then give it a password with `\password day_panel`. The panel needs these files of `server/`: `__init__.py`, `help_admin.py`, `help_data.py`, `help_pages.py`, `db.py` and the folder `look/`. Its own pages can use the same look: `help_pages.frame(..., at="/help", panel=True, styles=[...])`, with the headers in `help_pages.HEADERS`.
 
 | File | What's in it |
 |---|---|
@@ -26,7 +28,7 @@ panel.include_router(help_admin.router(who, pool, url="https://panel.example", s
 | `from_sqlite.py` | The move from the SQLite file of before |
 | `help.py` | The public help pages, and signing in to them |
 | `help_data.py` | Posts, replies, names, limits: plain functions, for the pages and the panel |
-| `help_pages.py` | How the help pages look: one style, one frame, everything escaped |
+| `help_pages.py`, `look/` | How the help pages look: one frame, one stylesheet, everything escaped |
 | `help_admin.py`, `help_panel_role.sql` | The help desk for the control panel, and what its database role may do |
 | `google.py` | OpenID Connect |
 | `metrics.py` | Numbers for the dashboard, on a port of its own |
