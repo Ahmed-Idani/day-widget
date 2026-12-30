@@ -351,8 +351,9 @@ class Stage:
 
 def put(cr, sheet):
     """Draw a Sheet through the calls in scenes.DRAW_CALLS, or at once where that is possible."""
-    if hasattr(cr, "again"):                # a Recording (day/repaint.py)
-        cr.again(sheet, sheet.steps)
+    again = getattr(type(cr), "again", None)    # only a Recording has it (day/repaint.py)
+    if again:
+        again(cr, sheet, sheet.steps)
         return
     rectangle = cr.rectangle
     for colour, cells in sheet.steps:
