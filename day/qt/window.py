@@ -26,7 +26,6 @@ from day.pages.timer import BELOW, MiniPage, TimerPage
 from day.platform import Login
 from day.progress import rare_shown
 from day.qt.card import Card
-from day.qt.idle import mutter
 from day.qt.net import Net
 from day.qt.syncing import Syncing
 from day.scenes import THEMES
@@ -157,7 +156,7 @@ class DayWindow(QWidget):
         self.updater, self.newer, self.updating = updater, "", False
         self.login_switch = Login()
         self.login = self.login_switch.on
-        self.idle = Idle(None if preview else source(mutter(self)))
+        self.idle = Idle(None if preview else source(self._gnome()))
         self._owned = False
         self._sink = True               # go behind the other windows once shown
         self._drawn = self._shown = self._told = None       # what the page and the icon show
@@ -287,6 +286,13 @@ class DayWindow(QWidget):
         return self.scene.button()
 
     # ── time ──
+    def _gnome(self):
+        """GNOME's idle time, or None. Only Linux has the bus it needs."""
+        if not sys.platform.startswith("linux"):
+            return None
+        from day.qt.idle import mutter
+        return mutter(self)
+
     def tick(self):
         """Look at the clocks. Runs once a second while time runs, else twice a minute."""
         desk = self.desk

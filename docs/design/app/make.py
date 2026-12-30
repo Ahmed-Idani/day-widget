@@ -85,6 +85,10 @@ PICTURES = {
     "settings": ("settings", 15, today, {}),
     "groups": ("groups", 15, today, {}),
     "sea": ("timer", 18.4, lambda pc: (usual(pc), running(pc)), {"DAY_WIDGET_THEME": "sea"}),
+    "forest": ("timer", 15, lambda pc: (usual(pc), running(pc)), {"DAY_WIDGET_THEME": "forest"}),
+    "wonders": ("timer", 11, lambda pc: (usual(pc), running(pc)), {"DAY_WIDGET_THEME": "wonders"}),
+    "nightrain": ("timer", 22, lambda pc: (usual(pc), running(pc)), {"DAY_WIDGET_THEME": "nightrain"}),
+    "nightrain-start": ("timer", 22, usual, {"DAY_WIDGET_THEME": "nightrain"}),
     "robot": ("timer", 18.4, lambda pc: (usual(pc), running(pc, secs=700)), {"DAY_WIDGET_THEME": "nightshift"}),
     "small": ("timer", 6.3, usual, {"DAY_WIDGET_SIZE": "s"}),
     "large": ("timer", 6.3, usual, {"DAY_WIDGET_SIZE": "l"}),
@@ -112,9 +116,6 @@ DEEPER = {"day": ("time", "day 5"), "entries": ("time", "row 0"), "entry": ("tim
           "story": ("time", "story"), "people": ("groups",), "more": ("groups", "menu"),
           "join": ("groups", "menu", "join"), "account": ("settings", "account"),
           "sync": ("settings", "account", "sync")}
-
-
-THEMES = ("sea", "forest", "wonders", "nightrain", "nightshift")
 
 
 def deeper(name, folder, clicks=None, hour=15, theme="desert", size="m"):

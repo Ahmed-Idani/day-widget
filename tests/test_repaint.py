@@ -43,7 +43,7 @@ def test_the_recording_offers_exactly_the_draw_calls():
 def test_a_kept_sheet_is_the_same_as_its_calls():
     class Canvas(Recording):
         """One that knows only the calls."""
-        again = property()                          # hasattr() says no
+        again = None
 
     def picture(kind, colour):
         sheet = Sheet(20, 20, 2)
