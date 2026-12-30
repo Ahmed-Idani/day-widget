@@ -4,7 +4,7 @@
 .all h2 { margin: 72px 0 6px; }
 .all h3 { margin: 40px 0 6px; }
 .all > p, .all > ul { max-width: 46em; }
-.all li { padding: 4px 0; }
+.all li { padding-top: 4px; padding-bottom: 4px; background-position: 0 13px; }
 .shots { display: flex; flex-wrap: wrap; gap: 28px 20px; align-items: flex-start; margin-top: 20px; }
 .shots a { display: block; overflow: hidden; max-height: 760px; border: 1px solid var(--line); }
 .shots img { image-rendering: auto; height: auto; }
