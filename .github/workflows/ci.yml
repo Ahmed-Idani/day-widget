@@ -26,7 +26,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends \
-            python3-pytest python3-pyflakes python3-yaml shellcheck
+            python3-pytest python3-pyflakes python3-cairo python3-yaml shellcheck
       - name: Lint the Python code
         run: /usr/bin/python3 -m pyflakes *.py day tests/*.py
       - name: Lint the shell scripts

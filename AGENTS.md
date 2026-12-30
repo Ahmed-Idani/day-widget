@@ -10,7 +10,7 @@ A desktop widget for today's tasks, on Linux, Windows and macOS. Tasks are stack
 
 Python 3.10+ and **Qt** (PySide6), one UI on every OS. Everything except the UI is plain Python with no toolkit. User data: one JSON file (`~/.local/share/day-widget/data.json` on Linux).
 
-**Status (December 2026): moving from GTK to Qt.** The GTK UI is being removed and the Qt UI built to the plan in `docs/architecture.md`. Until that lands, some files below are still at their old place (`day_core.py`, `themes.py`, `pixel.py`, `nightshift.py` at the top level). Build new code in the new layout.
+**Status (December 2026):** Day becomes **Parasang**, a focus timer. The GTK interface is gone. People see the new name; folders, `day_widget.py`, the desktop ids and the `DAY_*` variables keep the old one. Some files are still at their old place (`day_core.py`, `themes.py`, `pixel.py`, `nightshift.py`, `updates.py` at the top level).
 
 ## Map
 
@@ -22,14 +22,16 @@ Python 3.10+ and **Qt** (PySide6), one UI on every OS. Everything except the UI 
 | `day/canvas.py`, `day/pixel.py` | The 8 drawing calls scenes may use; 5×7 font and shapes | No UI imports. |
 | `day/scenes/` | Deep Desert, Night Shift, the `Scene` protocol and the `SCENES` registry | No UI imports, no timers. |
 | `day/viewmodels.py` | What each page shows | No UI imports. Rules about *what* to show live here. |
-| `day/updates.py`, `day/platform.py` | Updating; per-OS paths and start-at-login | Standard library only. |
+| `updates.py`, `day/install.py` | Is there a new release, download, verify; put it in place | Standard library only. Read "An update never leaves…" in `docs/architecture.md` first. |
+| `day/platform.py` | Per-OS paths and facts | Standard library only. |
 | `day/tray.py` | The icon in the top bar or the taskbar: its menu, its states, when a hidden Day comes back | Standard library only. |
 | `assets/logo/` | The pictures of that icon, `tray-STATE-INK-SIZE.png` | Another logo replaces the files and keeps the names. |
 | `day/qt/` | The UI: app, window, one module per page, widgets, the QPainter canvas | **The only place that imports PySide6.** Thin: turns view models into widgets. |
 | `MANIFEST.txt` | The files that make up an installed app | The installer and the updater both read it. |
-| `day/onlyone.py`, `day/preview.py` | One Day at a time on a data file; `day-widget --new` | Standard library only. |
+| `day/onlyone.py` | One program at a time on a data file | Standard library only. |
 | `requirements.txt` | PySide6, pinned with checksums (how to regenerate: in the file) | Change only on purpose, in its own PR. |
-| `install.sh` | Linux installer: app, launcher, autostart; `--new` (venv, "Day (new)"), `--uninstall`, `--purge` | Must pass `shellcheck`. Never run as root. |
+| `install.sh` | Gets a release and lets it install itself; `--uninstall`, `--purge` | Everybody runs the one on `main`, so merging it makes it live. Must pass `shellcheck`. Never run as root. |
+| `start.sh` | Becomes `~/.local/bin/day-widget`; goes back if an update does not start | Plain `sh`, must pass `shellcheck`. |
 | `site/` | Install page, built by `site/build.sh` | Nothing loaded from other sites. Commands must match the README (a test checks). |
 | `server/` | The optional server: sign-in, groups, sync, and how it is deployed | Own dependencies, never imported by the app. See `server/README.md`. |
 | `docs/` | `architecture.md` (contributors), `guide.md` (users), screenshots | Keep both up to date with what you change. |
@@ -49,9 +51,9 @@ DAY_WIDGET_DATA=/tmp/x.json DAY_WIDGET_THEME=desert QT_QPA_PLATFORM=offscreen \
   .venv/bin/python day_widget.py --snapshot /tmp/x.png today          # render to PNG
 ```
 
-`--snapshot` views: `today`, `history`, `settings`; the Qt UI (`python -m day.qt.app --snapshot`) has `today`, `time`, `groups`, `settings` and no `DAY_WIDGET_PIXEL`. The journey scene, not in the app yet: `PYTHONPATH=. python tests/scene_pictures.py OUT [name ...]`. Env overrides (snapshots only): `DAY_WIDGET_THEME`, `DAY_WIDGET_SIZE=s|m|l`, `DAY_WIDGET_PIXEL=2|3|4`, `DAY_WIDGET_EVENT=worm|done`, `DAY_WIDGET_TODAY=YYYY-MM-DD`. **Look at the PNG** after any visual change; a passing test doesn't mean it looks right.
+`--snapshot` views: `today`, `time`, `groups`, `settings`. The journey scene, not in the app yet: `PYTHONPATH=. python tests/scene_pictures.py OUT [name ...]`. Env overrides (snapshots only): `DAY_WIDGET_THEME`, `DAY_WIDGET_SIZE=s|m|l`, `DAY_WIDGET_EVENT=worm|done`, `DAY_WIDGET_TODAY=YYYY-MM-DD`. **Look at the PNG** after any visual change; a passing test doesn't mean it looks right.
 
-Golden images (`tests/golden/`) are compared on the reference system only: Ubuntu 24.04 with the PySide6 from `requirements.txt`. If your PR changes the look on purpose, regenerate them there with `DAY_WIDGET_UPDATE_GOLDEN=1` and show before/after.
+Changed the installer or the updater? `tests/clean_system.sh` tries it on clean systems in containers, from every old version.
 
 Always set `DAY_WIDGET_DATA` to a temp file when experimenting: never touch the user's real data.
 
@@ -61,7 +63,7 @@ Always set `DAY_WIDGET_DATA` to a temp file when experimenting: never touch the 
 2. **Tests.** Every bug fix comes with a test that fails without it. Every new `Store` method or view-model rule gets unit tests, including edge cases (empty day, missing fields, clock going backwards, new year, time zone change).
 3. **Never break existing data.** Old `data.json` files must keep loading. New fields are optional with defaults; `Store._load` cleans and validates whatever it reads. No migrations that drop information.
 4. **Visual changes:** put a before/after screenshot in the PR description (use `--snapshot`).
-5. **Dependencies.** At run time: Python 3.10+ and PySide6 (pinned in `requirements.txt`, installed into Day's own venv). Nothing else. A new runtime dependency needs a very good reason, explained in the PR. Tests may use pytest and pyflakes.
+5. **Dependencies.** At run time: Python 3.10+ and PySide6 (pinned in `requirements.txt`, installed into a folder of its own). Nothing else. A new runtime dependency needs a very good reason, explained in the PR. Tests may use pytest and pyflakes.
 6. **Stay small and calm, and private.** The Qt UI has four pages with one main action each. A new page, button or setting has to replace something or earn its place. No telemetry, no notification spam, and Day is complete without an account. Without one, the only network traffic is the update check (one request a day to GitHub, on by default, off in Settings) and the download when the user updates, with nothing about the user in it: no ids, no data, only a generic `User-Agent: Day-widget/<version>`. Someone who signs in for groups sends their nickname, and minutes and finished tasks per day, never the name of a task. **Sync** (`day/sync.py`) does send tasks and time entries with their names, so it is a separate choice: off until the user turns it on after reading what is sent and that whoever runs the server can read it. A group never sees any of it. Sending anything more needs a new, clear choice by the user. Tests and `--snapshot` never touch the network.
 7. **Respect the architecture.** Dependencies point down (see `docs/architecture.md`; a test checks). Logic goes in the plain-Python layers, never in `day/qt/`. A PR that changes a layer or an interface updates `docs/architecture.md`.
 8. **Update the docs you affect.** A change users can see updates `docs/guide.md` (and the README if it's there). A change to how the code is organised updates this file or `docs/architecture.md`.
@@ -88,7 +90,8 @@ Always set `DAY_WIDGET_DATA` to a temp file when experimenting: never touch the 
 - Anything that reads today's list goes through `Store.tasks` / `ensure_today()` so carry-over runs first (see PR #1).
 - `Store.set` checks types strictly: `True` is not `1`.
 - **Changing carry-over, ids, `was`, `moved` or deleting?** Sync reads all of them. Read the top of `day/sync.py`, then run the storm for a while: `PYTHONPATH=.:tests python tests/sync_world.py 0 100 300` (three computers, random changes, random time offline; it says which seed fails).
-- **Existing installs call `day_widget.py`** with the system Python. It must find Day's venv and restart itself in it, or every update to a new layout breaks people's widgets.
+- **Launchers up to 0.4.1 call `app/day_widget.py`**, and every version since 1.0.0 runs `day_widget.py --install --from-app` of a newer release. Both must keep working.
+- **An X11 program ends with an error when the desktop goes away.** `start.sh` tells a logout from a crash.
 
 ## Wanted
 
