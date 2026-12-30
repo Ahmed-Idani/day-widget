@@ -72,7 +72,7 @@ def release(folder, version, mode="good", new=True, reqs=REQS):
     names = ["MANIFEST.txt"]
     if new:
         names += ["updates.py", "start.sh", "install.sh", "day/__init__.py", "day/install.py",
-                  "day/platform.py", "assets/logo/icon.svg"]
+                  "day/platform.py", "day/windows.py", "assets/logo/icon.svg"]
         with open(os.path.join(folder, "requirements.txt"), "w") as f:
             f.write(reqs)
     for name in names:

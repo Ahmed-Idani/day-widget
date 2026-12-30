@@ -5,9 +5,12 @@ Entry point only: it finds the libraries that were installed for this version
 and starts day/qt/app.py. Launchers and login entries of every version since
 0.2.0 run a file with this name, and updates.py reads the version from it.
 """
+import os
 import subprocess
 import sys
 import threading
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # the Python for Windows leaves it out
 
 __version__ = "1.0.0"
 

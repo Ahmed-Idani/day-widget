@@ -631,6 +631,7 @@ def test_updates_imports_only_the_standard_library():
     stdlib = getattr(sys, "stdlib_module_names", None)
     if stdlib is None:
         pytest.skip("Python < 3.10")
+    names.discard("day")            # day/windows.py: tests/test_windows.py watches that one
     assert names and names <= set(stdlib), names - set(stdlib)
 
 

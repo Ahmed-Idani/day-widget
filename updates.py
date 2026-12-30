@@ -37,7 +37,7 @@ from typing import NamedTuple
 
 try:
     import fcntl
-except ImportError:                 # Windows: nothing is installed there yet
+except ImportError:                 # Windows has msvcrt instead
     fcntl = None
 
 REPO = "Ahmed-Idani/day-widget"
@@ -388,7 +388,10 @@ def download_and_verify(tag, dest_dir, timeout=30, version=None, opener=None):
 #   data.json …     the data, never written here
 
 def default_app_dir():
-    """Where install.sh puts the app: $XDG_DATA_HOME/day-widget/app."""
+    """Where the app is installed: $XDG_DATA_HOME/day-widget/app, %LOCALAPPDATA% on Windows."""
+    if sys.platform == "win32":
+        local = os.environ.get("LOCALAPPDATA") or os.path.expanduser(r"~\AppData\Local")
+        return os.path.join(local, "day-widget", "app")
     data_home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
     return os.path.join(data_home, "day-widget", "app")
 
@@ -508,7 +511,11 @@ def only_one(root):
     """Hold the update lock of an installation, or raise Busy. Gone when the program ends."""
     with open(os.path.join(root, "update.lock"), "a") as f:
         try:
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if fcntl is None:
+                from day import windows
+                windows.lock(f.fileno())
+            else:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
             raise Busy from None
         yield
@@ -522,7 +529,7 @@ def can_self_update(app_dir=HERE):
     """
     try:
         app_dir = os.path.realpath(app_dir)
-        if app_dir != os.path.realpath(default_app_dir()) or fcntl is None:
+        if app_dir != os.path.realpath(default_app_dir()):
             return False
         if os.path.lexists(os.path.join(app_dir, ".git")) or main_file(app_dir) is None:
             return False
@@ -612,11 +619,12 @@ class Updater:
             if not release.ok:
                 shutil.rmtree(work, ignore_errors=True)
                 return release.error
-            command = [*own_scope(), sys.executable, main_file(release.value),
+            command = [*own_scope(), console_python(), main_file(release.value),
                        "--install", "--from-app"]
             helper = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                      stderr=subprocess.STDOUT, text=True, errors="replace",
-                                      start_new_session=True)
+                                      stderr=subprocess.STDOUT, encoding="utf-8", errors="replace",
+                                      start_new_session=True, cwd=os.path.expanduser("~"),
+                                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             last = ""
             for line in helper.stdout:
                 last = line.strip() or last
@@ -632,12 +640,22 @@ class Updater:
             return f"The update did not work ({e.strerror or e}). Nothing was changed."
 
 
+def console_python():
+    """This Python, in the form that can print: on Windows the app runs with pythonw.exe."""
+    if sys.platform != "win32":
+        return sys.executable
+    from day import windows
+    return windows.console_python()
+
+
 def own_scope():
     """The command that starts a program in a systemd scope of its own, or [] without systemd.
 
     A desktop may run a program as a systemd service and end everything it started
     along with it. The update has to outlive the version it replaces.
     """
+    if not sys.platform.startswith("linux"):
+        return []
     command = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--"]
     try:
         tried = subprocess.run([*command, "true"], stdin=subprocess.DEVNULL, timeout=3,

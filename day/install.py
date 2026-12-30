@@ -35,10 +35,14 @@ import urllib.request
 import zipfile
 
 import updates
+from day import windows
 from day.platform import data_path
+from day.windows import patiently
 
 START_SCRIPT = "start.sh"            # both only in a release, not in app/
 ICON = "assets/logo/icon.svg"
+WINDOWS_ICON = "assets/logo/icon.ico"
+WINDOWS = sys.platform == "win32"
 
 PYPI = "https://pypi.org/pypi"
 GLIBC = {"x86_64": (2, 34), "aarch64": (2, 39)}     # what the pinned PySide6 is built for
@@ -61,6 +65,13 @@ class Stop(Exception):
 def look(root, source):
     """Stop if this computer can't run the release, before anything is downloaded."""
     machine = platform.machine()
+    if WINDOWS:
+        why = windows.problem()
+        if not why and machine != "AMD64":
+            why = f"Parasang does not run on this kind of processor yet ({machine})."
+        if why:
+            raise Stop(f"{why} {UNCHANGED}")
+        return enough_space(root, source)
     if machine not in GLIBC:
         raise Stop(f"Parasang does not run on this kind of processor ({machine}). {UNCHANGED}")
     try:
@@ -71,6 +82,10 @@ def look(root, source):
     if have < GLIBC[machine]:
         raise Stop("This system is too old for Parasang (glibc {}.{}, it needs {}.{}). {}".format(
             *have, *GLIBC[machine], UNCHANGED))
+    enough_space(root, source)
+
+
+def enough_space(root, source):
     need = 50 if os.path.isdir(libraries_of(root, source)) else SPACE
     free = shutil.disk_usage(root).free // 1024**2
     if free < need:
@@ -95,6 +110,8 @@ def pinned(source):
 
 def fits(filename, machine):
     """Whether a wheel is for this kind of computer (look() checked the C library)."""
+    if WINDOWS:
+        return filename.endswith("-win_amd64.whl")
     return bool(re.search(r"-manylinux\w*_%s(\.\w+)*\.whl$" % re.escape(machine), filename))
 
 
@@ -127,8 +144,8 @@ def get_libraries(root, source, progress, opener=None):
                 before += size
                 with zipfile.ZipFile(f) as wheel:       # leaves out '..' and absolute paths
                     wheel.extractall(part)
-        os.sync()                   # after a power cut a complete name means complete files
-        os.rename(part, folder)
+        sync()                   # after a power cut a complete name means complete files
+        patiently(os.rename, part, folder)
     except zipfile.BadZipFile:
         raise Stop(f"The download is damaged. {UNCHANGED} Try again.") from None
     except updates._NET_ERRORS as e:
@@ -143,6 +160,8 @@ def get_libraries(root, source, progress, opener=None):
 
 def missing_packages(libraries):
     """Libraries PySide6 wants from the system and doesn't find, e.g. libxcb-cursor.so.0."""
+    if WINDOWS:
+        return []                   # they come with PySide6
     qt = os.path.join(libraries, "PySide6")
     files = [os.path.join(qt, f) for f in (
         "QtWidgets.abi3.so", "QtNetwork.abi3.so", "QtDBus.abi3.so", "Qt/plugins/platforms/libqxcb.so")]
@@ -154,6 +173,11 @@ def missing_packages(libraries):
     return sorted(set(re.findall(r"^\s*(\S+) => not found", out, re.M)))
 
 
+def sync():
+    if hasattr(os, "sync"):           # Windows has none; NTFS keeps the order of names itself
+        os.sync()
+
+
 # ── 3. the release, tried ──────────────────────────────────────────────
 
 def remove(path):
@@ -162,7 +186,7 @@ def remove(path):
         old = path + ".old"
         shutil.rmtree(old, ignore_errors=True)
         try:
-            os.rename(path, old)
+            patiently(os.rename, path, old)
         except OSError:
             old = path
         shutil.rmtree(old, ignore_errors=True)
@@ -202,14 +226,16 @@ def try_it(app, libraries):
         env["DAY_WIDGET_DATA"] = os.path.join(tmp, os.path.basename(data_path()))
         picture = os.path.join(tmp, "picture.png")
         tries = [[sys.executable, updates.main_file(app), "--snapshot", picture]]
-        if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
-            env.setdefault("QT_QPA_PLATFORM", "xcb")            # as day/qt/app.py: XWayland
+        if has_screen():
+            if not WINDOWS:
+                env.setdefault("QT_QPA_PLATFORM", "xcb")        # as day/qt/app.py: XWayland
             tries.append([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]);"
                           "from PySide6.QtWidgets import QApplication; QApplication([])", libraries])
         for command in tries:
             try:
                 out = subprocess.run(command, env=env, cwd=tmp, stdin=subprocess.DEVNULL,
-                                     capture_output=True, text=True, errors="replace", timeout=90)
+                                     capture_output=True, text=True, errors="replace", timeout=90,
+                                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             except subprocess.TimeoutExpired:
                 raise Stop(f"The new version hangs on this computer. {UNCHANGED}") from None
             if out.returncode != 0:
@@ -233,7 +259,7 @@ def back_up(version):
     os.makedirs(part, mode=0o700)
     for path in files:
         shutil.copy2(path, part)
-    os.rename(part, folder)
+    patiently(os.rename, part, folder)
 
 
 # ── 5. changing over ───────────────────────────────────────────────────
@@ -294,6 +320,8 @@ def login_entry(old, entry):
 
 
 def write_places(root, source, first_time):
+    if WINDOWS:
+        return write_windows_places(root, source, first_time)
     where = places()
     with open(os.path.join(source, START_SCRIPT), encoding="utf-8") as f:
         script = f.read()
@@ -320,6 +348,17 @@ def write_places(root, source, first_time):
             subprocess.run(command, check=False, capture_output=True)
 
 
+def write_windows_places(root, source, first_time):
+    """start.pyw is a copy of day/windows.py that knows the file to start."""
+    where = windows.places(root)
+    with open(windows.__file__, encoding="utf-8") as f:
+        write(where["start"], f.read().replace("@MAIN@", updates.MAIN))
+    part = where["icon"] + ".part"
+    shutil.copyfile(os.path.join(source, *WINDOWS_ICON.split("/")), part)
+    os.replace(part, where["icon"])
+    windows.write_places(root, updates.version_in(source), first_time)
+
+
 def running(root):
     """Process ids of the installed Parasang, or Day, whichever version."""
     mains = {os.fsencode(os.path.join(root, "app", name)) for name in (updates.MAIN, updates.OLD_MAIN)}
@@ -340,7 +379,9 @@ def running(root):
 
 def close_running(root):
     """Ask it to close, which saves the running timer. Killed only if it does not listen."""
-    for sign, wait in ((signal.SIGTERM, 10), (signal.SIGKILL, 2)):
+    if WINDOWS:
+        return windows.close_running()
+    for sign, wait in ((signal.SIGTERM, 10), (getattr(signal, "SIGKILL", signal.SIGTERM), 2)):
         for pid in running(root):
             try:
                 os.kill(pid, sign)
@@ -371,19 +412,24 @@ def change_over(root):
     if keep or complete(previous):
         with open(os.path.join(new, "trial"), "w") as f:
             f.write("0\n")
-    os.sync()                       # the new files are on the disk before their names are
+    sync()                       # the new files are on the disk before their names are
     if keep:
         remove(previous)
-        os.rename(app, previous)
+        patiently(os.rename, app, previous)
     else:
         remove(app)
-    os.rename(new, app)
+    patiently(os.rename, new, app)
     remove(os.path.join(root, "app.failed"))
 
 
 # ── 6. afterwards ──────────────────────────────────────────────────────
 
 def start():
+    if WINDOWS:
+        subprocess.Popen([windows.windowless_python(), windows.places(os.path.dirname(
+            updates.default_app_dir()))["start"]], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, creationflags=windows.ALONE, cwd=os.path.expanduser("~"))
+        return
     subprocess.Popen([places()["start"]], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, start_new_session=True, cwd=os.path.expanduser("~"))
 
@@ -479,6 +525,10 @@ def install(source, say, progress, from_app=False, launch=True):
             raise Stop("The new Parasang did not start, so the old one is back. Nothing is lost.")
 
 
+def has_screen():
+    return WINDOWS or bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+
+
 def main(args):
     from_app = "--from-app" in args
     bullet = "" if from_app else "  • "
@@ -493,8 +543,9 @@ def main(args):
         elif sys.stdout.isatty():
             print(f"\r{bullet}{percent}%", end="\n" if percent >= 100 else "", flush=True)
 
-    launch = "--no-start" not in args and bool(os.environ.get("DISPLAY")
-                                               or os.environ.get("WAYLAND_DISPLAY"))
+    if WINDOWS:
+        sys.stdout.reconfigure(encoding="utf-8")        # updates.Updater reads it so
+    launch = "--no-start" not in args and has_screen()
     try:
         install(updates.HERE, lambda text: print(bullet + text, flush=True), progress, from_app, launch)
     except Stop as stop:
