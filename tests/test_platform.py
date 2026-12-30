@@ -1,11 +1,12 @@
 """Tests for day/platform.py: per-OS facts (no UI, no display)."""
 import os
 import sys
+import types
 
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from day.platform import data_path  # noqa: E402
+from day.platform import bar_is_light, data_path  # noqa: E402
 
 
 def test_linux_keeps_the_path_every_install_has_used():
@@ -41,3 +42,34 @@ def test_an_empty_day_widget_data_is_ignored(system):
 
 def test_the_real_environment():
     assert data_path().endswith("data.json")
+
+
+def test_the_bar_on_linux():
+    for desktop in ("ubuntu:GNOME", "GNOME", "GNOME-Classic:GNOME"):
+        assert bar_is_light("linux", {"XDG_CURRENT_DESKTOP": desktop}, light=True) is False
+    for light in (True, False, None):
+        assert bar_is_light("linux", {"XDG_CURRENT_DESKTOP": "KDE"}, light) is light
+        assert bar_is_light("linux", {}, light) is light
+
+
+@pytest.mark.parametrize("value, light", [(1, True), (0, False), (None, False)])
+def test_the_taskbar_on_windows(monkeypatch, value, light):
+    """It has a switch of its own; what windows look like does not count."""
+    asked = []
+
+    class Key:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+    def query(_key, name):
+        asked.append(name)
+        if value is None:
+            raise FileNotFoundError(name)
+        return value, 4
+    monkeypatch.setitem(sys.modules, "winreg", types.SimpleNamespace(
+        HKEY_CURRENT_USER=1, OpenKey=lambda root, path: Key(), QueryValueEx=query))
+    assert bar_is_light("win32", {}, light=not light) is light
+    assert asked == ["SystemUsesLightTheme"]

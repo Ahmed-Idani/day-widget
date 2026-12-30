@@ -38,7 +38,7 @@ jobs:
             tests/test_release.py tests/test_ci.py tests/test_look.py tests/test_scenes.py \
             tests/test_updates.py tests/test_timelog.py tests/test_analytics.py tests/test_account.py tests/test_teams.py tests/test_sync.py \
             tests/test_viewmodels.py tests/test_platform.py tests/test_onlyone.py tests/test_preview.py \
-            tests/test_architecture.py tests/test_repaint.py \
+            tests/test_architecture.py tests/test_repaint.py tests/test_tray.py \
             tests/test_focus.py tests/test_progress.py tests/test_export.py
 
   # The optional server (server/): its tests, its scripts, and that its image builds.
@@ -113,7 +113,8 @@ jobs:
         run: xvfb-run -a /usr/bin/python3 -m pytest -q -p no:cacheprovider -k hover_flicker
 
   # The Qt UI on Qt's offscreen screen, and the check that the Qt canvas draws
-  # the pixel art exactly like cairo. PySide6 comes from pip, into a venv that
+  # the pixel art exactly like cairo; the icon in the bar on a bus and an X server
+  # of its own. PySide6 comes from pip, into a venv that
   # also sees Ubuntu's pycairo for that comparison.
   qt:
     needs: changes
@@ -127,7 +128,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends python3-venv python3-cairo \
             python3-pytest libegl1 libgl1 libxkbcommon0 libdbus-1-3 libgssapi-krb5-2 \
-            libfontconfig1 libglib2.0-0t64 fonts-ubuntu
+            libfontconfig1 libglib2.0-0t64 fonts-ubuntu \
+            dbus-daemon xvfb x11-utils libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+            libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxkbcommon-x11-0
       - name: PySide6, as pinned in requirements.txt
         run: |
           /usr/bin/python3 -m venv --system-site-packages /tmp/qt
@@ -137,7 +140,7 @@ jobs:
       - name: Qt tests
         env:
           QT_QPA_PLATFORM: offscreen
-        run: /tmp/qt/bin/python -m pytest -q -p no:cacheprovider -rs tests/test_qt_painter.py tests/test_qt_ui.py tests/test_qt_time.py tests/test_qt_groups.py tests/test_qt_settings.py tests/test_qt_repaint.py tests/test_qt_sync.py
+        run: /tmp/qt/bin/python -m pytest -q -p no:cacheprovider -rs tests/test_qt_painter.py tests/test_qt_ui.py tests/test_qt_time.py tests/test_qt_groups.py tests/test_qt_settings.py tests/test_qt_repaint.py tests/test_qt_sync.py tests/test_qt_tray.py tests/test_qt_tray_bus.py
 
   install:
     needs: changes

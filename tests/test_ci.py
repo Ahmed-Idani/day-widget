@@ -78,7 +78,7 @@ NEEDS_A_SCREEN = {"tests/test_ui_smoke.py", "tests/test_golden.py"}
 NEEDS_QT = {"tests/test_qt_painter.py", "tests/test_qt_ui.py", "tests/test_qt_time.py",
             "tests/test_qt_groups.py", "tests/test_qt_settings.py",
             "tests/test_qt_repaint.py",
-            "tests/test_qt_sync.py"}
+            "tests/test_qt_sync.py", "tests/test_qt_tray.py", "tests/test_qt_tray_bus.py"}
 
 
 def _test_files(job):

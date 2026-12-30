@@ -637,6 +637,7 @@ def test_default_settings(path):
     ("tz", "", None),
     ("updates", False, "no"),
     ("updates", True, 1),          # 1 is not a boolean
+    ("tray", False, 0),
 ])
 def test_set_validates(path, key, good, bad):
     s = Store(path)
@@ -669,9 +670,15 @@ def test_old_top_level_theme_is_migrated(path):
 
 def test_clean_settings_keeps_valid_values():
     assert clean_settings({"theme": "desert", "size": "s", "anim": False, "pixel": 2,
-                           "tz": "Europe/Paris", "updates": False}) == {
+                           "tz": "Europe/Paris", "updates": False, "tray": False}) == {
         "theme": "desert", "size": "s", "anim": False, "pixel": 2, "tz": "Europe/Paris",
-        "updates": False}
+        "updates": False, "tray": False}
+
+
+def test_the_icon_in_the_bar_is_on_in_old_and_odd_files(path):
+    for settings in ({"theme": "desert"}, {"tray": "no"}, {"tray": 0}, {"tray": None}):
+        write(path, {"days": {}, "settings": settings})
+        assert Store(path).settings["tray"] is True
 
 
 def test_zone():

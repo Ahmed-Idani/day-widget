@@ -8,7 +8,7 @@ The file format is a single JSON document:
                                "done": false, "from": "2026-12-15", "moved": false}]},
       "pos": [x, y],
       "settings": {"theme": "desert", "tz": "", "anim": true, "size": "m", "pixel": 3,
-                   "updates": true},
+                   "updates": true, "tray": true},
       "last_update_check": "2026-12-19T09:00:00+00:00",
       "goals": [["2026-12-29", 120, 90]],
       "rare": 1,
@@ -25,6 +25,7 @@ goals: how many minutes a day the user wants to focus: [the day it was changed, 
 goal from then on, the lowest one of that day]. The days before keep the goal they
 had, so a new goal never takes a reached one away. Read it with goal_on().
 rare:  how often the rare event of the story was shown (see day/progress.py).
+tray: the icon in the top bar or the taskbar (optional; only the Qt UI has one).
 gone:  ids of deleted tasks that the other computers don't know about yet. Only
 there once sync was turned on. A task that is missing without being in this
 list was lost, not deleted, and day/sync.py brings it back.
@@ -41,7 +42,7 @@ import uuid
 
 # Settings: few, with sensible defaults. "" time zone = follow the system.
 DEFAULT_SETTINGS = {"theme": "desert", "tz": "", "anim": True, "size": "m", "pixel": 3,
-                    "updates": True}
+                    "updates": True, "tray": True}
 SIZES = ("s", "m", "l")
 PIXELS = (2, 3, 4)
 TIMEZONES = (
@@ -79,6 +80,8 @@ def clean_settings(raw):
         out["pixel"] = raw["pixel"]
     if isinstance(raw.get("updates"), bool):
         out["updates"] = raw["updates"]
+    if isinstance(raw.get("tray"), bool):
+        out["tray"] = raw["tray"]
     return out
 
 

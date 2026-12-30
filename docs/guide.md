@@ -10,6 +10,7 @@ Day is a small widget that sits on your desktop and shows what you have to do to
 - [Tasks](#tasks)
 - [Days, carry-over and streaks](#days-carry-over-and-streaks)
 - [Tracking your time](#tracking-your-time)
+- [The icon in the top bar](#the-icon-in-the-top-bar)
 - [Groups](#groups)
 - [Sync](#sync)
 - [History](#history)
@@ -107,6 +108,21 @@ Day never watches your keyboard or mouse, so it can't know that you walked away.
 
 **Your week** is the seven bars on the TIME page. Click a day to see what you did on it: what you tracked, and the tasks you finished (**✓**). **7 DAYS** shows how long each thing took over the whole week. **◂** and **▸** go to older and newer weeks. Two entries at the same time count once in the totals.
 
+## The icon in the top bar
+
+> In the [new interface](#trying-the-new-interface) only.
+
+A small camel beside the icons of your other apps, in the top bar on Linux and in the corner of the taskbar on Windows. It walks with the sun on its back while your timer runs, and carries **▮▮** while it is paused.
+
+![The menu of the icon while nothing runs, while the timer runs, and while it is paused](design/tray/menu.png)
+
+- **Click it** for the menu: pause, go on or stop, start one of the last three things again, open the settings, quit. **Start…** opens the TIME page to type something new.
+- **Pause** keeps the thing ready, so **Resume** goes on with it. **Stop** puts it away. The time is kept either way.
+- **Show Day** brings it in front of your windows until you click elsewhere. **Hide Day** takes it off the desktop; the timer goes on.
+- **On Windows** a left click shows or hides Day, and a right click opens the menu. On Ubuntu a double click does the same as that left click.
+- **Remove this icon** takes it away for good. To get it back, click **On** next to **Icon in the top bar** in the settings.
+- **Hidden, and no icon?** Open Day from your apps and it is back. Day also comes back by itself if the bar with the icon goes away.
+
 ## Groups
 
 > In the [new interface](#trying-the-new-interface) only.
@@ -153,9 +169,10 @@ Click **[ SETTINGS ]**, or the gear in the [new interface](#trying-the-new-inter
 | Animations | On, Off | On | Off stops all movement, for a quieter desktop. |
 | Pixel size | 2, 3, 4 | 3 | How chunky the pixel art is. |
 | Time zone | System, or a common zone | System | Decides when "today" starts. |
+| Icon in the top bar | On, Off | On | The [icon with the menu](#the-icon-in-the-top-bar). New interface only. |
 | Updates | On, Off | On | Checks once a day for a new version. See [Updates](#updates). |
 
-The new interface shows the first three, your account and [sync](#sync). A time zone or pixel size you chose before stays saved: it still uses the time zone, and always draws with pixel size 3.
+The new interface shows the first three, the icon, your account and [sync](#sync). A time zone or pixel size you chose before stays saved: it still uses the time zone, and always draws with pixel size 3.
 
 ## Updates
 
@@ -187,6 +204,8 @@ Your tasks stay in `data.json`. Use `--purge` instead of `--uninstall` to delete
 ## Troubleshooting
 
 **I can't see it.** It is behind your windows on purpose. Press <kbd>Super</kbd>+<kbd>D</kbd>, or open **Day** from your apps to bring it forward.
+
+**There is no icon in the top bar.** GNOME shows such icons only with an extension. Ubuntu has it on by default: look for *Ubuntu AppIndicators* in the **Extensions** app. On other systems with GNOME, install *AppIndicator and KStatusNotifierItem Support*. Day's icon appears as soon as it is on.
 
 **It covers my desktop icons.** Drag it somewhere empty. It opens there from now on.
 

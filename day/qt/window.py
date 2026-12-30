@@ -9,7 +9,7 @@ import os
 import sys
 import time
 
-from PySide6.QtCore import QEvent, QPoint, Qt, QTimer, QUrl
+from PySide6.QtCore import QEvent, QPoint, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication, QPainter, QRegion
 from PySide6.QtWidgets import QLayout, QVBoxLayout, QWidget
 
@@ -177,6 +177,7 @@ def keep_on_desktop(win):
 
 class DayWindow(QWidget):
     """preview: rendering a picture (--snapshot), not running for real."""
+    changed = Signal()                  # the timer, a setting, or whether it is on the desktop
 
     def __init__(self, store, preview=False):
         super().__init__(None, window_flags())
@@ -192,6 +193,8 @@ class DayWindow(QWidget):
         self.page_name = "today"
         self._day = store.key
         self._owned = False
+        self._sink = True               # go behind the other windows once shown
+        self.left_at = float("-inf")    # when it was last in front (time.monotonic)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         # Qt does not count a Qt.Tool window as the last window: without this,
         # closing it (Alt+F4) would leave the program running unseen.
@@ -278,7 +281,9 @@ class DayWindow(QWidget):
         if self.store.set(key, value):
             if key == "tz":
                 self._day = self.store.key
-            self.apply_settings(announce=key == "theme")
+            if key != "tray" or self.page_name == "settings":     # else nothing here shows it
+                self.apply_settings(announce=key == "theme")
+            self.changed.emit()
 
     def watch_timer(self):
         """Beat while something is tracked, and only then."""
@@ -287,6 +292,7 @@ class DayWindow(QWidget):
                 self._beat.start()
         else:
             self._beat.stop()
+        self.changed.emit()
 
     def tracked(self):
         """The timer or an entry changed."""
@@ -354,15 +360,20 @@ class DayWindow(QWidget):
     def _on_beat(self):
         if self.log.beat():
             self.page.tick()
+            self.changed.emit()
         else:                           # the computer slept: the entry has ended
             self.tracked()
 
-    def closeEvent(self, e):
-        if not self.preview:
+    def leave(self):
+        """Day ends: save what is not saved yet."""
+        if not self.preview and not self.net.closing:
             self.page.commit()
             self.log.beat()             # keep the last seconds; reopened soon, it goes on
             self.syncing.close()
         self.net.closing, self.signing_in = True, False
+
+    def closeEvent(self, e):
+        self.leave()
         super().closeEvent(e)
 
     def celebrate(self, done, total, day_done):
@@ -405,9 +416,10 @@ class DayWindow(QWidget):
     def changeEvent(self, e):
         super().changeEvent(e)
         # Back behind the other windows once the user clicks elsewhere.
-        if e.type() == QEvent.Type.ActivationChange and not self.isActiveWindow() \
-                and self.editing is None and not self.preview:
-            self.lower()
+        if e.type() == QEvent.Type.ActivationChange and not self.isActiveWindow():
+            self.left_at = time.monotonic()
+            if self.editing is None and not self.preview:
+                self.lower()
 
     def showEvent(self, e):
         super().showEvent(e)
@@ -416,10 +428,35 @@ class DayWindow(QWidget):
         if sys.platform == "win32" and os.environ.get("DAY_WIDGET_DESKTOP") == "owner" \
                 and not self._owned:
             self._owned = keep_on_desktop(self)
-        QTimer.singleShot(300, self.lower)
+        if self._sink:
+            QTimer.singleShot(300, self.lower)
 
-    def present(self):
-        """Started again: show the widget in front until the user clicks elsewhere."""
-        self.show()
-        self.raise_()
-        self.activateWindow()
+    def present(self, front=True):
+        """Show the widget: started again, or asked for in the menu of its icon.
+
+        front: before the other windows, until the user clicks elsewhere.
+        """
+        if not self.isVisible():
+            self._sink = not front
+            self._place()               # the screen may be another one by now
+            if self.look.anim:
+                self.frames.run(self.scene)
+            self.show()
+            self._sink = True
+            self.changed.emit()
+        if front:
+            self.raise_()
+            self.activateWindow()
+
+    def put_away(self):
+        """Take the widget off the desktop. Day goes on, and so does its timer.
+
+        Only for who can bring it back: the menu of the icon (day/qt/tray.py).
+        """
+        self.page.commit()
+        if self._save_timer.isActive():
+            self._save_timer.stop()
+            self._save_pos()
+        self.frames.stop()              # nobody sees the scene
+        self.hide()
+        self.changed.emit()
