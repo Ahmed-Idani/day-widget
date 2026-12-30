@@ -504,6 +504,27 @@ def test_nonsense_about_being_away_is_dropped(tmp_path, away, state):
     pc.pass_(MIN)
 
 
+def test_the_files_of_every_older_day(tmp_path):
+    """0.2 had only data.json, with the theme on top; 0.4 has time.json without "focus"."""
+    from day.progress import progress, story
+    task = {"title": "call mum", "prio": 1, "done": False}
+    (tmp_path / "data.json").write_text(json.dumps({"days": {"2026-12-16": [task]}, "theme": "desert"}))
+    pc = Computer(tmp_path)
+    assert progress(pc.store, pc.log).week == 0 and story(pc.store, pc.log).place == 1
+    entry = {"id": "e", "title": "write", "task": "a1", "start": (START - dt.timedelta(hours=3)).isoformat(),
+             "secs": 7200}
+    (tmp_path / "time.json").write_text(json.dumps({"entries": [entry], "estimates": {"a1": 30}}))
+    pc.open()
+    assert progress(pc.store, pc.log).today == 7200 and story(pc.store, pc.log).place == 2
+    pc.focus.start("thesis", 25)
+    pc.pass_(25 * MIN)
+    pc.store.set_goal(60)
+    pc.restart(5)
+    assert [t["title"] for t in pc.store.data["days"]["2026-12-16"]] == ["call mum"]    # still saved
+    assert pc.store.settings["theme"] == "desert" and pc.log.estimates == {"a1": 30}
+    assert [e.title for e in pc.log.entries] == ["write", "thesis"]
+
+
 def test_fields_of_a_newer_session_stay(tmp_path):
     (tmp_path / "time.json").write_text(json.dumps({"focus": {**GOOD, "song": "oud"}}))
     pc = Computer(tmp_path)
