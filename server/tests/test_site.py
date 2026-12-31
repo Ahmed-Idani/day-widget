@@ -37,8 +37,6 @@ def test_the_page_keeps_to_its_own_rules(site):
     wanted = re.findall(r'<(?:img|script|link)[^>]*?\s(?:src|href)="([^"]+)"', page) + re.findall(r"url\(([^)]+)\)", style)
     assert len(wanted) > 10
     for path in wanted:
-        if path.startswith("https://parasang.ahmedbuilds.dev"):
-            path = path.removeprefix("https://parasang.ahmedbuilds.dev") or "/"
         assert ":" not in path and site.get("/" + path.lstrip("/")).status_code == 200, path
         if path.endswith(".woff"):
             assert "font-src 'self'" in policy

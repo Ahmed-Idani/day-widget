@@ -193,7 +193,7 @@ def post_list(rows, to, reported=False, here=None):
 
 def address(at, **query):
     query = urllib.parse.urlencode({k: v for k, v in query.items() if v})
-    return f"{at}?{query}" if query else at
+    return at + "?" + query if query else at
 
 
 def choose(label, links):
@@ -317,26 +317,29 @@ def page_number(text):
 # ── the answers to the usual questions. The facts are from docs/guide.md: change both ──
 
 ANSWERS = put("""<section class="answers" aria-labelledby="answers"><h2 id="answers">Quick answers</h2>
-<details><summary>How do I get {app}?</summary><p>{app} is a small widget for your desktop: today's tasks, a timer, and your
-week. It is free, and its code is open to read. It runs on Linux (Ubuntu 22.04 and 24.04, and other GNOME desktops). The
-<a href="https://ahmed-idani.github.io/parasang/">install page</a> has the one command you need. Windows and macOS are on
-the way.</p></details>
-<details><summary>I can't see it</summary><p>It is behind your windows on purpose. Press Super+D, or open {app} from your
-apps to bring it forward.</p></details>
+<details><summary>How do I get {app}?</summary><p>{app} is a focus timer for your desktop, on Linux and Windows. It is
+free, and its code is open to read. <a href="https://parasang.ahmedbuilds.dev/#install">The website</a> has the one command
+you need. A Mac version is not there yet.</p></details>
+<details><summary>It was called Day before. What now?</summary><p>{app} is the new name. Run the install command once: your history comes
+along, and the old app is removed. Your old tasks are not shown any more, but they stay saved, and you can export them in the
+settings. <a href="{guide}#if-you-had-day">More about it</a></p></details>
+<details><summary>I can't see it</summary><p>It is behind your windows on purpose. Press Super+D (Windows+D), or open {app}
+from your apps to bring it forward.</p></details>
 <details><summary>It covers my desktop icons</summary><p>Drag it somewhere empty. It opens there from now on.</p></details>
-<details><summary>How do I track my time?</summary><p>With the new interface. The guide says
-<a href="{guide}#trying-the-new-interface">how to try it</a>. Press the ▶ on a task, or type what you are doing on the TIME
-page and click START. Forgot to stop? Click the entry and correct its times.</p></details>
+<details><summary>How do I start?</summary><p>Click the name at the top, type what you'll do, and press Enter. Or just click
+START. It counts up until you stop it. For 25, 50 or 90 minutes, click the hourglass first.</p></details>
+<details><summary>I forgot to stop it</summary><p>Open MY TIME, click the entry, and correct its times.</p></details>
 <details><summary>Do I need an account?</summary><p>Only for groups, for sync between your computers, and for writing
 here. You sign in with Google. {app} gets neither your email nor your name.</p></details>
-<details><summary>What do my groups see?</summary><p>Your nickname and how many minutes you worked. Never your
-tasks.</p></details>
-<details><summary>Where are my tasks?</summary><p>On your computer, in ~/.local/share/parasang/data.json. They leave it only
-if you turn on sync. Then a copy is on the server of {app}, and whoever runs it can read that copy.</p></details>
-<details><summary>How do I delete my account?</summary><p>In {app}: open the settings and choose "delete account". Here: open
-"Account". Both delete everything at once. The nightly backups forget it within 14 days.</p></details>
+<details><summary>What do my groups see?</summary><p>Your nickname and how many minutes you focused. Never what you worked
+on.</p></details>
+<details><summary>Where is my data?</summary><p>On your computer: ~/.local/share/parasang on Linux, %APPDATA%\\parasang on
+Windows. It leaves it only if you turn on sync. Then a copy is on the server of {app}, and whoever runs it can read that
+copy.</p></details>
+<details><summary>How do I delete my account?</summary><p>In {app}: open the settings, then "Account". Here: open "Account".
+Both delete everything at once. The backups forget it within 14 days.</p></details>
 <details><summary>The update failed</summary><p>Nothing changed: the old version keeps running. Try again later, or run
 the install command again.</p></details>
-<details><summary>How do I remove {app}?</summary><p>The guide has <a href="{guide}#uninstall">the command</a>. Your tasks stay,
-unless you ask to delete them too.</p></details>
+<details><summary>How do I remove {app}?</summary><p>On Windows: Settings, Apps. On Linux: the guide has
+<a href="{guide}#uninstall">the command</a>. It asks whether your history should go too.</p></details>
 <p><a href="{guide}">More in the guide</a></p></section>""", guide=GUIDE, app=NAME)

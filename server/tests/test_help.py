@@ -1,5 +1,6 @@
 """The public help site: who may read, write and change what, and what strangers may try."""
 import json
+import pathlib
 import re
 import urllib.parse
 
@@ -685,3 +686,14 @@ def test_the_old_name_is_nowhere_else(world):
     for path in ("/", "/privacy", "/help", "/help/new", "/help/me", f"/help/{n}", "/help/0"):
         page = ann.get(path).text
         assert NAME in page and not re.search(r"\bDay\b(?! before)", page), path
+
+
+def test_the_quick_answers_fit_the_guide_and_the_website():
+    root = pathlib.Path(__file__).parent.parent.parent
+    text = str(help_pages.ANSWERS)
+    heads = {re.sub(r"[^a-z0-9 -]", "", h.lower()).replace(" ", "-")
+             for h in re.findall(r"^#+ (.+)$", (root / "docs" / "guide.md").read_text(encoding="utf-8"), re.M)}
+    wanted = re.findall(r"guide\.md#([a-z0-9-]+)", text)
+    assert wanted and set(wanted) <= heads
+    assert 'id="install"' in (root / "site" / "index.html").read_text(encoding="utf-8")
+    assert "%APPDATA%\\parasang" in text and "new interface" not in text and "github.io" not in text
