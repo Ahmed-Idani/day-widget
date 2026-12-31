@@ -4,6 +4,9 @@ All notable changes to Parasang, which was called Day up to 0.4.1. The format fo
 
 ## [Unreleased]
 
+### Changed
+- With **Updates** on, Parasang looks for a new version every 30 minutes instead of once a day.
+
 ### Fixed
 - Back on the timer from another page, the time no longer stands still for up to 15 seconds.
 

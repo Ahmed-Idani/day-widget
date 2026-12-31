@@ -104,7 +104,7 @@ They pick the size of their art pixels themselves (about 180 across) and keep th
 
 **`Store`**: the only way to read or change user data. The UI never touches `store.data`. Besides `Store` itself only `src/parasang/online/sync.py` writes the lists, after a merge. Anything that reads today's list goes through `Store.tasks` / `ensure_today()` so carry-over runs first.
 
-**`Updater`** (`src/parasang/system/updates.py`): `check(on)` returns the version that can be installed or None, and asks GitHub at most once a day; `install(progress)` returns `""` when all is ready (the program is then asked to close within seconds and the new version opens) or a sentence to show. Both block and never raise, so call them on a thread. Between versions there is one more contract, because an older version runs the newer one's installer: `python3 <release>/src/parasang/__main__.py --install --from-app`, lines for people on stdout, `restarting` as the last one when it is time to close, otherwise an exit code that is not 0. Never change it.
+**`Updater`** (`src/parasang/system/updates.py`): `check(on)` returns the version that can be installed or None, and asks GitHub at most every 30 minutes; `install(progress)` returns `""` when all is ready (the program is then asked to close within seconds and the new version opens) or a sentence to show. Both block and never raise, so call them on a thread. Between versions there is one more contract, because an older version runs the newer one's installer: `python3 <release>/src/parasang/__main__.py --install --from-app`, lines for people on stdout, `restarting` as the last one when it is time to close, otherwise an exit code that is not 0. Never change it.
 
 ## SOLID, applied to a widget
 

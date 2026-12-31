@@ -38,7 +38,7 @@ from parasang.timer.tracking import tz_of
 
 PAGES = {page.name: page for page in (TimerPage, TimePage, GroupsPage, SettingsPage)}
 SHARE_EVERY = 10 * 60 * 1000        # someone signed in tells the groups this often
-UPDATES_EVERY = 60 * 60 * 1000      # the Updater itself asks GitHub once a day
+UPDATES_EVERY = 5 * 60 * 1000       # the Updater itself asks GitHub at most every 30 minutes
 SLOWLY = 30_000                     # ms between two looks at the clock while no time runs
 UNSEEN = 15_000                     # the same while it runs and nobody can see it
 SAID_MS = 5000
