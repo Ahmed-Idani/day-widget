@@ -150,15 +150,15 @@ NOW = dt.datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
     (None, True, True),                                    # never checked
     (None, False, False),                                  # setting off: never
     ("2026-12-10T12:00:00+00:00", False, False),
-    ("2026-12-19T11:00:00+00:00", True, False),            # an hour ago
-    ("2026-12-18T12:00:01+00:00", True, False),            # not quite a day
-    ("2026-12-18T12:00:00+00:00", True, True),             # a day
+    ("2026-12-19T11:59:00+00:00", True, False),            # a minute ago
+    ("2026-12-19T11:30:01+00:00", True, False),            # not quite half an hour
+    ("2026-12-19T11:30:00+00:00", True, True),             # half an hour
     ("2026-12-01T00:00:00+00:00", True, True),
-    ("2026-12-19T13:30:00+02:00", True, False),            # 11:30 UTC, other zone
+    ("2026-12-19T13:45:00+02:00", True, False),            # 11:45 UTC, other zone
     ("2027-06-01T00:00:00+00:00", True, True),             # clock went back: check anyway
     ("garbage", True, True),
     (42, True, True),
-    ("2026-12-19T11:00:00", True, False),                  # naive is read as UTC
+    ("2026-12-19T11:45:00", True, False),                  # naive is read as UTC
     (None, 1, False),                                      # only True means on
     (None, "yes", False),
 ])
@@ -167,7 +167,7 @@ def test_check_due(last, enabled, due):
 
 
 def test_check_due_with_a_naive_now_and_a_bad_now():
-    assert check_due(dt.datetime(2026, 12, 19, 12), "2026-12-19T11:00:00+00:00", True) is False
+    assert check_due(dt.datetime(2026, 12, 19, 12), "2026-12-19T11:45:00+00:00", True) is False
     assert check_due("garbage", None, True) is False
 
 
@@ -691,7 +691,7 @@ class Updater(updates.Updater):
         super().__init__(str(home / "app"), self.net)
 
 
-def test_check_tells_the_newer_version_and_asks_once_a_day(home):
+def test_check_tells_the_newer_version_and_asks_once_in_half_an_hour(home):
     u = Updater(home)
     assert [u.check(), u.check(True), Updater(home).check()] == ["1.1.0"] * 3
     assert len(u.net.requests) == 1

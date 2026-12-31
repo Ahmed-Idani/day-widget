@@ -45,7 +45,7 @@ It updates itself, and [goes away cleanly](docs/guide.md#uninstall). macOS and A
 
 ## Private by default
 
-No ads, no tracking, no account needed. Your data is a [readable file on your computer](docs/guide.md#privacy-and-your-data). It goes online to look for updates once a day, and for groups or sync if you turn them on. I run the server for those two, and I can see who is active and, if you sync, what you worked on: [what exactly, and why](https://day-api.ahmedbuilds.dev/privacy).
+No ads, no tracking, no account needed. Your data is a [readable file on your computer](docs/guide.md#privacy-and-your-data). It goes online to look for updates every 30 minutes, and for groups or sync if you turn them on. I run the server for those two, and I can see who is active and, if you sync, what you worked on: [what exactly, and why](https://day-api.ahmedbuilds.dev/privacy).
 
 ## Work on it
 

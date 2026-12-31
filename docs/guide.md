@@ -132,7 +132,7 @@ The last sign at the bottom. A click takes the next choice, a right click the on
 | Ask when away | on, off | on | The question after ten minutes without mouse and keyboard. |
 | Icon in the bar | on, off | on | The [icon with the menu](#the-icon-in-the-top-bar). |
 | Start at login | on, off | on | Only in an installed copy. |
-| Updates | on, off | on | Looks once a day for a new version. See [Updates](#updates). |
+| Updates | on, off | on | Looks every 30 minutes for a new version. See [Updates](#updates). |
 | Account | | | For [groups](#groups) and [sync](#sync). |
 | Export my time | | | A CSV file for a spreadsheet: every time, with its name. |
 
@@ -142,7 +142,7 @@ Up to 0.4.1 this app was a list of tasks. Parasang has none, but **your tasks ar
 
 ## Updates
 
-While **Updates** is on, Parasang asks GitHub once a day whether a new version exists. If one does, a small green arrow appears at the top left. Click it, and the new version is installed and opens by itself.
+While **Updates** is on, Parasang asks GitHub every 30 minutes whether a new version exists. If one does, a small green arrow appears at the top left. Click it, and the new version is installed and opens by itself.
 
 - **Your version is safe until the new one works.** The new one is downloaded beside it, its checksum must match the release, and it is tried on a copy of your data. If anything goes wrong, nothing was changed.
 - **If the new one does not start later,** the one before comes back by itself. That is possible until the new one has run for a minute; then the one before is removed.
@@ -159,7 +159,7 @@ Running it from a copy of the source code (a `git clone`)? Update with `git pull
 - **If you sign in for groups,** Parasang sends your nickname, and for each of the last seven days your minutes. Never what you worked on. Your group sees the same.
 - **If you turn on sync,** Parasang sends your time entries, and the tasks and estimates of older versions, with their names. They are stored so that whoever runs the server can read them, and only your own account gets them back. **erase the synced copy** deletes them at once; the server's backups forget them within 14 days. Signing in alone never turns sync on.
 - **Who runs the server** has a private page that shows nicknames, groups, when somebody was last here, minutes and finished tasks per day, and, only for people who use sync, their tasks and time entries when it opens them. Every such look is written down. It's there to keep the server working, to help, and to stop abuse.
-- **Without an account, the only network traffic** is the daily update check with GitHub while **Updates** is on, and the download when you click update: the new version from GitHub, and sometimes PySide6, the library it is drawn with, from PyPI. Nothing about you is sent: no id, no names, no usage data.
+- **Without an account, the only network traffic** is the update check with GitHub every 30 minutes while **Updates** is on, and the download when you click update: the new version from GitHub, and sometimes PySide6, the library it is drawn with, from PyPI. Nothing about you is sent: no id, no names, no usage data.
 - **Only you can read these files.** Other users of the computer can't.
 - **Your data is two files** in `~/.local/share/parasang` on Linux and `%APPDATA%\parasang` on Windows: `time.json` has your time, `data.json` your settings and old tasks. It's plain JSON. What sync remembers is in `sync.json`.
 - **A file that can't be read is never overwritten.** If `data.json` is ever damaged, a copy is kept next to it (`data.json.broken-…`), and Parasang starts fresh.

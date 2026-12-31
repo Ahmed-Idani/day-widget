@@ -4,7 +4,7 @@ Parasang (called Day before) runs on your desktop, installs with one command and
 
 ## Supported versions
 
-Only the [latest release](https://github.com/Ahmed-Idani/parasang/releases/latest) gets security fixes. From 1.0.0 on Parasang asks GitHub once a day (unless you turned **Updates** off), shows that there is a new version, and installs it when you click. Day, up to 0.4.1, never asks and gets no more fixes: run the install command once.
+Only the [latest release](https://github.com/Ahmed-Idani/parasang/releases/latest) gets security fixes. From 1.0.0 on Parasang asks GitHub every 30 minutes (unless you turned **Updates** off), shows that there is a new version, and installs it when you click. Day, up to 0.4.1, never asks and gets no more fixes: run the install command once.
 
 ## Reporting a problem
 
@@ -29,7 +29,7 @@ Please include:
 - **The installer** (`install.sh`, run with `curl … | bash`): anything that runs as root, writes outside your home folder, or installs something other than a release.
 - **The updater** (`src/parasang/system/updates.py`, `src/parasang/system/install.py`): anything that installs a release that isn't genuine (its checksum must match `SHA256SUMS`, and PySide6 the checksums in `requirements.txt`), writes outside the app's folder and its menu, login and icon files, or loses your history.
 - **Your data** (`data.json`, `time.json`): anything that could leak it, or make Parasang lose or overwrite it.
-- **Network**: any traffic beyond the daily update check and the update download (GitHub and PyPI) (see the [privacy section](docs/guide.md#privacy-and-your-data) of the guide).
+- **Network**: any traffic beyond the update check and the update download (GitHub and PyPI) (see the [privacy section](docs/guide.md#privacy-and-your-data) of the guide).
 
 ## What GitHub checks for us
 

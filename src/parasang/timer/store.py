@@ -21,7 +21,7 @@ prio: 1 = high, 2 = medium, 3 = low.
 from:  the day an unfinished task was first planned (set on carried copies).
 moved: set on a past task once it has been carried over to a later day.
 was:   the id of the task a carried copy was made from.
-updates / last_update_check: whether to look for a new release once a day,
+updates / last_update_check: whether to look for a new release,
 and when that last happened (optional; see src/parasang/system/updates.py).
 goals: how many minutes a day the user wants to focus: [the day it was changed, the
 goal from then on, the lowest one of that day]. The days before keep the goal they

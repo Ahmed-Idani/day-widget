@@ -47,7 +47,7 @@ DOWNLOAD_URL = f"{GITHUB}/{REPO}/releases/download"
 
 COMMAND = f"curl -fsSL https://raw.githubusercontent.com/{REPO}/main/install.sh | bash"
 
-CHECK_EVERY = dt.timedelta(days=1)
+CHECK_EVERY = dt.timedelta(minutes=30)
 TAG_RE = re.compile(r"[A-Za-z0-9._-]{1,64}")
 RELEASES_RE = re.compile(rf"{re.escape(GITHUB)}/{REPO.split('/')[0]}/[\w.-]+/releases/(?:latest|tag/([^/?#]+))", re.A)
 VERSION_RE = re.compile(r"v?(\d{1,6})\.(\d{1,6})\.(\d{1,6})")
@@ -139,7 +139,7 @@ def check_due(now, last_check, enabled):
     """Whether to ask GitHub for a new release now.
 
     Never when the setting is off. Otherwise when there was no check yet, the
-    last one is unreadable, a day has passed, or the clock went back before it
+    last one is unreadable, half an hour has passed, or the clock went back before it
     (else a clock that was far ahead once would block checks for a long time).
     """
     if enabled is not True:
@@ -568,8 +568,8 @@ class Updater:
     def check(self, on=True):
         """The version that can be installed ("1.1.0"), or None.
 
-        Call it at the start and then once an hour, with the user's "updates"
-        setting. It asks GitHub at most once a day and remembers the answer;
+        Call it at the start and then every few minutes, with the user's "updates"
+        setting. It asks GitHub at most every 30 minutes and remembers the answer;
         without a connection it asks again the next time. Always None when the
         setting is off or this is not an installed copy, and for a version that
         was tried here and did not start.
