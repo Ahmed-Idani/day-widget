@@ -197,7 +197,11 @@ def router(who=None, pool=None, *, url="", secret="", at="/help", public="", ove
             foot=Html("Only you see this page.")), status)
 
     def go(where, told="", **query):
-        return RedirectResponse(pages.address(where, **query, said=told), 303)
+        target = (where or "").replace("\\", "/")
+        parsed = urllib.parse.urlparse(target)
+        if parsed.scheme or parsed.netloc or not target.startswith("/"):
+            target = at
+        return RedirectResponse(pages.address(target, **query, said=told), 303)
 
     def chosen(show: str = "", kind: str = "", words: str = ""):
         """Which list. Every address of a page carries it, so it is still there after a click."""
