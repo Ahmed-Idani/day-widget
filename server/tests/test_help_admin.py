@@ -160,7 +160,7 @@ def test_answer_change_and_delete(world, desk, way):
         assert press(desk, f"/help/posts/{other}/state", state="done").status_code == 303
         assert press(desk, f"/help/replies/{r}/delete").headers["location"] == f"/help/posts/{n}?said=deleted"
     page = ann.get(f"/help/{n}").text
-    assert "Press Super+D" in page and "the maker of Parasang</span>" in page and ">Answered<" in page and "Rude words" not in page
+    assert "Press Super+D" in page and '<bdi>Ahmed</bdi> <span class="tag by">creator of Parasang</span>' in page and ">Answered<" in page and "Rude words" not in page
     assert ">Done<" in ann.get(f"/help/{other}").text
     with db.connect(world.where) as con:
         row = con.execute("SELECT * FROM help_replies WHERE id = %s", (made,)).fetchone()
@@ -282,6 +282,10 @@ def test_deleting_at_the_same_moment_as_the_writer(world, desk):
 # ── the rights of the role ──
 
 ALLOWED = {
+    *[("users", "SELECT", c) for c in ("id", "nickname", "plan", "created")],
+    *[("sessions", "SELECT", c) for c in ("user_id", "used", "n")],
+    *[("teams", "SELECT", c) for c in ("id", "name", "owner", "goal", "created")],
+    ("members", "SELECT", "*"), ("totals", "SELECT", "*"), ("schema_migrations", "SELECT", "*"),
     ("help_posts", "SELECT", "*"), ("help_posts", "DELETE", "*"), ("help_posts", "UPDATE", "state"),
     ("help_replies", "SELECT", "*"), ("help_replies", "DELETE", "*"),
     *[("help_replies", "INSERT", c) for c in ("post", "maker", "body", "created")],
@@ -318,8 +322,8 @@ def test_the_role_has_exactly_these_rights(world):
 
 @pytest.mark.parametrize("sql", [
     "SELECT * FROM sessions", "SELECT token FROM web_sessions", "SELECT * FROM web_logins", "SELECT * FROM codes",
-    "SELECT * FROM logins", "SELECT google FROM users", "SELECT id FROM users", "SELECT invite FROM teams", "SELECT * FROM items",
-    "SELECT * FROM totals", "SELECT user_id FROM help_votes", "SELECT user_id FROM help_reports", "SELECT looks FROM help_people",
+    "SELECT * FROM logins", "SELECT google FROM users", "SELECT invite FROM teams", "SELECT * FROM items",
+    "UPDATE totals SET minutes = 1", "SELECT user_id FROM help_votes", "SELECT user_id FROM help_reports", "SELECT looks FROM help_people",
     "UPDATE users SET plan = 'plus'", "DELETE FROM users", "UPDATE help_posts SET body = 'x'", "UPDATE help_people SET name = 'x'",
     "UPDATE help_replies SET body = 'x'", "DELETE FROM help_people", "DELETE FROM help_log", "UPDATE help_log SET who = 'x'",
     "INSERT INTO help_posts (user_id, kind, title, body, created) VALUES ('u', 'bug', 'x', 'x', 1)",

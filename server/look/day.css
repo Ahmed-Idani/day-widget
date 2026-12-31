@@ -84,7 +84,7 @@ button.quiet, .button.quiet { --plate: #3A293A; --shine: #3A293A; --under: #2B1D
 .icon.walk { --i: 9; }
 .icon.ok { --i: 10; }
 .tag { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
-.tag.by { font-weight: 600; }                          /* the maker of Day */
+.tag.by { font-weight: 600; }                          /* the creator */
 .tag.by::before { content: none; }
 
 /* Google's own button, as its rules want it: not redrawn, not coloured, not resized. A little room to press around it */

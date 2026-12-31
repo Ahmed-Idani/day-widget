@@ -16,7 +16,7 @@ from server.panel import database, numbers, pages  # noqa: E402
 from server.panel.app import create_app, read_links  # noqa: E402
 from server.tests import pg  # noqa: E402
 
-ME, CLIENT, NOW = "maker@example.com", "client-1", int(time.time())
+ME, CLIENT, NOW, URL = "maker@example.com", "client-1", int(time.time()), "https://panel.test"
 KEY, OTHER_KEY = (rsa.generate_private_key(public_exponent=65537, key_size=2048) for _ in range(2))
 TASK = json.dumps({"v": 1, "title": ["water <b>the</b> cactus", 1], "prio": [2, 1], "pos": [1, 1], "end": [None, 1], "days": ["2026-12-30", "1"]})
 ENTRY = json.dumps({"what": [["dig a well", None], 1], "when": [["2026-12-30T09:00:00", 5400], 1]})
@@ -79,15 +79,17 @@ def where():
 def panel(where, prometheus=None, clock=lambda: NOW):
     as_panel = where.replace("//postgres@", "//day_panel@")
     assert as_panel != where
-    app = create_app({"DAY_ENV": "staging", "PANEL_DB": as_panel, "PANEL_EMAIL": ME, "GOOGLE_CLIENT_ID": CLIENT},
+    app = create_app({"DAY_ENV": "staging", "PANEL_DB": as_panel, "PANEL_EMAIL": ME, "GOOGLE_CLIENT_ID": CLIENT,
+                      "PANEL_URL": URL, "PANEL_SECRET": "s" * 40, "PANEL_PUBLIC": "https://day.test"},
                      clock, Keys(), prometheus or fine())
     return TestClient(app, headers={"Authorization": f"Bearer {token()}", "Sec-Fetch-Site": "same-origin"})
 
 
 def test_nothing_is_shown_without_the_right_login(where):
     with panel(where) as c:
-        paths = [r.path.replace("{who}", "a") for r in c.app.routes if r.path not in ("/health", "/static")]
-        assert len(paths) == 6
+        paths = ["/", "/live/online", "/people", "/people/a", "/people/a/tasks", "/database", "/help", "/help/posts/1",
+                 "/help/posts/1/answer", "/help/posts/1/delete", "/help/replies/1/delete", "/help/blocked/a", "/help/log",
+                 "/help/api/posts", "/help/look/day.css"]
         for path in paths + ["/static/panel.css", "/nothing", "/docs", "/openapi.json"]:
             for method in ("GET", "POST"):
                 for bad in ("", "Bearer", "Basic abc", f"Bearer {token()}x"):
@@ -225,3 +227,64 @@ def test_tables_that_point_at_each_other_can_be_drawn():
     found = [made("a", "b"), made("b", "a"), made("c", "c"), made("d")]
     assert database.levels(found)["d"] is None
     assert pages.drawing(found).count("<path") == 2 and pages.drawing([])
+
+
+# ── the help pages ──
+
+@pytest.fixture
+def asked(where):
+    """Two posts by made-up people."""
+    with db.connect(where) as con:
+        for who, name in (("a", "Dune Fox"), ("b", "Spam Lord")):
+            con.execute("INSERT INTO help_people (user_id, name, looks, created) VALUES (%s, %s, %s, %s)", (who, name, name, NOW))
+            con.execute("INSERT INTO help_posts (user_id, kind, title, body, created) VALUES (%s, 'bug', %s, 'It <b>broke</b>', %s)",
+                        (who, f"From {name}", NOW - 600))
+    return where
+
+
+def form(c, page, what):
+    """What a click on the button of that form sends."""
+    found = next(f for f in re.findall(r"<form.*?</form>", c.get(page).text, re.S) if f'action="{what}' in f)
+    return re.search(r'name="csrf" value="([^"]+)"', found)[1]
+
+
+def test_the_creator_answers_deletes_and_blocks(asked):
+    with panel(asked) as c, db.connect(asked) as con:
+        assert '<a href="/help">2</a>' in c.get("/").text and "posts wait for an answer" in c.get("/").text
+        page = c.get("/help/posts/1")
+        assert "From Dune Fox" in page.text and "It &lt;b&gt;broke&lt;/b&gt;" in page.text and "https://day.test/help/1" in page.text
+        assert 'href="/people"' in page.text and 'href="/help" aria-current="page"' in page.text
+        # with "no-referrer" a browser says "Origin: null", and every button would be refused
+        assert page.headers["referrer-policy"] == "same-origin" and page.headers["cache-control"] == "no-store"
+        assert "noindex" in page.headers["x-robots-tag"]
+        me = {"Origin": URL}
+        key = form(c, "/help/posts/1", "/help/posts/1/answer")
+        r = c.post("/help/posts/1/answer", data={"csrf": key, "body": "Fixed!", "state": "done"}, headers=me, follow_redirects=False)
+        assert r.status_code == 303 and "Your answer is public now" in c.get(r.headers["location"]).text
+        assert "<bdi>Ahmed</bdi>" in c.get("/help/posts/1").text and "creator of Parasang" in c.get("/help/posts/1").text
+        assert con.execute("SELECT state FROM help_posts WHERE id = 1").fetchone()["state"] == "done"
+        assert '<a href="/help">1</a>' in c.get("/").text and "post waits for an answer" in c.get("/").text
+        c.post("/help/blocked/b", data={"csrf": key, "on": "1"}, headers=me)
+        c.post("/help/posts/2/delete", data={"csrf": key}, headers=me)
+        assert con.execute("SELECT blocked FROM help_people WHERE user_id = 'b'").fetchone()["blocked"]
+        assert [r["id"] for r in con.execute("SELECT id FROM help_posts")] == [1]
+        rows = con.execute("SELECT who, what FROM help_log ORDER BY id").fetchall()
+        assert {r["who"] for r in rows} == {"the creator"} and [r["what"] for r in rows] == ["answered", "set to done", "blocked", "deleted post"]
+
+
+def test_nobody_else_can_press_these_buttons(asked):
+    with panel(asked) as c, db.connect(asked) as con:
+        key = form(c, "/help/posts/1", "/help/posts/1/answer")
+        for headers, sent in (({"Origin": "https://evil.example"}, key), ({"Origin": "null"}, key), ({}, key), ({"Origin": URL}, "0" * 64),
+                              ({"Origin": URL}, "")):
+            assert c.post("/help/posts/1/delete", data={"csrf": sent}, headers=headers).status_code == 403
+        for bad in ("", f"Bearer {token(email='somebody@example.com')}", f"Bearer {token(key=OTHER_KEY)}"):
+            assert c.post("/help/posts/1/delete", data={"csrf": key}, headers={"Origin": URL, "Authorization": bad}).status_code == 401
+        assert con.execute("SELECT count(*) AS n FROM help_posts").fetchone()["n"] == 2
+
+
+def test_a_new_panel_on_a_database_that_is_not_ready_yet(asked):
+    """The panel gets a new version before production does."""
+    with panel(asked) as c, db.connect(asked) as con:
+        con.execute("REVOKE ALL ON help_posts, help_replies FROM day_panel")
+        assert c.get("/").status_code == 200 and "does not let me see them yet" in c.get("/").text

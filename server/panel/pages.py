@@ -7,6 +7,7 @@ from server.panel.numbers import one
 
 SOFT = "unknown"
 KINDS = {"entry": "tracked time"}
+WAY = (("/", "Home"), ("/people", "People"), ("/database", "Database"), ("/help", "Help"))
 
 
 def e(text):
@@ -16,7 +17,7 @@ def e(text):
 def page(title, body, here="", env="production"):
     example = "" if env == "production" else f'<p class="example">This is {e(env)}, not production.</p>'
     way = "".join(f'<a href="{to}"{" aria-current=page" if to == here else ""}>{name}</a>'
-                  for to, name in (("/", "Home"), ("/people", "People"), ("/database", "Database")))
+                  for to, name in WAY)
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><meta name="theme-color" content="#070820"><title>{e(title)}: Day</title>
@@ -25,7 +26,7 @@ def page(title, body, here="", env="production"):
 <body class="panel"><a class="skip" href="#main">Skip to the page</a>{example}
 <header class="top"><div class="bar"><a class="name" href="/">Day</a><nav class="way" aria-label="Main">{way}</nav></div></header>
 <main id="main" class="page">{body}</main>
-<footer class="foot"><p>Only you see this page. It shows, it never changes anything.</p></footer></body></html>"""
+<footer class="foot"><p>Only you see this page.</p></footer></body></html>"""
 
 
 # ── small things ──
@@ -119,7 +120,16 @@ def version_of(n):
     return " and ".join(sorted(t for t in tags if t))
 
 
-def home(people, n, now, links, env):
+def helping(posts):
+    """What waits for the creator on the help pages. posts: help_data.counts(), or None."""
+    if posts is None:
+        return '<p class="number">?</p><p class="soft small">The database does not let me see them yet.</p>'
+    more = f'. <b class="look-at">{many(posts["reported"], "post")} reported</b>' if posts["reported"] else ""
+    return (f'<p class="number"><a href="/help">{posts["open"]}</a></p>'
+            f'<p class="soft small">{"post waits" if posts["open"] == 1 else "posts wait"} for an answer{more}</p>')
+
+
+def home(people, n, now, links, env, posts=None):
     version, blind = version_of(n), n["alerts"] is None
     rows = checks(n, now, version)
     alerts = sorted({m.get("alertname", "?") for m, _v in n["alerts"] or []})
@@ -152,7 +162,8 @@ def home(people, n, now, links, env):
             f'<span class="soft small">{e(x.get("about", ""))}</span></a></li>' for x in some) + "</ul></section>"
         for group, some in groups.items())
     return page("Home", f"""<div class="look"><span class="icon big {icon}"></span><div><h1>{e(say)}</h1><p class="soft">{e(more)}</p></div></div>
-<div class="tiles"><section><h2>Online now</h2><div data-live="/live/online">{online(people)}</div></section>
+<div class="tiles"><section><h2>Online now</h2><div data-live="/live/online">{online(people)}</div>
+<h2>Help pages</h2>{helping(posts)}</section>
 <section><h2>Requests in 24 hours</h2>{requests}</section>
 <section class="wide"><h2>Health</h2><ul class="health">{health}</ul></section>{doors}</div>""", "/", env)
 

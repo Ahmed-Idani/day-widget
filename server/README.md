@@ -12,13 +12,9 @@ It does four things: sign in with Google, sync your tasks and time between your 
 
 **The look.** `look/` has the stylesheet, our own pixel font (drawn from the letters of the app, same licence as the rest), the pictures, the logo and Google's button. `help_pages.py` serves it under names that change with the content, so browsers keep it for a year, and the policy allows our own address only. To change a file, just replace it. The logo is `look/logo.svg`; its height is `.logo` in `day.css`. The three `google-*.png` belong to Google and are exactly as in the `signin-assets.zip` of its [branding rules](https://developers.google.com/identity/branding-guidelines): never edit or resize them.
 
-**The help desk.** This server has no admin. Deleting others' posts, changing states, answering as the maker of the app and blocking accounts happen in the control panel, an app of its own at an address of its own. It adds `help_admin.py` with one line:
+**The help desk.** This server has no admin. Deleting others' posts, changing states, answering as the creator of the app and blocking accounts happen in the control panel, an app of its own at an address of its own, under `/help`. An answer from there shows "Ahmed" and the title "creator of Parasang", and nobody can choose a name like that. The code is `help_admin.py`, which `server/panel/app.py` includes.
 
-```python
-panel.include_router(help_admin.router(who, pool, url="https://panel.example", secret=..., public="https://day.example", overview="/"))
-```
-
-`who(request)` returns a short name for the log (no email), or None: then every address refuses. Checking who it is, with a signed token, is the panel's job. `pool` connects as the role `day_panel`, which can touch the help tables and nothing else: `psql "$DAY_DB" -v ON_ERROR_STOP=1 -f server/help_panel_role.sql`, after the migration, as the owner of the tables. Then give it a password with `\password day_panel`. The panel needs these files of `server/`: `__init__.py`, `help_admin.py`, `help_data.py`, `help_pages.py`, `db.py` and the folder `look/`. Its own pages can use the same look: `help_pages.frame(..., at="/help", panel=True, styles=[...])`, with the headers in `help_pages.HEADERS`.
+`who(request)` returns a short name for the log (no email), or None: then every address refuses. Checking who it is, with a signed token, is the panel's job. `pool` connects as the role `day_panel`: it can delete what somebody wrote, but Postgres doesn't let it change a word (`panel/access.sql`). Other pages of the panel can use the same look: `help_pages.frame(..., at="/help", panel=True, styles=[...])`, with the headers in `help_pages.HEADERS`.
 
 | File | What's in it |
 |---|---|
@@ -29,7 +25,7 @@ panel.include_router(help_admin.router(who, pool, url="https://panel.example", s
 | `help.py` | The public help pages, and signing in to them |
 | `help_data.py` | Posts, replies, names, limits: plain functions, for the pages and the panel |
 | `help_pages.py`, `look/` | How the help pages look: one frame, one stylesheet, everything escaped |
-| `help_admin.py`, `help_panel_role.sql` | The help desk for the control panel, and what its database role may do |
+| `help_admin.py` | The help desk in the control panel |
 | `google.py` | OpenID Connect |
 | `metrics.py` | Numbers for the dashboard, on a port of its own |
 | `deploy/` | How it runs: containers, environments, dashboard |
@@ -55,7 +51,7 @@ cosign verify ghcr.io/ahmed-idani/day-server:COMMIT \
 
 ## The control panel
 
-`server/panel/` is a small site for the person who runs the server: is all well, and who uses it. It only shows things. It ships in the same image (`uvicorn --factory server.panel.app:create_app`).
+`server/panel/` is a small site for the person who runs the server: is all well, who uses it, and the desk for the help pages, the only thing it changes. It ships in the same image (`uvicorn --factory server.panel.app:create_app`).
 
 - **Who gets in:** one address (`PANEL_EMAIL`). It checks Google's signature on the login itself, on every request, also behind a gate that did so already.
 - **Its own database login,** `day_panel`. `server/panel/access.sql` says what it may see, and `server.migrate` runs that after the migrations. Not the Google hashes, session tokens, sign-in codes or invite codes: Postgres refuses, and `server/tests/test_panel.py` checks.

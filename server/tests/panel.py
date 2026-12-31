@@ -1,23 +1,26 @@
 """A pretend control panel, only for tests and screenshots: the desk of the help site, and
 a header anybody could send instead of a real sign-in. Never use this for anything else.
 
-It connects as the role of help_panel_role.sql, so whatever works here works with those rights.
+It connects as the role of panel/access.sql, so whatever works here works with those rights.
 """
-import pathlib
 import time
 
+import psycopg
 from fastapi import FastAPI
 from psycopg_pool import ConnectionPool
 
-from server import db, help_admin
+from server import db, help_admin, migrate
 
-GRANTS = pathlib.Path(__file__).parents[1] / "help_panel_role.sql"
 URL = "https://panel.test"
 
 
 def grant(where):
     with db.connect(where) as con:
-        con.execute(GRANTS.read_text(encoding="utf-8"))
+        try:
+            con.execute("CREATE ROLE day_panel LOGIN")
+        except psycopg.errors.DuplicateObject:
+            pass
+        assert migrate.panel(con)
 
 
 def as_panel(where, size=4):
