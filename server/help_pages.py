@@ -151,7 +151,8 @@ def person(name):
     return put("<bdi>{name}</bdi>", name=name)
 
 
-MAKER = put('<span class="tag by">the maker of {app}</span>', app=NAME)
+# Over an answer from the control panel. Nobody can choose a name like it (RESERVED in help_data.py).
+CREATOR = put('<bdi>Ahmed</bdi> <span class="tag by">creator of {app}</span>', app=NAME)
 
 
 def day(seconds):

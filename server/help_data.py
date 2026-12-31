@@ -1,7 +1,7 @@
 """The help site's posts, replies and names: plain functions on a connection.
 
 Used by the public pages (help.py) and by the control panel (help_admin.py). What the
-panel calls is at the end; its database role (help_panel_role.sql) can do that and no more.
+panel calls is at the end; its database role (panel/access.sql) can do that and no more.
 What is not allowed ends as an HTTPException with a sentence people can read.
 """
 import re
@@ -18,10 +18,10 @@ TITLE, BODY, REASON = 100, 4000, 300        # characters at most
 PAGE, REPLIES = 20, 50                      # on one page
 POSTS_A_DAY, REPLIES_A_DAY, REPORTS_A_DAY = 10, 60, 20
 DAY, DOUBLE = 86400, 600                    # sent twice within ten minutes: a double click
-# Nobody may pass for the maker of the app, also not under its old name, Day: not anywhere in a name, ...
-RESERVED = (NAME, "admin", "moderator", "official", "makerofday", "daysupport", "dayteam", "ahmedidani")
+# Nobody may pass for the creator of the app, also not under its old name, Day: not anywhere in a name, ...
+RESERVED = (NAME, "creator", "admin", "moderator", "official", "makerofday", "daysupport", "dayteam", "ahmedidani")
 # ... and not as a whole one
-RESERVED_WHOLE = ("day", "support", "maker", "themaker", "help", "daywidget")
+RESERVED_WHOLE = ("day", "support", "maker", "themaker", "ahmed", "help", "daywidget")
 
 # Letters that draw nothing, although Unicode calls them letters or symbols
 BLANK = "\u115f\u1160\u17b4\u17b5\u2800\u3164\uffa0"
@@ -141,7 +141,7 @@ def set_name(con, user, name, looks, now):
     def rough(text):
         return re.sub(r"(.)\1+", r"\1", looks(text.casefold().translate(ALSO_ALIKE)))
     if rough(name) in map(rough, RESERVED_WHOLE) or any(rough(r) in rough(name) for r in RESERVED):
-        raise HTTPException(422, f"This name could be taken for the maker of {NAME}. Pick another one.")
+        raise HTTPException(422, f"This name could be taken for the creator of {NAME}. Pick another one.")
     not_blocked(con, user)
     try:
         con.execute("INSERT INTO help_people (user_id, name, looks, created) VALUES (%s, %s, %s, %s) "
@@ -257,7 +257,7 @@ def vote(con, user, number, on=True):
 
 
 def report(con, user, number, answer, reason, now):
-    """Tell the maker of the app about a post, or about a reply to it (answer)."""
+    """Tell the creator of the app about a post, or about a reply to it (answer)."""
     not_blocked(con, user)
     reason = clean_text(reason, REASON, what="reason") if reason.strip() else ""
     _few(con, "help_reports", user, REPORTS_A_DAY, now, "reports")
@@ -348,7 +348,7 @@ def clear_reports(con, who, number, now):
 
 
 def answer(con, who, number, body, now, state=None):
-    """A reply from the maker of the app. It belongs to no account. state: also change that."""
+    """A reply from the creator of the app. It belongs to no account. state: also change that."""
     body = clean_text(body, BODY, lines=True)
     with con.transaction():
         try:

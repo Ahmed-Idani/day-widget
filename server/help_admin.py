@@ -1,4 +1,4 @@
-"""The help site for the maker of the app: pages and JSON for the private control panel.
+"""The help site for the creator of the app: pages and JSON for the private control panel.
 
 The public server never loads this. The panel adds it with one line:
 
@@ -8,9 +8,9 @@ who(request) answers "who is this": a short name for the log, or None. It is the
 to check that properly (a signed token; never a header that anybody can send), and to give no
 email here. Without `who`, and whenever it answers None, every address refuses.
 
-pool: connections as the role in help_panel_role.sql. url: the panel's own address, because
+pool: connections as the role of panel/access.sql. url: the panel's own address, because
 forms and changes are taken from there only. secret: 32 characters or more, for the forms.
-overview: the panel's first page. The look (the folder look/) is served from here too, and the
+overview: the panel's first page. links: what is at the top, as for help_pages.frame. The look (the folder look/) is served from here too, and the
 panel can use it for its own pages: help_pages.frame(..., at="/help", panel=True).
 """
 import time
@@ -48,7 +48,7 @@ class AnswerIn(BaseModel):
     state: str | None = Field(None, max_length=20)
 
 
-def router(who=None, pool=None, *, url="", secret="", at="/help", public="", overview="/", clock=time.time):
+def router(who=None, pool=None, *, url="", secret="", at="/help", public="", overview="/", links=(), clock=time.time):
     """at: where the panel wants it. public: address of the public site, for links to it."""
     if who and len(secret) < 32:
         raise RuntimeError("the secret for the forms is too short")
@@ -84,7 +84,7 @@ def router(who=None, pool=None, *, url="", secret="", at="/help", public="", ove
         """The name of who asks. On every request, before anything else."""
         name = who(request) if who else None
         if not isinstance(name, str) or not name:
-            raise HTTPException(403, f"This is only for the maker of {NAME}.")
+            raise HTTPException(403, f"This is only for the creator of {NAME}.")
         return name[:60]
 
     def changer(request: Request, name=Depends(admin)):
@@ -193,7 +193,7 @@ def router(who=None, pool=None, *, url="", secret="", at="/help", public="", ove
 
     def show(title, body, status=200, told=""):
         return HTMLResponse(pages.frame(title, join([pages.said(SAID.get(told, "")), body]), [
-            (overview, "Overview"), (at, "*Help posts")], at=at, home=overview, name=DESK, top="town", panel=True,
+            *(links or [(overview, "Overview"), (at, "*Help posts")])], at=at, home=overview, name=DESK, top="town", panel=True,
             foot=Html("Only you see this page.")), status)
 
     def go(where, told="", **query):
@@ -254,12 +254,12 @@ def router(who=None, pool=None, *, url="", secret="", at="/help", public="", ove
             replies=join(put(
                 '<section class="card{maker}" id="r{id}"><p class="soft small">{name} · {when}</p>{text}'
                 '<div class="row">{delete}{block}</div></section>', maker=" maker" if r["maker"] else "", id=r["id"],
-                name=pages.MAKER if r["maker"] else pages.person(r["name"]), when=pages.written(r), text=pages.text(r["body"]),
+                name=pages.CREATOR if r["maker"] else pages.person(r["name"]), when=pages.written(r), text=pages.text(r["body"]),
                 delete=sure(to(f"{at}/replies/{r['id']}/delete"), key, "Delete", "Yes, delete this reply"),
                 block=Html("") if r["maker"] else block_form(r, key, post, view)) for r in data.replies(c, post, page)),
             turn=pages.turn(here, page, page < last, "Earlier replies", "Later replies", **view),
             answer=pages.form(to(f"{here}/answer"), key, join([
-                pages.field_text("body", f"Answer as the maker of {NAME}", text, short=True),
+                pages.field_text("body", f"Answer as the creator of {NAME}", text, short=True),
                 put('<div class="finish"><div><label for="state">Then the post is</label><select id="state" name="state">{c}'
                     "</select></div>", c=choices)]), "Answer", long=True, end=Html("</div>")),
             whole=put('<div class="row whole">{state}{delete}{block}</div>', state=pages.form(

@@ -1,7 +1,7 @@
 """The public help site, /help: questions, ideas and bugs. Everybody can read, an account can write.
 
 mount() adds it to the server. Nothing here can do more than the person who is signed in:
-what the maker of the app does with the posts is in help_admin.py, which this server never loads.
+what the creator of the app does with the posts is in help_admin.py, which this server never loads.
 
 Signing in is the app's sign-in with Google, with the same address to come back to. What comes
 out is different: a cookie for these pages (web_sessions). It is no token for the app's API,
@@ -25,7 +25,7 @@ COOKIE, LOGIN_COOKIE = "__Host-day-web", "__Host-day-web-login"
 STATE = "web."                              # a sign-in that began here; the app's states have no dot
 SAID = {
     "posted": "Posted. Thank you!", "saved": "Saved.", "deleted": "Deleted.",
-    "reported": f"Thank you. The maker of {NAME} will look at it.", "out": "You are signed out.",
+    "reported": f"Thank you. The creator of {NAME} will look at it.", "out": "You are signed out.",
     "gone": "Your account and everything in it are deleted.",
     "failed": "Signing in did not work. Please try again."}
 GET = ("https://parasang.ahmedbuilds.dev/", f"Get {NAME}")
@@ -362,7 +362,7 @@ def mount(app, *, con, url, secret, client, callback, now, ip, who_signed_in, us
     def one_reply(r, user):
         return put('<section class="card{maker}" id="r{id}"><p class="soft small">{name} · {when}</p>{text}{buttons}</section>',
                    maker=" maker" if r["maker"] else "", id=r["id"],
-                   name=pages.MAKER if r["maker"] else pages.person(r["name"]), when=pages.written(r),
+                   name=pages.CREATOR if r["maker"] else pages.person(r["name"]), when=pages.written(r),
                    text=pages.text(r["body"]), buttons=own_or_other(user, r, f"/help/replies/{r['id']}"))
 
     def own_or_other(user, row, at, voted=None):
@@ -382,7 +382,7 @@ def mount(app, *, con, url, secret, client, callback, now, ip, who_signed_in, us
                        "Not me any more" if voted else "Me too", "quiet"),
                    form=pages.form(f"{at}/report", user["csrf"], pages.field_line(
                        "reason", "What is wrong with it?", longest=data.REASON, must=False,
-                       spot=f"-{row['id']}" if voted is None else "", hint=f"Only the maker of {NAME} reads this"), "Report it", "quiet"))
+                       spot=f"-{row['id']}" if voted is None else "", hint=f"Only the creator of {NAME} reads this"), "Report it", "quiet"))
 
     def reply_form(user, here):
         if user is None:

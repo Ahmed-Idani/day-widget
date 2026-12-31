@@ -13,7 +13,7 @@ RUN pip install --no-cache-dir --require-hashes --only-binary :all: -r /tmp/requ
     && pip uninstall -y -q --root-user-action=ignore pip && rm /tmp/requirements.txt
 COPY server/__init__.py server/app.py server/db.py server/google.py server/pages.py server/metrics.py \
      server/migrate.py server/from_sqlite.py server/site.py server/help.py server/help_data.py \
-     server/help_pages.py /srv/server/
+     server/help_pages.py server/help_admin.py /srv/server/
 COPY server/look /srv/server/look
 COPY server/migrations /srv/server/migrations
 COPY server/panel /srv/server/panel

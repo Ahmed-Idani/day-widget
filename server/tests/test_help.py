@@ -211,7 +211,7 @@ def test_the_group_nickname_never_becomes_public(world):
     assert "Secret Nick" not in everything and "<bdi>Ann</bdi>" in ann.get("/help/new").text
 
 
-@pytest.mark.parametrize("name", ["Admin", "adm1n", "The Maker of Day", "Day", "D\u0430y", "support", "0fficial Day",
+@pytest.mark.parametrize("name", ["Admin", "adm1n", "The Maker of Day", "The Creator", "cre4tor", "Parasang Creator", "Ahmed", "\u0410hmed", "4hmed", "Day", "D\u0430y", "support", "0fficial Day",
                                   "Ahmed Idani", "Parasang", "The Maker of Parasang", "P4RA5ANG", "p\u0430r\u0430s\u0430ng",
                                   "Parassang fan", "P.a.r.a.s.a.n.g", "P\u00e1ras\u00e4ng", "par@sang", "Parasanq", "d4y", "x", "a" * 25, "<b>hi</b>", "a\u202eb", "\u3164\u3164"])
 def test_names_that_mislead_are_refused(world, name):
@@ -221,7 +221,7 @@ def test_names_that_mislead_are_refused(world, name):
 
 def test_ordinary_names_are_fine(world):
     eve = person(world, sub="eve")
-    for name in ("Sara Pang", "Sunday", "Dayana", "Parsa", "Helper"):
+    for name in ("Sara Pang", "Sunday", "Dayana", "Parsa", "Helper", "Ahmed B", "Mohamed", "Creative"):
         assert press(eve, "/help/me/name", name=name).status_code == 303, name
 
 

@@ -1,10 +1,11 @@
-"""The control panel: how the server is doing, and who uses it. For one person, and only to look.
+"""The control panel: how the server is doing, who uses it, and the desk for the help pages. For one person.
 
 It stands behind oauth2-proxy, but checks the login again by itself (login.py). Its own login for
-the database can't change anything and can't see what lets somebody in (access.sql).
+the database can't see what lets somebody in, and changes nothing but the help pages (access.sql).
 
-Settings: DAY_ENV, PANEL_DB, PANEL_EMAIL, GOOGLE_CLIENT_ID, PANEL_PROMETHEUS, and PANEL_LINKS (a JSON
-file: [{"name": …, "url": …, "group": …, "about": …}]).
+Settings: DAY_ENV, PANEL_DB, PANEL_EMAIL, GOOGLE_CLIENT_ID, PANEL_PROMETHEUS, PANEL_URL (its own address),
+PANEL_SECRET (32 characters or more, for the forms), PANEL_PUBLIC (where the help pages are), and PANEL_LINKS
+(a JSON file: [{"name": …, "url": …, "group": …, "about": …}]).
 
     uvicorn --factory server.panel.app:create_app
 """
@@ -21,7 +22,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from server import db
+from server import db, help_admin, help_data
 from server.panel import database, pages, people
 from server.panel.login import Login, Refused
 from server.panel.numbers import Prometheus
@@ -65,6 +66,17 @@ def create_app(env=None, clock=time.time, keys=None, prometheus=None):
     def con():
         return db.Con(pool)
 
+    def creator(request: Request):
+        me(request)
+        return "the creator"                # for the log of the help pages, which has no addresses in it
+
+    def waiting(c):
+        """How many help posts are open and reported. None: this database doesn't let the panel see them yet."""
+        try:
+            return help_data.counts(c)
+        except (psycopg.errors.InsufficientPrivilege, psycopg.errors.UndefinedTable):
+            return None
+
     app = FastAPI(title="Day: panel", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan,
                   default_response_class=HTMLResponse)
 
@@ -77,7 +89,11 @@ def create_app(env=None, clock=time.time, keys=None, prometheus=None):
             except Refused:
                 return HTMLResponse("Sign in first.", 401, HEADERS)
         response = await call_next(request)
-        response.headers.update(HEADERS)
+        for name, value in HEADERS.items():
+            if request.url.path.startswith("/help"):        # has its own: its forms need to say where they come from
+                response.headers.setdefault(name, value)
+            else:
+                response.headers[name] = value
         return response
 
     @app.exception_handler(psycopg.OperationalError)
@@ -91,7 +107,7 @@ def create_app(env=None, clock=time.time, keys=None, prometheus=None):
     @app.get("/")
     def home(c=Depends(con)):
         now = clock()
-        return pages.home(people.online(c, int(now)), prometheus.everything(stage, now), now, links, stage)
+        return pages.home(people.online(c, int(now)), prometheus.everything(stage, now), now, links, stage, waiting(c))
 
     @app.get("/live/online")
     def live(c=Depends(con)):
@@ -124,6 +140,9 @@ def create_app(env=None, clock=time.time, keys=None, prometheus=None):
     def tables(c=Depends(con)):
         return pages.database(database.tables(c), database.now(c), database.steps(c), database.slow(c), stage)
 
+    app.include_router(help_admin.router(
+        creator, pool, url=env["PANEL_URL"], secret=env["PANEL_SECRET"], public=env["PANEL_PUBLIC"], clock=clock,
+        links=[(to, f"*{name}" if to == "/help" else name) for to, name in pages.WAY]))
     app.mount("/static", StaticFiles(directory=HERE / "static"))
     return app
 
