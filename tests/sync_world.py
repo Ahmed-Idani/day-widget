@@ -3,11 +3,13 @@ import datetime as dt
 import json
 import os
 
-from day.account import AccountError
-from day.sync import Sync, exchange, view
-from day.sync import chains, shown
-from day.timelog import TimeLog
-from day_core import Store
+from parasang.online.account import AccountError
+from parasang.online.exchange import exchange
+from parasang.online.items import view
+from parasang.online.sync import Sync
+from parasang.online.items import chains, shown
+from parasang.timer.timelog import TimeLog
+from parasang.timer.store import Store
 
 NOON = dt.datetime(2026, 12, 28, 12, tzinfo=dt.timezone.utc).timestamp()        # a Monday
 HOUR, DAY = 3600, 86400
@@ -83,7 +85,7 @@ class RealServer:
 
 
 class Session:
-    """Stands in for day.account.Account."""
+    """Stands in for parasang.online.account.Account."""
 
     def __init__(self, server, name):
         self.server, self.token, self.online = server, server.login(name), True

@@ -1,6 +1,6 @@
-# What the Qt interface runs on, for Day's own venv: PySide6's essential part,
-# pinned, with the checksum of every file PyPI has for it (Linux, Windows, macOS).
-# Install it with: pip install --require-hashes -r requirements.txt
+# What Parasang runs on: PySide6's essential part, pinned, with the checksum of
+# every file PyPI has for it (Linux, Windows, macOS). src/parasang/system/install.py reads this
+# list. In a clone: pip install --require-hashes -r requirements.txt
 #
 # To change the version (in a PR of its own):
 #   echo PySide6_Essentials==X.Y.Z | pip-compile --generate-hashes --strip-extras -o - -

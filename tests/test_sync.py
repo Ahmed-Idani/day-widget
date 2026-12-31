@@ -7,15 +7,14 @@ import json
 import os
 import shutil
 import stat
-import sys
 
 import pytest
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-sys.path.insert(0, os.path.dirname(__file__))
-from day import sync  # noqa: E402
-from day.sync import chains, erase, exchange, merge, read, shown  # noqa: E402
-from sync_world import DAY, HOUR, Computer, PretendServer, RealServer, World, meet, storm  # noqa: E402
+from parasang.online import sync
+from parasang.online.account import AccountError
+from parasang.online.exchange import CLOCK, ERASED, FULL, NONSENSE, OTHER, erase, exchange
+from parasang.online.items import chains, merge, read, shown
+from sync_world import DAY, HOUR, Computer, PretendServer, RealServer, World, meet, storm
 
 
 @pytest.fixture(params=["pretend", "real"])
@@ -85,7 +84,7 @@ def test_erasing_deletes_the_copy_and_nobodys_tasks(world, two):
     uni.store.add("later")
     uni.sync.note()
     uni.go()
-    assert not uni.sync.on and uni.sync.problem == sync.ERASED
+    assert not uni.sync.on and uni.sync.problem == ERASED
     assert world.server.items() == {}                   # the other computer did not send it again
     assert home.today() == ["mine"] and uni.today() == ["mine", "later"]
     for pc in two:
@@ -122,9 +121,9 @@ def test_another_account_never_gets_the_tasks_by_itself(world):
     pc.account = type(pc.account)(world.server, "bob")
     pc.store.add("more")
     pc.go()
-    assert not pc.sync.on and pc.sync.problem == sync.OTHER
+    assert not pc.sync.on and pc.sync.problem == OTHER
     assert world.server.items("bob") == {}
-    with pytest.raises(sync.AccountError):              # nor is bob's copy erased for ann's
+    with pytest.raises(AccountError):              # nor is bob's copy erased for ann's
         erase(pc.account, "somebody else")
     pc.sync.turn_on()
     pc.go()
@@ -322,7 +321,7 @@ def test_a_clock_that_is_days_off_stops_the_sync(world):
     home.go()
     lost.store.add("other")
     lost.go()
-    assert lost.sync.problem == sync.CLOCK and lost.today() == ["other"]
+    assert lost.sync.problem == CLOCK and lost.today() == ["other"]
     assert len(world.server.items()) == 1
     lost.skew = 0
     lost.go()
@@ -631,7 +630,7 @@ def test_a_full_space_keeps_working_as_far_as_it_goes(world, two, monkeypatch):
     for i in range(60):
         home.store.add(f"task {i}")
     home.go()
-    assert home.sync.problem == sync.FULL and "from uni" in home.today()    # news still come in
+    assert home.sync.problem == FULL and "from uni" in home.today()    # news still come in
     assert len(home.today()) == 61
     there = len(world.server.items())
     assert there > 5
@@ -661,7 +660,7 @@ def test_signed_out_stops_and_signing_in_goes_on(world, two):
 
         def strict(uid, *rest):
             if uid != good:
-                raise sync.AccountError("Sign in again.", 401)
+                raise AccountError("Sign in again.", 401)
             return call(uid, *rest)
         world.server.call = strict
     home.store.add("b")
@@ -750,7 +749,7 @@ def test_answers_that_make_no_sense(tmp_path, answer):
     before = pc.sync.cursor
     pc.account.call = lambda *_a, **_k: answer
     pc.go()
-    assert pc.sync.problem == sync.NONSENSE and pc.today() == ["a"] and pc.sync.cursor == before
+    assert pc.sync.problem == NONSENSE and pc.today() == ["a"] and pc.sync.cursor == before
 
 
 # ── the rules and the files ──

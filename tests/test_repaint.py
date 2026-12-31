@@ -1,17 +1,16 @@
-"""day/repaint.py: which rectangles differ between two frames (no Qt, no display).
+"""src/parasang/art/repaint.py: which rectangles differ between two frames (no Qt, no display).
 
 tests/test_qt_repaint.py checks the same thing on real pixels.
 """
-import os
-import sys
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-import pixel  # noqa: E402
-from day.repaint import Recording, changed  # noqa: E402
-from scenes import DRAW_CALLS, SCENES  # noqa: E402
-from test_scenes import Host  # noqa: E402
+from parasang.art import pixel
+from parasang.art.repaint import DRAW_CALLS, Recording, changed
+from parasang.scenes.cells import Sheet
+from parasang.scenes.stage import put
+from scene_pictures import Host
+from parasang.scenes.nightshift import NightScene
 
 RED, BLUE = (1, 0, 0, 1), (0, 0, 1, 1)
 
@@ -35,7 +34,28 @@ def drawing(*fills, clip=(0, 0, 90, 90)):
 
 def test_the_recording_offers_exactly_the_draw_calls():
     own = {n for n in vars(Recording) if not n.startswith("_")}
-    assert own == set(DRAW_CALLS)
+    assert own == {*DRAW_CALLS, "again"}            # again(): a kept Sheet, all at once
+
+
+def test_a_kept_sheet_is_the_same_as_its_calls():
+    class Canvas(Recording):
+        """One that knows only the calls."""
+        again = None
+
+    def picture(kind, colour):
+        sheet = Sheet(20, 20, 2)
+        sheet.rect(1, 1, 5, 5, colour)
+        sheet.rect(3, 3, 9, 2, (0, 1, 0), 0.5)
+        cr = kind()
+        for _ in range(2):
+            put(cr, sheet if cr.steps else sheet.close())
+        return cr
+    for colour in ((1, 0, 0), (0, 0, 1)):
+        a, b = picture(Recording, colour), picture(Canvas, colour)
+        assert [(x.kind, x.colour, x.rects) for x in a.steps] == [(x.kind, x.colour, x.rects) for x in b.steps]
+        assert a.steps[0] is a.steps[2] and changed(a, a) == set()
+    assert changed(picture(Recording, (1, 0, 0)), picture(Recording, (0, 0, 1))) \
+        == changed(picture(Canvas, (1, 0, 0)), picture(Canvas, (0, 0, 1))) != set()
 
 
 def test_restore_brings_the_colour_back():
@@ -109,11 +129,10 @@ def test_what_the_ui_made_from_a_step_is_kept_while_its_rectangles_stay():
     assert [s.made for s in b.steps if s.kind == "fill"] == ["kept", None]
 
 
-@pytest.mark.parametrize("name", list(SCENES))
-def test_a_calm_frame_changes_little(name):
+def test_a_calm_frame_changes_little():
     """The reason for all this: at rest pace nearly the whole card stays as it is."""
-    host = Host(name)
-    scene = SCENES[name](host)
+    host = Host((330, 430), theme="nightshift")
+    scene = NightScene(host)
     scene.progress = (1, 3)
     scene.start()
     W, H = host.size()
@@ -137,7 +156,7 @@ def cells(rects, s):
 
 @pytest.mark.parametrize("s", [2, 3, 4])
 def test_joined_cells_cover_the_same_pixels(s):
-    """disc(), draw_text() and the dunes join neighbours, so there is less to paint."""
+    """disc() and draw_text() join neighbours, so there is less to paint."""
     for r in (4, 7.3, 11, 12.65):
         cr = Recording()
         pixel.disc(cr, 41.7, 39.2, r, s)
@@ -148,8 +167,3 @@ def test_joined_cells_cover_the_same_pixels(s):
     text = "16 DECEMBER"
     assert {(c + i, r) for c, r, n in pixel.runs(pixel.text_cells(text)) for i in range(n)} \
         == set(pixel.text_cells(text))
-    for t in (0.0, 3.7, 1234.5):
-        steps = pixel.dune_steps(330, s, t, 100, 9, seed=1.3)
-        line = [y for _x, y, w in steps for _ in range(0, w, s)]
-        assert line == [pixel.snap(pixel.dune_y(x, t, 100, 9, seed=1.3), s)
-                        for x in range(0, 330 + s, s)]

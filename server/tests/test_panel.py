@@ -1,4 +1,5 @@
 """The control panel: who gets in, what its database login can't do, and what it shows."""
+import re
 import json
 import time
 
@@ -196,11 +197,16 @@ def test_the_database_page_draws_what_is_there_and_shows_no_content(where):
         assert "members.team belongs to teams" in page and "0001_start" in page and "doesn't keep that" in page
         for secret in ("Nomad 3", "x&lt;/script", "SECRETINVITE", "hash-a", "token-a", "Oasis", "cactus"):
             assert secret not in page
+        tables = int(re.search(r"(\d+) tables", page)[1])
+        assert not con.execute("""SELECT c.relname, a.attname FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid
+            WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND a.attnum >= 0 AND NOT a.attisdropped
+              AND c.relname NOT IN ('migrations', 'schema_migrations')
+              AND (col_description(c.oid, a.attnum) IS NULL OR obj_description(c.oid, 'pg_class') IS NULL)""").fetchall()
         # a release that changes the tables: right on the next look
         con.execute("CREATE TABLE camels (id INT PRIMARY KEY, rider TEXT REFERENCES users)")
         con.execute("COMMENT ON COLUMN camels.rider IS 'Who <rides> it'")
         page = c.get("/database").text
-        assert "camels.rider belongs to users" in page and "Who &lt;rides&gt; it" in page and "11 tables" in page
+        assert "camels.rider belongs to users" in page and "Who &lt;rides&gt; it" in page and f"{tables + 1} tables" in page
 
 
 def test_slow_questions_come_from_a_function_that_the_cluster_makes(where):

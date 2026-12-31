@@ -6,9 +6,9 @@ name: Server image
 on:
   push:
     branches: [main]
-    paths: ["server/**", "site/**", "docs/**", "assets/**", "pixel.py", ".github/workflows/image.yml"]
+    paths: ["server/**", "site/**", ".github/workflows/image.yml"]
   pull_request:
-    paths: ["server/**", "site/**", "docs/**", "assets/**", "pixel.py", ".github/workflows/image.yml"]
+    paths: ["server/**", "site/**", ".github/workflows/image.yml"]
 
 permissions: {}
 

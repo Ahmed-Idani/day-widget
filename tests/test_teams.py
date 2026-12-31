@@ -1,15 +1,12 @@
 """What a group gets to know, and what the GROUPS page shows."""
 import datetime as dt
 import json
-import os
-import sys
 
 import pytest
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from day import teams  # noqa: E402
-from day.timelog import TimeLog  # noqa: E402
-from day_core import Store  # noqa: E402
+from parasang.online import teams
+from parasang.timer.timelog import TimeLog
+from parasang.timer.store import Store
 
 WED = dt.date(2026, 12, 30)
 

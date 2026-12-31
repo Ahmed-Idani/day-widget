@@ -11,7 +11,7 @@ from starlette.staticfiles import StaticFiles
 
 HEADERS = {
     "Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
-    "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; "
+    "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; "
                                "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}
 
 

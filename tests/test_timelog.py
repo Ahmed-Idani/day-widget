@@ -1,14 +1,11 @@
-"""The time tracker (day/timelog.py), with clocks the tests move by hand."""
+"""The time tracker (src/parasang/timer/timelog.py), with clocks the tests move by hand."""
 import datetime as dt
 import json
 import os
-import sys
 
 import pytest
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, ROOT)
-from day.timelog import (BEAT_EVERY, TimeLog, duration, parse_times,  # noqa: E402
+from parasang.timer.timelog import (BEAT_EVERY, TimeLog, duration, parse_times,
                          path_beside)
 
 TZ = dt.timezone(dt.timedelta(hours=1))
@@ -347,8 +344,8 @@ def test_times_as_people_write_them(text, want):
 
 
 def test_the_times_sit_next_to_the_tasks():
-    assert path_beside("/x/day-widget/data.json") == "/x/day-widget/time.json"
-    assert path_beside("/tmp/x.json") == "/tmp/x.time.json"
+    assert path_beside("/x/parasang/data.json") == os.path.join("/x/parasang", "time.json")
+    assert path_beside("/tmp/x.json") == os.path.join("/tmp", "x.time.json")
 
 
 # ── for sync ──
@@ -396,3 +393,87 @@ def test_renaming_what_runs(open_log, clock):
     assert open_log().running["title"] == "cook"
     log.pause()
     assert secs(log) == [("cook", 600)]
+
+
+# ── for the focus timer ──
+
+def test_fields_of_a_newer_day_stay_in_time_json(path, open_log, clock):
+    entry = {"id": "e1", "title": "a", "task": None, "start": START.isoformat(), "secs": 60, "mood": "calm"}
+    run = {"id": "r1", "title": "b", "task": None, "start": START.isoformat(), "secs": 0,
+           "beat": START.isoformat(), "song": 3}
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"entries": [entry], "running": run, "camels": 2}, f)
+    log = open_log()
+    clock.work(120, log)
+    log.pause()
+    log.edit("e1", title="c")
+    with open(path, encoding="utf-8") as f:
+        raw = json.load(f)
+    assert raw["camels"] == 2 and {e["id"]: (e.get("mood"), e.get("song")) for e in raw["entries"]} \
+        == {"e1": ("calm", None), "r1": (None, 3)}
+
+
+@pytest.mark.parametrize("start", ["9999-12-31T23:59:00+00:00", "0001-01-01T00:00:00+05:00"])
+def test_a_date_at_the_end_of_time_does_not_stop_day(path, open_log, start):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"entries": [{"id": "x", "title": "a", "start": start, "secs": 7200}]}, f)
+    assert open_log().entries == []
+
+
+def test_a_full_disk_does_not_stop_day_from_starting(open_log, clock, monkeypatch):
+    log = open_log()
+    log.start("a")
+    clock.work(600, log)
+    clock.sleep(3600)
+
+    def full(*_a):
+        raise OSError(28, "No space left on device")
+    with monkeypatch.context() as m:
+        m.setattr(os, "fsync", full)
+        assert secs(open_log()) == [("a", 600)]
+    assert secs(open_log()) == [("a", 600)]
+
+
+def test_a_clock_put_right_by_a_second_goes_on_after_a_restart(open_log, clock):
+    log = open_log()
+    log.start("a")
+    clock.work(600, log)
+    clock.wall -= dt.timedelta(seconds=1)
+    assert running(open_log(), "a")
+
+
+def test_several_changes_are_saved_once(open_log, clock):
+    log, saves = open_log(), []
+    log.on_save = lambda: saves.append(1)
+    with log.together():
+        log.start("a")
+        clock.work(60, log)
+        log.pause()
+        assert log.waiting() and not saves and not os.path.exists(log.path)
+    assert saves == [1] and secs(open_log()) == [("a", 60)]
+
+
+@pytest.mark.parametrize("a, b, left", [
+    (0, 100, [(100, 500)]), (100, 200, [(0, 100), (200, 400)]), (500, 900, [(0, 500)]),
+    (-50, 700, []), (-50, -10, [(0, 600)]), (600, 700, [(0, 600)]), (3, 100, [(100, 500)]),
+    (200, 100, [(0, 600)])])
+@pytest.mark.parametrize("still", [False, True])
+def test_cutting_a_part_out(open_log, clock, a, b, left, still):
+    log = open_log()
+    log.gone = []
+    log.start("a")
+    eid = log.running["id"]
+    clock.work(600, log)
+    if not still:
+        log.pause()
+    new = log.cut([eid], START + dt.timedelta(seconds=a), START + dt.timedelta(seconds=b))
+    log.pause()
+    assert [((e.start - START).total_seconds(), e.secs) for e in log.entries] == left
+    assert len(new) == (len(left) > 1) or still and b >= 600       # what runs goes on, from 0
+    assert log.gone == ([eid] if not left and not still else [])
+
+
+def test_cutting_leaves_other_entries_alone(open_log, clock):
+    log = open_log()
+    other = log.add("b", START - dt.timedelta(hours=1), 1800)
+    assert log.cut(["nobody"], START - dt.timedelta(hours=2), START) == [] and log.entries == [other]

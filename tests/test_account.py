@@ -2,15 +2,13 @@
 import http.server
 import json
 import os
-import sys
 import threading
 import urllib.parse
 import urllib.request
 
 import pytest
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from day.account import OFFLINE, Account, AccountError, server_url  # noqa: E402
+from parasang.online.account import OFFLINE, Account, AccountError, server_url
 
 
 class Stub:
@@ -144,10 +142,10 @@ def test_a_damaged_file_means_signed_out(stub, tmp_path, raw):
 
 def test_only_https():
     assert server_url({}).startswith("https://")
-    assert server_url({"DAY_WIDGET_SERVER": "http://127.0.0.1:8000/"}) == "http://127.0.0.1:8000"
+    assert server_url({"PARASANG_SERVER": "http://127.0.0.1:8000/"}) == "http://127.0.0.1:8000"
     for bad in ("http://day.test", "ftp://x", "http://127.0.0.1.evil.test"):
         with pytest.raises(AccountError):
-            server_url({"DAY_WIDGET_SERVER": bad})
+            server_url({"PARASANG_SERVER": bad})
 
 
 @pytest.mark.skipif(not os.path.exists("/proc/net/tcp"), reason="only Linux says whose program it is")

@@ -6,7 +6,6 @@ import json
 import os
 import re
 import socket
-import sys
 import threading
 import time
 import urllib.parse
@@ -16,7 +15,6 @@ import pytest
 pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 from server import db  # noqa: E402
 from server.app import create_app  # noqa: E402
 from server.tests import pg  # noqa: E402
@@ -225,7 +223,8 @@ def test_everything_private_needs_a_session(world, method, path, header):
 def test_every_route_is_public_on_purpose_or_in_the_list_above(world):
     public = {"/health", "/", "/privacy", "/auth/start", "/auth/callback", "/auth/token", "/dev/login/{name}"}
     private = {re.sub(r"/x\b", "/{tid}", p).replace("members/me", "members/{uid}") for _m, p in PRIVATE}
-    assert {r.path for r in world.app.routes} == public | private
+    # /help has its own list, in test_help.py
+    assert {r.path for r in world.app.routes if not r.path.startswith("/help")} == public | private
 
 
 def test_sessions_end(world):

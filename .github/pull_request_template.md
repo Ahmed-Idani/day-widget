@@ -1,4 +1,4 @@
-<!-- Thanks for helping! Please read AGENTS.md first. Delete any part that doesn't apply. -->
+<!-- Thanks for helping! Please read CONTRIBUTING.md first. Delete any part that doesn't apply. -->
 
 ## What and why
 
@@ -20,14 +20,11 @@
 
 <!-- For any visual change: before and after, made with --snapshot (see CONTRIBUTING.md). -->
 
-## Which UI
+## Tried on
 
-<!-- A Qt frontend is coming (issue #2). -->
-
-- [ ] GTK
-- [ ] Qt
-- [ ] Both
-- [ ] None (core, installer, site, docs)
+- [ ] Linux
+- [ ] Windows
+- [ ] Not needed (docs, site, tests)
 
 ## What I didn't test
 
@@ -35,7 +32,7 @@
 
 ## Checklist
 
-- [ ] I read [AGENTS.md](https://github.com/Ahmed-Idani/day-widget/blob/main/AGENTS.md)
+- [ ] I read [CONTRIBUTING.md](https://github.com/Ahmed-Idani/parasang/blob/main/CONTRIBUTING.md), and my AI agent, if I had one, [AGENTS.md](https://github.com/Ahmed-Idani/parasang/blob/main/AGENTS.md)
 - [ ] An old `data.json` still loads
 - [ ] No new dependencies
 - [ ] CI is green

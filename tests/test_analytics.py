@@ -1,16 +1,12 @@
-"""Counting time (day/analytics.py) and the TIME page (day/tracking.py). No screen."""
+"""Counting time (src/parasang/timer/analytics.py) and the TIME page (src/parasang/timer/tracking.py). No screen."""
 import datetime as dt
-import os
-import sys
 
 import pytest
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, ROOT)
-from day import analytics as an  # noqa: E402
-from day import tracking as tr  # noqa: E402
-from day.timelog import Entry, TimeLog  # noqa: E402
-from day_core import Store  # noqa: E402
+from parasang.timer import analytics as an
+from parasang.timer import tracking as tr
+from parasang.timer.timelog import Entry, TimeLog
+from parasang.timer.store import Store
 
 UTC = dt.timezone.utc
 TODAY = dt.date(2026, 12, 29)                      # a Tuesday
@@ -277,13 +273,3 @@ def test_five_years_of_entries_are_quick(world):
     start = time.perf_counter()
     tr.time_view(store, log, week=True)
     assert time.perf_counter() - start < 2
-
-
-# ── the chart ──
-
-def test_weekdays_never_touch():
-    from day import charts
-    week = ["MON", "TUE", "WED"]
-    assert charts.fit_labels(week, 60) == week
-    assert charts.fit_labels(week, 32) == ["MO", "TU", "WE"]
-    assert charts.fit_labels(week, 5) == ["M", "T", "W"] and charts.fit_labels([], 9) == []

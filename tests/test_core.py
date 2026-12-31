@@ -1,13 +1,12 @@
-"""Tests for day_core: the data model behind the widget (no display needed)."""
+"""Tests for timer/store.py: the data model behind the widget (no display needed)."""
 import datetime as dt
 import json
 import os
-import sys
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from day_core import Store, nice_day, parse_task, MAX_TITLE  # noqa: E402
+from parasang.timer.store import Store
+from parasang.timer.values import nice_day, parse_task, MAX_TITLE
 
 D = dt.date
 
@@ -619,7 +618,7 @@ def test_history_newest_first_and_skips_empty_days(path, clock):
 
 # ───────────────────────── settings ─────────────────────────
 
-from day_core import DEFAULT_SETTINGS, clean_settings, zone  # noqa: E402
+from parasang.timer.values import DEFAULT_SETTINGS, clean_settings, zone  # noqa: E402
 
 
 def test_default_settings(path):
@@ -637,6 +636,7 @@ def test_default_settings(path):
     ("tz", "", None),
     ("updates", False, "no"),
     ("updates", True, 1),          # 1 is not a boolean
+    ("tray", False, 0),
 ])
 def test_set_validates(path, key, good, bad):
     s = Store(path)
@@ -653,7 +653,7 @@ def test_unknown_setting_refused(path):
 
 def test_settings_survive_garbage(path):
     write(path, {"days": {}, "settings": {"size": "huge", "pixel": "3", "anim": "yes",
-                                          "tz": 5, "theme": "", "extra": 1}})
+                                          "tz": 5, "theme": ""}})
     assert Store(path).settings == DEFAULT_SETTINGS
 
 
@@ -669,9 +669,21 @@ def test_old_top_level_theme_is_migrated(path):
 
 def test_clean_settings_keeps_valid_values():
     assert clean_settings({"theme": "desert", "size": "s", "anim": False, "pixel": 2,
-                           "tz": "Europe/Paris", "updates": False}) == {
+                           "tz": "Europe/Paris", "updates": False, "tray": False, "away": False,
+                           "sounds": True, "mini": True, "minutes": 0}) == {
         "theme": "desert", "size": "s", "anim": False, "pixel": 2, "tz": "Europe/Paris",
-        "updates": False}
+        "updates": False, "tray": False, "away": False, "sounds": True, "mini": True, "minutes": 0}
+
+
+@pytest.mark.parametrize("minutes", [-1, 601, True, "25", 2.5, None])
+def test_an_odd_length_counts_up(minutes):
+    assert clean_settings({"minutes": minutes})["minutes"] == 0
+
+
+def test_the_icon_in_the_bar_is_on_in_old_and_odd_files(path):
+    for settings in ({"theme": "desert"}, {"tray": "no"}, {"tray": 0}, {"tray": None}):
+        write(path, {"days": {}, "settings": settings})
+        assert Store(path).settings["tray"] is True
 
 
 def test_zone():
@@ -845,7 +857,7 @@ def test_day_stats_empty():
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX file modes")
 def test_a_new_data_file_is_private(tmp_path):
-    path = tmp_path / "day-widget" / "data.json"
+    path = tmp_path / "parasang" / "data.json"
     old = os.umask(0o002)                          # Ubuntu's default: group may write
     try:
         Store(str(path), clock=lambda: dt.date(2026, 12, 29)).add("secret plan")
@@ -857,7 +869,7 @@ def test_a_new_data_file_is_private(tmp_path):
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX file modes")
 def test_an_old_readable_data_file_becomes_private_when_day_starts(tmp_path):
-    folder = tmp_path / "day-widget"
+    folder = tmp_path / "parasang"
     folder.mkdir()
     folder.chmod(0o775)
     path = folder / "data.json"
@@ -933,3 +945,64 @@ def test_somebody_can_listen_to_saves(tmp_path):
 
 def test_ids_are_long_enough_for_several_computers(tmp_path):
     assert len(Store(str(tmp_path / "d.json")).add("a")["id"]) == 16
+
+
+# ── the daily goal, and fields of a newer Day ──
+
+def test_the_goal_has_a_default_and_is_checked(path, clock):
+    s = Store(path, clock=clock)
+    assert s.goal == s.goal_on(clock()) == 120 and "goals" not in s.data
+    for wrong in (0, -5, 1441, 2.5, "60", True, None):
+        assert s.set_goal(wrong) is False
+    assert s.set_goal(45) is True and Store(path, clock=clock).goal == 45
+
+
+def test_a_new_goal_takes_nothing_from_the_days_before(tmp_path):
+    day = [dt.date(2026, 12, 28)]
+    s = Store(str(tmp_path / "data.json"), clock=lambda: day[0])
+    s.set_goal(60)
+    day[0] += dt.timedelta(days=2)
+    s.set_goal(180)
+    s.set_goal(200)
+    assert s.goal == 200 and len(s.data["goals"]) == 2
+    asked = [s.goal_on(dt.date(2026, 12, d)) for d in (27, 28, 29, 30, 31)]
+    assert asked == [120, 60, 60, 60, 200]          # the 30th began with 60: that was enough
+    day[0] = dt.date(2026, 12, 29)                  # the clock goes back
+    s.set_goal(90)
+    assert s.goal == 90 and [g[0] for g in s.data["goals"]] == ["2026-12-28", "2026-12-29"]
+
+
+@pytest.mark.parametrize("goals", [5, "x", [], [5], [["2026-12-29", 60]], [["no day", 60, 60]],
+                                   [["2026-12-29", 0, 0]], [["2026-12-29", True, 60]], [[None, 60, 60]]])
+def test_a_damaged_goal_is_the_default(path, clock, goals):
+    write(path, {"days": {}, "goals": goals, "rare": "x"})
+    s = Store(path, clock=clock)
+    assert s.goal == 120 and "goals" not in s.data and "rare" not in s.data
+
+
+def test_fields_of_a_newer_day_stay(path, clock):
+    task = {"id": "a", "title": "call", "prio": 1, "done": False, "colour": {"r": 1}}
+    write(path, {"days": {clock().isoformat(): [task]}, "settings": {"sound": "oud"}, "camels": [1, 2]})
+    s = Store(path, clock=clock)
+    s.toggle("a")
+    s.set("size", "l")
+    with open(path, encoding="utf-8") as f:
+        raw = json.load(f)
+    assert raw["camels"] == [1, 2] and raw["settings"]["sound"] == "oud" and raw["settings"]["size"] == "l"
+    assert raw["days"][clock().isoformat()][0]["colour"] == {"r": 1}
+
+
+def test_what_was_shown_once_is_remembered(path, clock):
+    s = Store(path, clock=clock)
+    assert s.seen("goal") is None
+    s.note_seen("goal", "2026-12-29")
+    s.note_seen("place", 3)
+    s.note_seen("tasks")
+    s = Store(path, clock=clock)
+    assert (s.seen("goal"), s.seen("place"), s.seen("tasks")) == ("2026-12-29", 3, True)
+
+
+@pytest.mark.parametrize("seen", [5, [], {"goal": 5, "place": "3", "tasks": 1}, {"goal": "soon", "place": 0}])
+def test_odd_notes_are_forgotten(path, clock, seen):
+    write(path, {"days": {}, "seen": seen})
+    assert "seen" not in Store(path, clock=clock).data

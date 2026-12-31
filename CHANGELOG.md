@@ -1,11 +1,33 @@
 # Changelog
 
-All notable changes to Day. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+All notable changes to Parasang, which was called Day up to 0.4.1. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.0.0] - 2026-12-31
 
 ### Changed
-- Privacy, for people with an account: the person who runs Day's server (me) now has a private page that shows nicknames, groups, when somebody was last here, and minutes and finished tasks per day. If you use sync, I can open your tasks there too, and every look is written down. The [privacy page](https://day-api.ahmedbuilds.dev/privacy) says it all. Without an account nothing changes: Day still sends nothing about you.
+- Day is called **Parasang** now. Your history, your settings and the place of the window stay.
+- It is a **focus timer** now: one big time and one big START. It counts up. If you like an end, choose 25, 50, 90 or your own number of minutes, and a break follows. Name what you do, before or while it runs.
+- The tasks are gone from the window. They stay in your file, untouched, and you can export them.
+- Groups show everybody's hours, no longer finished tasks.
+- A pause survives a restart.
+- One app instead of two: Parasang takes the place of Day and of **Day (new)**. Your history is copied to `~/.local/share/parasang`; Day's files stay where they were.
+- Privacy, for people with an account: the person who runs the server (me) now has a private page that shows nicknames, groups, when somebody was last here, and minutes and finished tasks per day. If you use sync, I can open your time entries and old tasks there too, and every look is written down. The [privacy page](https://day-api.ahmedbuilds.dev/privacy) says it all. Without an account nothing changes: Parasang still sends nothing about you.
+- The license: [PolyForm Noncommercial](LICENSE) instead of MIT. Free for everybody, also at work, but nobody else may sell it. Versions up to 0.4.1 stay MIT.
+- Updating is safe at every moment. The new version is made ready beside the old one and tried on a copy of your data. Without a connection, with a full disk or if it does not start here, nothing changes. If it does not start later, the old one comes back by itself.
+- The installer needs no GTK and no `python3-venv`. It asks for your password only if a system library is missing.
+- `--uninstall` asks whether your history should go too.
+
+### Added
+- **Windows 10 and 11.** One command in PowerShell, no administrator. It is in the Start menu, starts at login, updates itself, and goes away in Settings, under Apps.
+- Six themes: Desert, Sea, Forest, Wonders, Night rain and Robot. The sky follows your clock.
+- My time: the last seven days as towers, and below them everything you did, day after day, in one list you can scroll. A daily goal. Click a time to correct it. Export it all as CSV.
+- "You were away 40 min. Keep it or remove it?", as a small question, never a window.
+- A small window with only the name, the time and a pause button.
+- Quiet sounds, off until you want them, and a switch for the start at login.
+- Everything works with the keyboard and has a name for screen readers. Names in any script can be read.
+- Your data is copied to `backup/before-VERSION/` before each update.
+- Parasang can update itself: it asks GitHub once a day and installs the new version with one click.
+- An icon in the top bar (on Windows in the taskbar) shows whether your timer runs. Its menu pauses it, goes on, starts one of the last things again, and hides or shows Parasang. Remove it from its own menu or in the settings.
 
 ## [0.4.1] - 2026-12-29
 
@@ -69,6 +91,7 @@ First public version. It was never tagged as a release.
 - The cursor no longer twitches when moving over tasks.
 - The window comes to the front without GNOME warnings.
 
+[1.0.0]: https://github.com/Ahmed-Idani/parasang/releases/tag/v1.0.0
 [0.4.1]: https://github.com/Ahmed-Idani/day-widget/releases/tag/v0.4.1
 [0.4.0]: https://github.com/Ahmed-Idani/day-widget/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Ahmed-Idani/day-widget/releases/tag/v0.3.0

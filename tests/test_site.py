@@ -1,17 +1,13 @@
 """Tests for the install page in site/ (no browser, no display)."""
-import json
 import os
 import re
 import struct
 import subprocess
-import sys
 from html.parser import HTMLParser
 
 import pytest
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
-sys.path.insert(0, ROOT)
-import pixel  # noqa: E402
 
 PAGE = os.path.join(ROOT, "site", "index.html")
 
@@ -60,13 +56,12 @@ def _readme_command(heading):
     with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
         text = f.read()
     section = text.split(heading, 1)[1]
-    return re.search(r"```bash\n(.+?)\n```", section, re.S).group(1).strip()
+    return re.search(r"```(?:bash|powershell)\n(.+?)\n```", section, re.S).group(1).strip()
 
 
 @pytest.mark.parametrize("code_id, heading", [
     ("cmd-install", "## Install"),
-    ("cmd-preview", "## New in preview"),
-    ("cmd-uninstall", "## Uninstall"),
+    ("cmd-windows", "**Windows** 10 and 11"),
 ])
 def test_commands_match_the_readme(page, code_id, heading):
     assert page.code[code_id].strip() == _readme_command(heading)
@@ -100,22 +95,16 @@ def test_every_file_the_page_uses_is_built(page, built):
             assert (built / path).is_file(), (tag, attr, path)
 
 
-def test_font_js_is_the_font_from_pixel_py(built):
-    js = (built / "font.js").read_text(encoding="utf-8")
-    data = json.loads(js.split("window.DAY_FONT = ", 1)[1].rstrip().rstrip(";"))
-    assert data["glyphs"] == pixel.FONT
-    assert (data["width"], data["height"], data["advance"]) == (
-        pixel.GLYPH_W, pixel.GLYPH_H, pixel.ADVANCE)
+def test_the_uninstall_command_is_the_one_in_the_guide(page):
+    with open(os.path.join(ROOT, "docs", "guide.md"), encoding="utf-8") as f:
+        assert page.code["cmd-uninstall"].strip() in f.read()
 
 
-def test_the_new_things_are_called_a_preview(page):
-    """They are not in the version the install command installs."""
-    words = " ".join(page.words.split())
-    preview = words.split("New in preview", 1)[1]
-    assert "It works, but it's a preview" in preview
-    assert "Linux only for now, Windows and macOS are in progress" in preview
-    with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
-        assert f"`{page.code['cmd-preview-start']}`" in f.read()
+def test_everything_the_style_uses_is_built_and_nothing_else(page, built):
+    with open(os.path.join(ROOT, "site", "day.css"), encoding="utf-8") as f:
+        used = set(re.findall(r"url\(([^)]+)\)", f.read()))
+    used |= {value for _, _, value in page.refs if value.startswith("art/")}
+    assert used == {f"art/{name}" for name in os.listdir(built / "art")}
 
 
 def _size(path):
@@ -129,20 +118,16 @@ def test_pictures_have_words_and_their_real_size(page, built):
     """The size keeps the page from jumping while a picture loads."""
     for tag, a in page.tags:
         if tag == "img":
-            assert len(a["alt"]) > 20, a["src"]
+            assert len(a["alt"]) > 20 or "logo" in a["src"], a["src"]
         if tag in ("img", "source") and "width" in a:
             path = a.get("src") or a["srcset"]
-            assert (int(a["width"]), int(a["height"])) == _size(built / path), path
+            if not path.endswith(".svg"):
+                assert (int(a["width"]), int(a["height"])) == _size(built / path), path
 
 
-def test_moving_pictures_stand_still_for_who_asks(page):
-    moving = [i for i, (tag, a) in enumerate(page.tags)
-              if tag == "img" and a["src"].endswith(".gif")]
-    assert moving
-    for i in moving:
-        tag, a = page.tags[i - 1]
-        assert tag == "source" and "prefers-reduced-motion" in a["media"], page.tags[i]
-        assert a["srcset"].endswith(".png")
+def test_the_caravan_stands_still_for_who_asks():
+    with open(os.path.join(ROOT, "site", "day.js"), encoding="utf-8") as f:
+        assert "prefers-reduced-motion" in f.read()
 
 
 def test_no_inline_styles_or_scripts(page):

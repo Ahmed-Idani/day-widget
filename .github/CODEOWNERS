@@ -2,10 +2,9 @@
 #
 # For now one maintainer has write access, so they own everything.
 # Later, areas can get their own owners, for example:
-#   core (data model):       /day_core.py
-#   GTK UI:                  /day_widget.py
-#   Qt UI (issue #2):        the Qt frontend files, once they exist
-#   themes and the site:     /themes.py /pixel.py /nightshift.py /site/
+#   /src/parasang/scenes/     the themes
+#   /src/parasang/system/     installing, updating, each system
+#   /server/                  the server
 # Owners need write access to the repo, so add them here once they have it.
 
 * @Ahmed-Idani

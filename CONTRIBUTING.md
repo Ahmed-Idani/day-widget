@@ -1,125 +1,87 @@
-# Contributing to Day
+# Working on Parasang
 
-**Using an AI agent?** Point it at [AGENTS.md](AGENTS.md) first (Claude Code reads it automatically through `CLAUDE.md`). AI-written PRs are welcome when they follow those rules.
-
-Thanks for helping! Day is small on purpose: plain Python, GTK 3, no build step.
-
-## Claiming an issue
-
-1. Pick an issue and comment on it. Ask to be assigned.
-2. The maintainer assigns you. Then it's yours.
-3. If nothing happens for 14 days (no pull request, no update), the issue is free again and someone else can take it.
-
-New here? Look for the `good first issue` label. Those are good first steps, like a new theme. Issues labelled `theme` are about themes.
-
-## Get it running
+You need Python 3.10 or newer and git. That is all.
 
 ```bash
-git clone https://github.com/Ahmed-Idani/day-widget.git
-cd day-widget
-sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-pytest xvfb
-python3 day_widget.py                      # runs from the clone, using your real tasks
-DAY_WIDGET_DATA=/tmp/try.json python3 day_widget.py   # or with a throwaway file
+git clone https://github.com/Ahmed-Idani/parasang.git && cd parasang
+python3 dev.py setup       # once, takes a minute
+python3 dev.py run         # the app, on made-up data
 ```
 
-Only one copy runs at a time. If the installed widget is open, quit it first (`pkill -f day_widget.py`).
+If you use Parasang yourself, keep it open. The copy you work on has its own data in `.dev/` and never sees yours.
+
+| | |
+|---|---|
+| `python3 dev.py run --fresh` | as if somebody opened it for the first time |
+| `python3 dev.py test` | all tests, in about three minutes. No window opens. Those of the server need Docker, or are skipped. |
+| `python3 dev.py test tests/test_focus.py` | one file |
+| `python3 dev.py check` | what CI asks for: lint and all tests |
+| `python3 dev.py coverage out/` | which lines the tests run, as pages to click through |
+| `python3 dev.py picture out.png` | the app as a picture, for your pull request |
+
+On Windows, write `py` instead of `python3`.
 
 ## Where things are
 
-| File | What it does |
-|---|---|
-| `day_core.py` | Data model: days, tasks, carry-over, streak, settings, saving. No GTK. |
-| `themes.py` | Colour themes and the CSS built from them. |
-| `look.py` | The current look (theme, pixel size, size, animations) built from the settings. No GTK. |
-| `pixel.py` | Pixel-art helpers: 5×7 font, shapes, dunes, worm path. Cairo only. |
-| `scenes.py` | Which scene each theme can use (`SCENES`), and how a UI runs a scene. No GTK. |
-| `desert.py` | The Deep Desert scene: stars, moons, dunes, the sandworm. No GTK. |
-| `nightshift.py` | The Night Shift scene: Cron the robot, his rack, the city. No GTK. |
-| `updates.py` | Checks GitHub for a new release, downloads it, checks it and installs it. No GTK, no Qt. |
-| `MANIFEST.txt` | The files that get installed. Add new app files here, or they won't reach users. |
-| `day_widget.py` | The GTK 3 widget: window, today / history / settings pages, the scene timer. |
-| `day/viewmodels.py` | What the today page shows (dates, texts, rows in order). Both UIs build their page from it. No GTK, no Qt. |
-| `day/platform.py` | Per-OS facts: where the data file lives on Linux, Windows and macOS. |
-| `day/qt/` | The Qt UI (PySide6), the one that is replacing GTK: `app.py`, `window.py`, `today.py`, `widgets.py`, `painter.py`. Today page so far. |
-| `install.sh` | One-command installer / uninstaller. |
-| `site/` | The install page on GitHub Pages. `bash site/build.sh /tmp/site` puts it together; `.github/workflows/pages.yml` publishes it. |
-| `tests/` | `test_core.py`, `test_pixel_and_themes.py`, `test_look.py`, `test_scenes.py`, `test_viewmodels.py`, `test_platform.py` and `test_architecture.py` need no screen; `test_ui_smoke.py` starts the real widget; `test_qt_painter.py` and `test_qt_ui.py` need PySide6 and skip without it. |
-
-## Tests
-
-```bash
-xvfb-run -a python3 -m pytest -q          # everything, on a virtual screen
-python3 -m pytest -q tests/test_core.py   # just the data model, instantly
+```
+src/parasang/
+  timer/     the clock, what counts as focus, the week
+  pages/     what each page shows and what a click does
+  scenes/    the themes
+  art/       the pixel font, colours, drawing
+  online/    account, groups, sync
+  system/    per system: paths, login, updates, sounds, the icon in the bar
+  qt/        the window. The only part that knows Qt.
+server/      the optional server for groups and sync, and the help site
+site/        the install page
+tests/       one file for each part
 ```
 
-Please add a test for any bug you fix or edge case you handle.
+One rule holds it together: **everything outside `qt/` works without a window.** So the timer can be tested with a clock that runs backwards, and a scene can be drawn into plain bytes. If you find yourself importing PySide6 anywhere else, the thing belongs somewhere else. A test watches this. More in [docs/architecture.md](docs/architecture.md).
 
-The Qt UI and its tests need PySide6, in a venv that also sees Ubuntu's pycairo (the canvas test draws with both):
+## Draw a theme
 
-```bash
-python3 -m venv --system-site-packages /tmp/qt && /tmp/qt/bin/pip install --require-hashes -r requirements.txt
-/tmp/qt/bin/python -m day.qt.app                                   # run it
-QT_QPA_PLATFORM=offscreen /tmp/qt/bin/python -m pytest -q tests/test_qt_painter.py tests/test_qt_ui.py
-DAY_WIDGET_DATA=/tmp/x.json /tmp/qt/bin/python -m day.qt.app --snapshot /tmp/x.png   # a picture
+A theme is one file in `src/parasang/scenes/`. It gets a moment, say *24:13, running, a quarter to seven in the evening*, and draws it with rectangles.
+
+1. Read `scenes/journey.py`, the desert. Then copy it and change one thing.
+2. Add it to `THEMES` in `scenes/__init__.py`. Now you can pick it in the settings.
+3. Look at it at every hour, paused, on a break and at the goal: `python3 tests/scene_pictures.py out/ yourtheme`.
+
+Three things to keep:
+- The time can be read at a glance.
+- When nothing moves, nothing is drawn. With "Animations" off, nothing moves.
+- All of it is yours. No characters, names or pictures from films, games or books.
+
+## Your pull request
+
+- **Bigger than a fix? Open an issue first.** The [roadmap](ROADMAP.md) says what fits. Comment on an issue to take it. After two quiet weeks it is free again.
+- **One thing at a time.** A fix, a feature or a theme.
+- **A fixed bug gets a test** that fails without the fix.
+- **Old data must open.** People have years in these files. Never drop a field you don't know.
+- **If it looks different, show it:** a picture before and one after.
+- **Say what you didn't try**, like "only on GNOME". Nobody will mind.
+- **Add yourself** to [CONTRIBUTORS.txt](CONTRIBUTORS.txt).
+- **Your work stays yours.** With the pull request you give it to the project under the [MIT license](LICENSE-MIT). Parasang itself is [PolyForm Noncommercial](LICENSE), so only the owner may sell it, with your part in it. If that is not for you, better know it now.
+
+New here? Look for the label `good first issue`.
+
+**You work with an AI agent?** Fine. It has to read [AGENTS.md](AGENTS.md), and you have to understand what you send.
+
+## Branches
+
+```
+main ──●──●──●──●──●──►    always works, and changes only by pull request
+          │        │
+        v1.0.0   v1.1.0    a tag is a release, and never moves
 ```
 
-CI also checks the Python code with pyflakes. To run it yourself:
+Work on a small branch with a name like `fix/timer-sleep` or `feature/android`. It is deleted after the merge. There are no branches for releases: people update to the newest version. Only if `main` has moved on and 1.0 needs a fix alone, `release/1.0` starts at its tag.
 
-```bash
-sudo apt install python3-pyflakes
-python3 -m pyflakes *.py tests/*.py
-```
+## Make a release
 
-What CI runs:
+For maintainers.
 
-- **Always** (seconds): pyflakes, `shellcheck` on the shell scripts, and the tests that need no screen.
-- **When code changes** (anything but docs): the whole suite on Ubuntu 22.04 and 24.04 with the real widget on a virtual screen, the Qt tests with PySide6 (job `qt`), and a fresh install on Ubuntu 24.04. A pull request that only changes docs (`*.md`, `docs/`, `site/`, issue templates) skips these; they show as skipped, not failed. `.github/needs-gui.sh` decides.
-- **On `main`, on a release and when started by hand**: everything, always.
+1. Put today's date in `CHANGELOG.md` and the version in `src/parasang/__init__.py`, and merge that.
+2. `git tag v1.2.3 && git push origin v1.2.3`
 
-A new push to a pull request cancels its older run. The GUI tests run in parallel (`python3-pytest-xdist`), except the hover test, which moves the mouse and runs alone:
-
-```bash
-sudo apt install python3-pytest-xdist
-xvfb-run -a python3 -m pytest -q -n auto -k "not hover_flicker"
-xvfb-run -a python3 -m pytest -q -k hover_flicker
-```
-
-## Preview without touching your desktop
-
-```bash
-DAY_WIDGET_DATA=/tmp/x.json DAY_WIDGET_THEME=desert DAY_WIDGET_EVENT=worm \
-  xvfb-run -a python3 day_widget.py --snapshot /tmp/x.png today
-```
-
-Views: `today`, `history`, `settings`. Also `DAY_WIDGET_SIZE=s|m|l`, `DAY_WIDGET_PIXEL=2|3|4` and `DAY_WIDGET_TODAY=YYYY-MM-DD` (pins the date). If you change how something looks, include a before/after snapshot in your pull request.
-
-`tests/test_golden.py` checks that both themes still look like the reference images in `tests/golden/`. If your PR changes the look on purpose, regenerate them on Ubuntu 24.04 (the reference system; elsewhere these tests are skipped) with `DAY_WIDGET_UPDATE_GOLDEN=1 xvfb-run -a python3 -m pytest -q tests/test_golden.py` and show before/after.
-
-## Adding a theme
-
-1. Copy an entry in `THEMES` in `themes.py`, give it a new key, change the colours.
-2. Add the key to `ORDER`.
-3. `tests/test_pixel_and_themes.py` checks it has every colour it needs, and `tests/test_scenes.py` that its `"scene"` is in `SCENES` (`scenes.py`). A brand-new scene is a new module plus one line in `SCENES`.
-
-## Pull requests
-
-When you open a pull request, GitHub fills in a short template ([.github/pull_request_template.md](.github/pull_request_template.md)). Fill in each part. Keep each pull request to one thing: a bug fix, a feature or a theme.
-
-## Releasing
-
-The installer installs the latest release, so `main` can move without reaching users until a release is cut. The version lives in one place: `__version__` in `day_widget.py`.
-
-For maintainers:
-
-1. In `CHANGELOG.md`, change `## [X.Y.Z] - unreleased` to today's date, e.g. `## [0.3.0] - 2026-12-20`.
-2. Make sure `__version__` is `X.Y.Z` (bump it if needed). Merge that to `main`.
-3. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-
-The Release workflow checks the tag matches `__version__`, runs the tests, and publishes a GitHub release with that version's CHANGELOG section. New installs get it right away. After the release, add a new `## [next] - unreleased` section at the top.
-
-## Ground rules
-
-- Keep it simple and opinionated: a new setting needs a good reason.
-- The data file must stay backward compatible: old files must still open (add a test).
-- Original art only. Don't add copyrighted names, logos or assets from films, games or books.
-- Be kind in issues and reviews.
+GitHub checks that both versions match, runs everything and publishes it. Until then nothing on `main` reaches the people who use it.

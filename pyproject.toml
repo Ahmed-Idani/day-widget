@@ -1,0 +1,18 @@
+# Settings for the tools only: people install Parasang with install.sh or install.ps1, not with pip.
+[tool.pytest.ini_options]
+testpaths = ["tests", "server/tests"]
+pythonpath = ["src", "tests", "."]
+
+[tool.coverage.run]
+source_pkgs = ["parasang", "server"]
+omit = ["*/server/tests/*"]
+patch = ["subprocess"]              # many tests start the real program
+parallel = true
+data_file = ".dev/coverage"
+
+[tool.coverage.paths]               # the tests install copies: count them as the original
+app = ["src/parasang", "*/src/parasang"]
+
+[tool.coverage.report]
+omit = ["*/server/tests/*"]
+exclude_also = ["if __name__ == .__main__.:"]

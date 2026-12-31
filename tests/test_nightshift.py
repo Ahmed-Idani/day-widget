@@ -1,18 +1,14 @@
 """Tests for the Night Shift robot (no GTK, no display)."""
-import os
-import sys
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-import nightshift as ns  # noqa: E402
-import themes  # noqa: E402
-from look import look_from_settings  # noqa: E402
+from parasang.scenes import nightshift as ns
+from parasang.art.look import look_of
 
 
 class Host:
-    """What the UI gives a scene (see scenes.py)."""
-    _look = look_from_settings({"theme": "nightshift"})
+    """What the UI gives a scene ."""
+    _look = look_of({"theme": "nightshift"})
 
     def look(self):
         return self._look
@@ -54,13 +50,6 @@ def test_robot_stands_on_the_floor_and_fits(face, arms, sit):
     assert max(y + h for _x, y, _w, h, _t in cells) == 0
     assert min(y for _x, y, _w, _h, _t in cells) >= -22
     assert all(-10 <= x and x + w <= 10 for x, _y, w, _h, _t in cells)
-
-
-@pytest.mark.parametrize("px", [2, 3, 4])
-def test_robot_does_not_reach_into_the_text_above(px):
-    top = min(y for arms in ("up", "down") for _x, y, _w, _h, _t in ns.robot_cells(arms=arms, lift=1))
-    floor = themes.THEMES["nightshift"]["gap"](px) - 12     # DayWindow._horizon
-    assert floor + top * px >= 0
 
 
 def test_faces_stay_on_the_screen():
