@@ -365,6 +365,17 @@ def test_how_often_it_looks_at_the_clock(make):
     pc.win.present()
 
 
+def test_the_clock_runs_at_once_after_another_page(make):
+    pc = make()
+    pc.click("main")
+    for page in ("time", "groups", "settings"):
+        pc.click(page)
+        pc.wait(1)
+        assert pc.win._second.interval() == window.UNSEEN
+        pc.click("timer")
+        assert pc.win._second.interval() <= 1015, page      # not only when the 15 seconds are over
+
+
 def test_the_clock_goes_on_while_nobody_draws(make):
     pc = make()
     pc.store.set("minutes", 25)
