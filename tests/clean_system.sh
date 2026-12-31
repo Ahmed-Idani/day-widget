@@ -8,7 +8,7 @@
 # START is what was there before: none, day, or itself: this version updating from inside.
 # All of them without one. PySide6 comes from PyPI, unless /libs holds a copy of the libs/
 # folder from an earlier run.
-# shellcheck disable=SC2329  # check() calls the functions
+# shellcheck disable=SC2317,SC2329  # check() calls the functions
 set -euo pipefail
 
 RELEASES=/releases
@@ -79,7 +79,7 @@ check() {
     printf '  FAIL  %s\n' "$what"; failed=1; tail -8 /tmp/said
   fi
 }
-version() { grep -rhoP '^__version__ = "\K[^"]+' "$D/${1:-app}" --include='*.py' 2>/dev/null | head -1; }
+version() { grep -rhoP '^__version__ = "\K[^"]+' "$D/app" --include='*.py' 2>/dev/null | head -1; }
 running() { pgrep -f "^[^ ]*python[^ ]* $D/app/" || true; }
 # A window of the size of the widget, from the version that should be there.
 window() {
