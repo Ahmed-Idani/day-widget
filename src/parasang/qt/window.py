@@ -256,6 +256,7 @@ class Window(QWidget):
         if name == "settings":
             self.login = self.login_switch.on
         self.apply_look()
+        self._plan()                    # the look planned for the page before may be 15 seconds away
 
     def mini(self, on):
         """The small window, or back."""
