@@ -502,8 +502,18 @@ class Nobody:
 def test_the_position_is_saved(make, tmp_path):
     pc = make()
     pc.win.move(123, 77)
-    QTest.qWait(800)
-    assert json.loads((tmp_path / "data.json").read_text(encoding="utf-8"))["pos"] == [123, 77]
+    data_file = tmp_path / "data.json"
+    deadline = time.monotonic() + 5
+    saved_pos = None
+    while time.monotonic() < deadline:
+        try:
+            saved_pos = json.loads(data_file.read_text(encoding="utf-8")).get("pos")
+        except (OSError, json.JSONDecodeError):
+            pass
+        if saved_pos == [123, 77]:
+            break
+        QTest.qWait(20)
+    assert saved_pos == [123, 77]
     pc.restart()
     assert pc.win.pos().toTuple() == (123, 77)
     pc.store.set_position(-9000, -9000)             # a monitor that is gone
