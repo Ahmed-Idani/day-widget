@@ -68,7 +68,7 @@ def test_only_pull_requests_are_cancelled():
 
 def test_slow_jobs_depend_only_on_the_changes_job():
     jobs = _workflow("ci.yml")["jobs"]
-    for name in ("install", "qt"):
+    for name in ("systems", "qt", "windows"):
         assert jobs[name]["needs"] == "changes", name
         assert jobs[name]["if"] == "needs.changes.outputs.gui == 'true'", name
     assert "fast" in jobs and "if" not in jobs["fast"]     # always runs
@@ -77,10 +77,27 @@ def test_slow_jobs_depend_only_on_the_changes_job():
 
 
 def test_the_installer_is_tried_on_clean_systems():
-    job = _workflow("ci.yml")["jobs"]["install"]
+    job = _workflow("ci.yml")["jobs"]["systems"]
     systems = {s.split(":")[0] for s in job["strategy"]["matrix"]["system"]}
     assert systems == {"ubuntu", "debian", "fedora"}
     assert "clean_system.sh" in " ".join(s.get("run", "") for s in job["steps"])
+
+
+def test_the_names_the_rule_on_main_waits_for():
+    """A matrix reports "name (value)", so a required check may not be one: it would never arrive."""
+    jobs = _workflow("ci.yml")["jobs"]
+    for name in ("fast", "server", "changes", "qt", "install", "windows"):
+        assert "strategy" not in jobs[name] and "name" not in jobs[name], name
+
+
+@pytest.mark.parametrize("changes, systems, green", [
+    ("success", "success", True), ("success", "skipped", True), ("success", "failure", False),
+    ("success", "cancelled", False), ("failure", "skipped", False), ("cancelled", "skipped", False)])
+def test_install_is_green_only_if_all_systems_are(changes, systems, green):
+    job = _workflow("ci.yml")["jobs"]["install"]
+    assert job["if"] == "always()" and job["needs"] == ["changes", "systems"]
+    done = subprocess.run(["bash", "-e", "-c", job["steps"][0]["run"]], env=dict(os.environ, CHANGES=changes, SYSTEMS=systems))
+    assert (done.returncode == 0) == green
 
 
 def test_fast_job_runs_test_files_that_exist():

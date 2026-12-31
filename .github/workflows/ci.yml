@@ -133,7 +133,7 @@ jobs:
   # On clean systems, as people do it: a first installation, an update from every old
   # version, back to the old one, and removing it. With the real PySide6 from PyPI and
   # windows on a virtual screen. The releases come from this repository's tags.
-  install:
+  systems:
     needs: changes
     if: needs.changes.outputs.gui == 'true'
     strategy:
@@ -152,6 +152,20 @@ jobs:
         run: docker run --rm -v "$RUNNER_TEMP/releases:/releases:ro" "$SYSTEM" bash /releases/clean_system.sh
         env:
           SYSTEM: ${{ matrix.system }}
+
+  # One name for the rule on main, however many systems there are. Skipped is fine (nothing of the
+  # app changed), but only if it was skipped on purpose.
+  install:
+    needs: [changes, systems]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - run: '[ "$CHANGES" = success ] && { [ "$SYSTEMS" = success ] || [ "$SYSTEMS" = skipped ]; }'
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          SYSTEMS: ${{ needs.systems.result }}
 
   # A real Windows: the lock, the shortcut and the login, and the window itself.
   windows:
