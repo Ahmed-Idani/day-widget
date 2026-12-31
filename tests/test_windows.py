@@ -62,7 +62,7 @@ def ends(monkeypatch, code, errors=b"", settled=False):
     def run(command, stderr, **_):
         stderr.write(errors)
         if settled:
-            os.remove(command[1].replace(windows.MAIN, "trial"))
+            os.remove(os.path.join(command[1][:-len(windows.MAIN)], "trial"))
         return subprocess.CompletedProcess(command, code)
     monkeypatch.setattr(subprocess, "run", run)
 
@@ -174,9 +174,10 @@ def test_the_command_starts_what_the_release_has():
 
 @throwaway_windows
 def test_the_shortcut_and_the_login(tmp_path):
-    link = tmp_path / "Zoé & co" / "Parasang.lnk"
-    windows.shortcut(str(link), sys.executable, '"a b.pyw"', str(tmp_path), sys.executable, "about")
-    assert link.read_bytes()[:4] == b"L\0\0\0"
+    for i in range(50):                         # once it worked only by luck: a freed address was used
+        link = tmp_path / "Zoé & co" / f"Parasang {i}.lnk"
+        windows.shortcut(str(link), sys.executable, '"a b.pyw"', str(tmp_path), sys.executable, "about")
+        assert link.read_bytes()[:4] == b"L\0\0\0"
     before = windows.starts_at_login()
     try:
         windows.start_at_login(True, str(tmp_path))

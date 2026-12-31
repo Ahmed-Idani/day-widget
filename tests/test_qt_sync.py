@@ -117,7 +117,7 @@ def test_a_change_reaches_the_other_window(make, server):
     assert len(server.items()) == 2
     uni.syncing.go()
     settle()
-    assert titles(uni) == ["from home"] and uni.desk.sums.today == 1800
+    assert titles(uni) == ["from home"] and uni.desk.sums.week == 1800      # two hours ago may be yesterday
     sent = len(home.account.sent)
     settle(400)
     assert len(home.account.sent) == sent               # and then it is quiet

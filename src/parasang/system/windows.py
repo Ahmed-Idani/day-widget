@@ -84,6 +84,8 @@ def shortcut(path, target, arguments, folder, icon, about):
     ole = ctypes.OleDLL("ole32")
     ole.CoInitialize(None)
     link, file = ctypes.c_void_p(), ctypes.c_void_p()
+    # Held in a variable: only its address is passed on below, which keeps nothing alive.
+    persist_file = guid("0000010B-0000-0000-C000-000000000046")
     ole.CoCreateInstance(guid("00021401-0000-0000-C000-000000000046"), None, 1,
                          guid("000214F9-0000-0000-C000-000000000046"), ctypes.byref(link))
     try:
@@ -92,8 +94,8 @@ def shortcut(path, target, arguments, folder, icon, about):
         _call(link, 9, (text, folder))
         _call(link, 17, (text, icon), (number, 0))
         _call(link, 7, (text, about))
-        _call(link, 0, (ctypes.c_void_p, ctypes.addressof(
-            guid("0000010B-0000-0000-C000-000000000046"))), (ctypes.c_void_p, ctypes.addressof(file)))
+        _call(link, 0, (ctypes.c_void_p, ctypes.addressof(persist_file)),
+              (ctypes.c_void_p, ctypes.addressof(file)))
         os.makedirs(os.path.dirname(path), exist_ok=True)
         _call(file, 6, (text, path), (number, 1))
     finally:

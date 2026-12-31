@@ -345,7 +345,7 @@ def test_times_as_people_write_them(text, want):
 
 def test_the_times_sit_next_to_the_tasks():
     assert path_beside("/x/parasang/data.json") == os.path.join("/x/parasang", "time.json")
-    assert path_beside("/tmp/x.json") == "/tmp/x.time.json"
+    assert path_beside("/tmp/x.json") == os.path.join("/tmp", "x.time.json")
 
 
 # ── for sync ──

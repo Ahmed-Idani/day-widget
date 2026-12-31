@@ -709,7 +709,8 @@ sys.exit(app.main([]))
     p = subprocess.Popen([sys.executable, str(driver)], env=env, stdout=subprocess.PIPE, text=True)
     try:
         assert p.stdout.readline().strip() == "up"
-        assert (tmp_path / "data.json.lock").read_text().strip() == str(p.pid)
+        pid = (tmp_path / "data.json.lock").read_text().strip()
+        assert pid == str(p.pid) or sys.platform == "win32" and pid.isdigit()   # there, a venv's python starts another
         time.sleep(1.5)
         if how == "SIGTERM":
             p.terminate()
