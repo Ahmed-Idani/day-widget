@@ -723,7 +723,6 @@ def test_switching_time_zone_forward_creates_the_new_day(path, monkeypatch):
 
 def test_updates_are_on_by_default(path):
     assert Store(path).settings["updates"] is True
-    assert Store(path).last_update_check is None
 
 
 def test_old_file_without_update_fields_loads(path):
@@ -732,7 +731,6 @@ def test_old_file_without_update_fields_loads(path):
     s = Store(path)
     assert s.settings["updates"] is True
     assert s.settings["theme"] == "nightshift" and s.settings["anim"] is False
-    assert s.last_update_check is None
     assert s.data["days"]["2026-12-15"][0]["title"] == "x"
 
 
@@ -748,36 +746,13 @@ def test_updates_off_is_kept(path):
     assert Store(path).settings["updates"] is False
 
 
-def test_note_update_check_round_trip(path):
+def test_existing_last_update_check_is_preserved_across_load_and_save(path):
+    stamp = "2026-12-19T09:00:00+00:00"
+    write(path, {"days": {}, "last_update_check": stamp})
     s = Store(path)
-    when = dt.datetime(2026, 12, 19, 9, 30, tzinfo=dt.timezone.utc)
-    assert s.note_update_check(when) is True
-    assert Store(path).last_update_check == "2026-12-19T09:30:00+00:00"
-
-
-@pytest.mark.parametrize("when", [dt.datetime(2026, 12, 19, 9, 30), "2026-12-19T09:30:00+00:00",
-                                  None, 5, dt.date(2026, 12, 19)])
-def test_note_update_check_refuses_bad_values(path, when):
-    s = Store(path)
-    assert s.note_update_check(when) is False
-    assert s.last_update_check is None
-    assert not os.path.exists(path)          # nothing was saved
-
-
-@pytest.mark.parametrize("value", ["yesterday", "2026-12-19", "2026-12-19T09:30:00", 5, True,
-                                   None, [], "2026-13-40T00:00:00+00:00", "x" * 100])
-def test_bad_last_update_check_is_dropped(path, value):
-    write(path, {"days": {}, "last_update_check": value})
-    s = Store(path)
-    assert s.last_update_check is None
-    s.save()                                 # and saving does not write the bad value back
+    s.save()
     with open(path, encoding="utf-8") as f:
-        assert "last_update_check" not in json.load(f)
-
-
-def test_last_update_check_in_another_zone_loads(path):
-    write(path, {"days": {}, "last_update_check": "2026-12-19T10:30:00+01:00"})
-    assert Store(path).last_update_check == "2026-12-19T10:30:00+01:00"
+        assert json.load(f)["last_update_check"] == stamp
 
 
 # ───────────────────────── stale carry-overs ─────────────────────────

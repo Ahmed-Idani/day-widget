@@ -72,7 +72,7 @@ MAX_GONE = 10_000
 DEFAULT_GOAL = 120       # minutes of focus a day
 MAX_GOAL = 24 * 60
 MAX_GOALS = 5000         # changes of the goal that are remembered
-TOP_FIELDS = ("days", "pos", "settings", "theme", "last_update_check", "goals", "rare", "seen",
+TOP_FIELDS = ("days", "pos", "settings", "theme", "goals", "rare", "seen",
               "gone")
 TASK_FIELDS = ("id", "title", "prio", "done", "from", "was", "moved")
 
