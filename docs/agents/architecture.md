@@ -72,7 +72,7 @@ These are the seams. Change them on purpose, in their own PR.
 
 **`Scene`** (`src/parasang/scenes/__init__.py`): the window starts and stops the scene, asks `interval()` when to run its next frame, calls `tick()` from its timer, and calls `show(moment)` when the timer's state changes. `tick()` returns whether another frame is needed. The window also calls `goal_reached()` and `rare()` for the two short events. The scene never owns a timer; when `interval()` returns `None`, no timer runs. This keeps idle CPU near zero.
 
-A scene **rests** when nobody looks: 60 seconds after the last change or frame request, `interval()` is None and no timer runs.
+A scene **rests** when nobody looks: 60 seconds after it starts or an event begins, `interval()` is None and no timer runs.
 
 **The scenes of the timer page** (`Stage` in `src/parasang/scenes/stage.py`) keep this contract and add `show(moment) -> bool`. A `Moment` holds everything the picture depends on: `time` (the text), `name`, `state` (`idle`, `running`, `paused`, `break`, `rest`, `done`), `progress` (0..1 of the way), `hour` (0..24, local), `place` (1 to 20, a name from the theme's story, or None) and `foot` (pixels kept free under the road for buttons). Odd values are repaired, never raised. The page calls `show()` when something changes and repaints if it returns True; that works with animations off too. `goal_reached()` and `rare()` play a short event once, `skip()` ends it; `rare()` is False when it is not the hour for it. Every theme has a second class for the small window (`MiniJourney`, `MiniSea`, ...); `button()` says where its button is.
 
