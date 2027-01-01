@@ -86,9 +86,11 @@ def test_only_the_allowed_calls_in_whole_pixels(which, state, anim):
 @every_scene
 def test_it_has_what_a_ui_calls_on_every_scene(which):
     scene, _host = made(SCENES[which][0], size=SCENES[which][1])
-    assert isinstance(scene, Stage) and scene.progress == (0, 0)
-    for event in (scene.arrive, scene.noticed, scene.task_done, scene.day_done):
-        event()
+    assert isinstance(scene, Stage)
+    assert not any(hasattr(scene, name) for name in ("arrive", "task_done", "day_done"))
+    scene.noticed()
+    assert scene.goal_reached()
+    scene.skip()
     scene.stop()
     assert scene.interval() is None
 
