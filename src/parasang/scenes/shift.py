@@ -79,7 +79,8 @@ class ShiftScene(Stage):
     def _begin(self, name):
         if not super()._begin(name):
             return False
-        self.room.day_done()
+        if name == "goal":
+            self.room.goal_reached()
         return True
 
     def skip(self):
