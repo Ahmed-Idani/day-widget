@@ -1,15 +1,15 @@
 """The Night Shift theme: Cron, a small robot with a monitor for a head, minds the server room.
 
-His rack has one lamp per task; finishing a task turns a lamp green. Cron looks
-around while there is work left, cheers when a task is done, and sleeps once the
-day is complete. Cairo-style drawing only (repaint.DRAW_CALLS): the UI runs the frames. Everything is drawn from
+His rack has eight lamps for the session; they fill as its progress advances. Cron
+works while the session runs, celebrates its goal, and sleeps at rest. Cairo-style
+drawing only (repaint.DRAW_CALLS): the UI runs the frames. Everything is drawn from
 rectangles on the pixel grid, so it works at every pixel size.
 """
 import random
 
 from parasang.art import pixel
 
-CHEER_S, PARTY_S = 1.7, 3.4        # how long the robot celebrates, in seconds
+PARTY_S = 3.4                    # how long the robot celebrates its goal, in seconds
 LAMPS = 8                          # the rack has room for this many
 IDLE_MS, BUSY_MS = 250, 40         # frame interval while waiting / celebrating
 REST_AFTER = 60                    # seconds without anyone looking until it stands still
@@ -78,7 +78,7 @@ def idle_face(t):
 
 
 def lamp_count(done, total):
-    """(lit, shown) lamps. Beyond LAMPS tasks the rack shows the share that is done."""
+    """(lit, shown) lamps. The rack shows the session's share that is done."""
     if total <= LAMPS:
         return done, total
     lit = done * LAMPS // total
@@ -98,6 +98,7 @@ class NightScene:
         self.host = host
         self.rng = random.Random(11)
         self.t0 = host.now()
+        self.progress = (0, 0)
         self.stars = [(self.rng.random(), self.rng.random(), self.rng.randrange(5))
                       for _ in range(30)]
         self.houses = []                       # (x, width, height, seed) in art pixels
