@@ -9,3 +9,4 @@ fine. Code, art, words, testing and good bug reports all count.
 
 Ahmed (@Ahmed-Idani): started it, and looks after it
 Stefan, ByteSide.io (@ByteSide): the Night Shift theme, the first install page, the start of the Qt interface
+Sinchu (@Sinchu-xD): removed unused update-check config fields
