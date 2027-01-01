@@ -111,11 +111,11 @@ def test_any_other_call_fails_loudly():
 
 # (name, what happens first): the moments a scene can be in
 STATES = {
-    "calm": lambda sc: setattr(sc, "progress", (2, 5)),
-    "nothing planned": lambda sc: setattr(sc, "progress", (0, 0)),
-    "task done": lambda sc: (setattr(sc, "progress", (3, 5)), sc.task_done()),
-    "day done": lambda sc: (setattr(sc, "progress", (5, 5)), sc.day_done()),
-    "arrive": lambda sc: (setattr(sc, "progress", (1, 9)), sc.arrive()),
+    "working": lambda sc: setattr(sc, "progress", (3, 8)),
+    "waiting": lambda sc: setattr(sc, "progress", (0, 8)),
+    "no session": lambda sc: setattr(sc, "progress", (0, 0)),
+    "complete": lambda sc: setattr(sc, "progress", (8, 8)),
+    "goal reached": lambda sc: (setattr(sc, "progress", (8, 8)), sc.goal_reached()),
 }
 
 
