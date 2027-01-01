@@ -179,7 +179,6 @@ class Stage:
     def __init__(self, host):
         self.host = host
         self.moment = tidy(Moment(), self.place_number)
-        self.progress = (0, 0)          # (tasks done, total) of the old pages; not shown here
         self.active = False
         self.seen = host.now()
         self.event = None               # (name, when it began)
@@ -278,16 +277,6 @@ class Stage:
         playing = self._playing() is not None
         self.event = None
         return playing
-
-    def arrive(self):
-        self.noticed()
-
-    def task_done(self):
-        self.noticed()
-
-    def day_done(self):
-        self.noticed()
-        self.goal_reached()
 
     # drawing
     def _grid(self):
