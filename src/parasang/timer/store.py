@@ -10,7 +10,6 @@ The file format is a single JSON document:
       "settings": {"theme": "desert", "tz": "", "anim": true, "size": "m", "pixel": 3,
                    "updates": true, "tray": true, "away": true, "sounds": false,
                    "mini": false, "minutes": 0},
-      "last_update_check": "2026-12-19T09:00:00+00:00",
       "goals": [["2026-12-29", 120, 90]],
       "rare": 1,
       "seen": {"goal": "2026-12-29", "place": 3, "tasks": true},
@@ -21,8 +20,7 @@ prio: 1 = high, 2 = medium, 3 = low.
 from:  the day an unfinished task was first planned (set on carried copies).
 moved: set on a past task once it has been carried over to a later day.
 was:   the id of the task a carried copy was made from.
-updates / last_update_check: whether to look for a new release,
-and when that last happened (optional; see src/parasang/system/updates.py).
+updates: whether to look for a new release (optional; see src/parasang/system/updates.py).
 goals: how many minutes a day the user wants to focus: [the day it was changed, the
 goal from then on, the lowest one of that day]. The days before keep the goal they
 had, so a new goal never takes a reached one away. Read it with goal_on().
@@ -47,7 +45,7 @@ import time
 
 from parasang.timer.values import (
     DEFAULT_GOAL, DEFAULT_PRIO, DEFAULT_SETTINGS, MAX_GOALS, MAX_GONE, MAX_TITLE, PRIORITIES,
-    STALE_AFTER, TOP_FIELDS, clean_goals, clean_moment, clean_seen, clean_settings, clean_task, new_id,
+    STALE_AFTER, TOP_FIELDS, clean_goals, clean_seen, clean_settings, clean_task, new_id,
     read_minutes, unknown, valid_day, valid_pos, zone)
 
 class Store:
@@ -115,9 +113,6 @@ class Store:
         more = unknown(settings, known) if isinstance(settings, dict) else {}
         self.data = {"days": days, "pos": pos, "settings": {**known, **more},
                      **unknown(raw, TOP_FIELDS)}
-        checked = clean_moment(raw.get("last_update_check"))
-        if checked:
-            self.data["last_update_check"] = checked
         goals, rare = clean_goals(raw.get("goals")), raw.get("rare")
         if goals:
             self.data["goals"] = goals
@@ -229,20 +224,6 @@ class Store:
         if not valid_pos(pos) or pos == self.data.get("pos"):
             return False
         self.data["pos"] = pos
-        self.save()
-        return True
-
-    # ── update checks ──
-    @property
-    def last_update_check(self):
-        """When Parasang last asked GitHub for a new release (ISO string), or None."""
-        return self.data.get("last_update_check")
-
-    def note_update_check(self, when):
-        """Remember a check made at `when` (a datetime with a time zone). Returns False if invalid."""
-        if not isinstance(when, dt.datetime) or when.tzinfo is None:
-            return False
-        self.data["last_update_check"] = when.isoformat()
         self.save()
         return True
 

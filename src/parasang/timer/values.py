@@ -53,17 +53,6 @@ def clean_settings(raw):
     return out
 
 
-def clean_moment(value):
-    """An ISO date-time string with a time zone (as saved by Store), or None."""
-    if not isinstance(value, str) or len(value) > 64:
-        return None
-    try:
-        moment = dt.datetime.fromisoformat(value)
-    except ValueError:
-        return None
-    return moment.isoformat() if moment.tzinfo else None
-
-
 PRIORITIES = (1, 2, 3)
 STALE_AFTER = 3          # days of rolling over before a task asks to be done or dropped
 DEFAULT_PRIO = 2
@@ -72,7 +61,7 @@ MAX_GONE = 10_000
 DEFAULT_GOAL = 120       # minutes of focus a day
 MAX_GOAL = 24 * 60
 MAX_GOALS = 5000         # changes of the goal that are remembered
-TOP_FIELDS = ("days", "pos", "settings", "theme", "last_update_check", "goals", "rare", "seen",
+TOP_FIELDS = ("days", "pos", "settings", "theme", "goals", "rare", "seen",
               "gone")
 TASK_FIELDS = ("id", "title", "prio", "done", "from", "was", "moved")
 
