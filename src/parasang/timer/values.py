@@ -53,17 +53,6 @@ def clean_settings(raw):
     return out
 
 
-def clean_moment(value):
-    """An ISO date-time string with a time zone (as saved by Store), or None."""
-    if not isinstance(value, str) or len(value) > 64:
-        return None
-    try:
-        moment = dt.datetime.fromisoformat(value)
-    except ValueError:
-        return None
-    return moment.isoformat() if moment.tzinfo else None
-
-
 PRIORITIES = (1, 2, 3)
 STALE_AFTER = 3          # days of rolling over before a task asks to be done or dropped
 DEFAULT_PRIO = 2
